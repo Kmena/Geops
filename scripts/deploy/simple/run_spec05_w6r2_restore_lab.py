@@ -9,6 +9,8 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import shutil
+import secrets
 import subprocess
 import sys
 import time
@@ -124,6 +126,157 @@ def probe_old_readiness_race():
         init_sql.unlink(missing_ok=True)
 
 
+def gate_and_images(name, database, run_id, trial, containers):
+    gate_dir = ROOT / f"output/spec05-wave6-r2/.lab-gate-{run_id}-{trial}"
+    gate_dir.mkdir(parents=True, exist_ok=False)
+    gate_epoch = str(uuid.uuid4())
+    (gate_dir / "security-gate.json").write_text(
+        json.dumps({"version": 1, "phase": "closed", "epoch": gate_epoch}), encoding="utf-8",
+    )
+    database_url = f"postgres://postgres@127.0.0.1:5432/{database}"
+    gate_path = "/geops-security/security-gate.json"
+    api_name = f"{name}-api"
+    web_name = f"{name}-web"
+    try:
+        run("docker", "run", "--rm", "--network", f"container:{name}", "--memory", "512m",
+            "-v", f"{gate_dir}:/geops-security:rw",
+            "-e", "GEOPS_DATA_MODE=synthetic", "-e", f"DATABASE_URL={database_url}",
+            "-e", f"GEOPS_TEST_DB={database}",
+            "-e", "GEOPS_CONFIRM_RESTORE_QUARANTINE=YES",
+            "-e", f"GEOPS_SECURITY_GATE_PATH={gate_path}",
+            "--entrypoint", "node", operator.API_REF,
+            "apps/api/dist/db/quarantine-restored-db.js")
+        isolation_guard = "NOT_RUN"
+        if trial == 1:
+            blocker = subprocess.Popen(
+                ["docker", "exec", name, "psql", "-h", operator.PG_SOCKET_DIR,
+                 "-U", "postgres", "-d", database, "-c", "SELECT pg_sleep(25)"],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            try:
+                for _ in range(30):
+                    count = operator.sql(
+                        name, database,
+                        "SELECT json_build_object('count',(SELECT count(*) FROM pg_stat_activity "
+                        "WHERE datname=current_database() AND pid<>pg_backend_pid()))",
+                        "LAB_CONNECTION_COUNT",
+                    )["count"]
+                    if count > 0:
+                        break
+                    time.sleep(0.1)
+                else:
+                    raise RuntimeError("Could not create deliberate isolated client connection")
+                if operator.candidate_verify_for_reopen(name, database, gate_dir):
+                    raise RuntimeError("Candidate incorrectly reopened with another client connected")
+                blocked = operator.reopen_preconditions(name, database, gate_dir, gate_epoch)
+                if "other_connections_zero" not in blocked["failed"]:
+                    raise RuntimeError("Diagnostic did not identify the concurrent connection")
+                isolation_guard = "PASS"
+            finally:
+                blocker.communicate(timeout=35)
+        preconditions = operator.reopen_preconditions(name, database, gate_dir, gate_epoch)
+        if preconditions["failed"]:
+            raise RuntimeError(f"Reopen preconditions failed: {preconditions['failed']}")
+        if not operator.candidate_verify_for_reopen(name, database, gate_dir):
+            raise RuntimeError("Candidate verifyForReopen rejected synthetic quarantined restore")
+        open_js = (
+            "import {Pool} from 'pg';"
+            "import {openGateAfterQuarantine} from './apps/api/dist/db/restore-gate.js';"
+            "const p=new Pool({connectionString:process.env.DATABASE_URL});"
+            "try {await openGateAfterQuarantine(p,process.env.GEOPS_SECURITY_GATE_PATH,"
+            "{databaseName:process.env.GEOPS_TEST_DB,epoch:process.env.GEOPS_ISOLATED_GATE_EPOCH});}"
+            " finally {await p.end();}"
+        )
+        run("docker", "run", "--rm", "--network", f"container:{name}", "--memory", "512m",
+            "-v", f"{gate_dir}:/geops-security:rw", "-e", f"DATABASE_URL={database_url}",
+            "-e", f"GEOPS_TEST_DB={database}", "-e", f"GEOPS_ISOLATED_GATE_EPOCH={gate_epoch}",
+            "-e", f"GEOPS_SECURITY_GATE_PATH={gate_path}", "--entrypoint", "node",
+            operator.API_REF, "--input-type=module", "-e", open_js)
+        state = json.loads((gate_dir / "security-gate.json").read_text())
+        if state != {"version": 1, "phase": "open", "epoch": gate_epoch}:
+            raise RuntimeError("Isolated gate did not open with matching epoch")
+        if not operator.candidate_gate_open_and_bound(name, database, gate_dir, gate_epoch):
+            raise RuntimeError("Candidate gate did not allow traffic with restored epoch")
+        keys = {
+            key: secrets.token_urlsafe(32) for key in (
+                "GEOPS_ADMIN_SESSION_KEY", "GEOPS_ADMIN_CSRF_KEY", "GEOPS_INVITATION_HMAC_KEY",
+                "GEOPS_MDM_GRANT_KEY", "GEOPS_GPS_QUARANTINE_KEY",
+            )
+        }
+        api_env = [
+            "GEOPS_DATA_MODE=synthetic", f"DATABASE_URL={database_url}",
+            f"GEOPS_SECURITY_GATE_PATH={gate_path}", "GEOPS_INSECURE_LOCAL_COOKIE=1",
+            "GEOPS_ALLOWED_ORIGINS=http://127.0.0.1:3501", "HOST=127.0.0.1",
+            "PORT=3500", "LOG_LEVEL=silent", "MDM_ENABLED=false",
+            "GEOPS_GEOCODING_DISABLED=YES",
+        ] + [f"{key}={value}" for key, value in keys.items()]
+        api_args = ["docker", "run", "-d", "--name", api_name,
+                    "--label", f"org.geops.spec05.run={run_id}",
+                    "--network", f"container:{name}", "--memory", "512m",
+                    "-v", f"{gate_dir}:/geops-security:ro"]
+        for item in api_env:
+            api_args += ["-e", item]
+        containers.append(api_name)
+        run(*api_args, operator.API_REF)
+        health_js = (
+            "const h=await fetch('http://127.0.0.1:3500/health/ready');"
+            "const j=await h.json();if(h.status!==200||j.status!=='ok')process.exitCode=1;"
+        )
+        for _ in range(60):
+            result = subprocess.run(
+                ["docker", "exec", api_name, "node", "--input-type=module", "-e", health_js],
+                capture_output=True, text=True, timeout=5, check=False,
+            )
+            if result.returncode == 0:
+                break
+            time.sleep(1)
+        else:
+            raise RuntimeError("Candidate API health/ready failed")
+        routes_js = (
+            "for(const [u,m] of [['/v1/device/diagnostics/self','GET'],"
+            "['/v1/admin/mdm/workspace/summary','GET'],['/v2/device/gps/batches','POST']]){"
+            "const r=await fetch('http://127.0.0.1:3500'+u,{method:m,"
+            "headers:{'content-type':'application/json'},body:m==='POST'?'{}':undefined});"
+            "if(r.status!==401)process.exitCode=1;}"
+        )
+        run("docker", "exec", api_name, "node", "--input-type=module", "-e", routes_js)
+        web_hosts = gate_dir / "web-hosts"
+        web_hosts.write_text("127.0.0.1 localhost geops-api\n", encoding="utf-8")
+        containers.append(web_name)
+        run("docker", "run", "-d", "--name", web_name,
+            "--label", f"org.geops.spec05.run={run_id}",
+            "--network", f"container:{name}", "--memory", "128m",
+            "-v", f"{web_hosts}:/etc/hosts:ro", operator.WEB_REF)
+        for _ in range(60):
+            result = subprocess.run(
+                ["docker", "exec", web_name, "wget", "-q", "-O", "/dev/null",
+                 "http://127.0.0.1:8080/health"],
+                capture_output=True, text=True, timeout=5, check=False,
+            )
+            if result.returncode == 0:
+                break
+            time.sleep(1)
+        else:
+            raise RuntimeError("Candidate Web health failed")
+        proxy_js = (
+            "const r=await fetch('http://127.0.0.1:8080/v1/admin/mdm/workspace/summary');"
+            "if(r.status!==401)process.exitCode=1;"
+        )
+        run("docker", "exec", api_name, "node", "--input-type=module", "-e", proxy_js)
+        return {"credentials_quarantined": "PASS", "verify_for_reopen": "PASS",
+                "gate_reopened": "PASS", "gate_open_and_bound": "PASS",
+                "api_ready": "PASS", "routes_401": "PASS",
+                "web_health": "PASS", "web_api_proxy": "PASS", "external_network": "none",
+                "reopen_preconditions": "PASS", "isolation_guard_other_client": isolation_guard,
+                "diagnosed_other_connection": isolation_guard}
+    finally:
+        for container in (web_name, api_name):
+            if container in containers:
+                operator.remove_created_container(container, run_id)
+                containers.remove(container)
+        shutil.rmtree(gate_dir)
+
+
 def main():
     run_id = time.strftime("%Y%m%d%H%M%S", time.gmtime()) + uuid.uuid4().hex[:6]
     backup_volume = f"geops_spec05_lab_{run_id}_backups"
@@ -214,9 +367,11 @@ def main():
             db_info = operator.sql(name, database, operator.DB_INFO_SQL, "LAB_DB_INFO")
             if not (db_info["postgres"].startswith("18.") and db_info["postgis"].startswith("3.6")):
                 raise RuntimeError("Lab PG/PostGIS version mismatch")
+            gate_checks = gate_and_images(name, database, run_id, trial, containers)
             evidence["trials"].append({"trial": trial, "restore": "PASS", "migration_0041_0042": "PASS",
                                        "ledger_0042": "PASS", "network": "none", "socket": operator.PG_SOCKET_DIR,
                                        "postgres": db_info["postgres"], "postgis": db_info["postgis"],
+                                       **gate_checks,
                                        "duration_seconds": round(time.monotonic() - trial_start, 1)})
             operator.remove_created_container(name, run_id)
             containers.remove(name)

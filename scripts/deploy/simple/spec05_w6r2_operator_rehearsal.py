@@ -561,6 +561,185 @@ def restore_database(container: str, database: str, backup_name: str) -> dict | 
     return None
 
 
+REOPEN_ZERO_COUNTS = {
+    "other_connections": "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()",
+    "active_devices": "SELECT count(*) FROM geops_device WHERE status='ACTIVE'",
+    "active_keys": "SELECT count(*) FROM device_key WHERE status='ACTIVE'",
+    "active_sessions": "SELECT count(*) FROM device_session WHERE revoked_at IS NULL",
+    "active_bindings": "SELECT count(*) FROM mdm_binding WHERE state='ACTIVE'",
+    "active_claims": "SELECT count(*) FROM enrollment_claim WHERE status IN ('CLAIMED','PENDING_CONFIRMATION')",
+    "pending_challenges": "SELECT count(*) FROM device_challenge WHERE consumed_at IS NULL AND expires_at>now()",
+    "legacy_recovery": "SELECT count(*) FROM admin_recovery WHERE consumed_at IS NULL AND expires_at>now()",
+    "active_admins": "SELECT count(*) FROM admin_user WHERE state='ACTIVE'",
+    "active_admin_sessions": "SELECT count(*) FROM admin_session WHERE revoked_at IS NULL",
+    "pending_invites": "SELECT count(*) FROM device_invitation WHERE status IN ('ISSUED','CLAIMED')",
+    "active_grants": "SELECT count(*) FROM mdm_integration WHERE status<>'DISCONNECTED'",
+    "active_custodians": "SELECT count(*) FROM recovery_custodian WHERE state='ACTIVE'",
+    "pending_recovery": "SELECT count(*) FROM recovery_request WHERE status IN ('PENDING','AUTHORIZED')",
+    "pending_admin_invitations": "SELECT count(*) FROM admin_user_invitation WHERE consumed_at IS NULL AND expires_at>now()",
+    "active_admin_permissions": "SELECT count(*) FROM admin_permission WHERE revoked_at IS NULL",
+    "active_data_grants": "SELECT count(*) FROM gps_data_tenant_access WHERE revoked_at IS NULL",
+    "active_health_grants": "SELECT count(*) FROM gps_health_tenant_access WHERE revoked_at IS NULL",
+}
+
+
+def reopen_preconditions(container: str, database: str, gate_dir: Path, epoch: str) -> dict:
+    """Expose each safety predicate without IDs, tokens, or row contents."""
+    gate_path = gate_dir / "security-gate.json"
+    state = json.loads(gate_path.read_text())
+    gate_stat = gate_path.stat()
+    dir_stat = gate_dir.stat()
+    checks: dict[str, bool | str] = {
+        "gate_closed": state.get("phase") == "closed",
+        "gate_epoch_matches_authorization": state.get("epoch") == epoch,
+        "gate_private_owner_and_mode": (
+            os.name == "nt" or
+            (gate_stat.st_uid == 1000 and gate_stat.st_mode & 0o077 == 0
+             and dir_stat.st_uid == 1000 and dir_stat.st_mode & 0o077 == 0)
+        ),
+    }
+    gate_js = (
+        "import {readGate} from './apps/api/dist/db/restore-gate.js';"
+        "import {checkReadiness} from './apps/api/dist/db/migration-manager.js';"
+        "import {Pool} from 'pg';"
+        "const p=new Pool({connectionString:process.env.DATABASE_URL});"
+        "try {let gate=false;try {const g=await readGate(process.env.GEOPS_SECURITY_GATE_PATH);"
+        "gate=g.phase==='closed';}catch{}"
+        "const ledger=await checkReadiness(p);"
+        "process.stdout.write(JSON.stringify({gate_readable_closed:gate,ledger_ready:ledger}));}"
+        "finally {await p.end();}"
+    )
+    candidate = json.loads(docker(
+        ["run", "--rm", "--network", f"container:{container}", "--memory", "512m",
+         "-v", f"{gate_dir}:/geops-security:ro",
+         "-e", f"DATABASE_URL=postgres://postgres@127.0.0.1:5432/{database}",
+         "-e", "GEOPS_SECURITY_GATE_PATH=/geops-security/security-gate.json",
+         "--entrypoint", "node", API_REF, "--input-type=module", "-e", gate_js],
+        "ISOLATED_GATE_DIAGNOSTIC_FAILED", timeout=90,
+    ))
+    if isinstance(candidate, dict):
+        checks.update(candidate)
+    else:
+        checks["gate_readable_closed"] = "QUERY_FAILED"
+        checks["ledger_ready"] = "QUERY_FAILED"
+    epoch_query = (
+        "SELECT json_build_object('epoch_matches',epoch::text='" + epoch + "',"
+        "'quarantine_id_present',quarantine_id IS NOT NULL) "
+        "FROM security_epoch WHERE singleton=true"
+    )
+    try:
+        epoch_state = sql(container, database, epoch_query, "ISOLATED_EPOCH_QUERY_FAILED")
+        if not isinstance(epoch_state, dict):
+            raise GateError("ISOLATED_EPOCH_ROW_MISSING")
+        checks.update(epoch_state)
+    except GateError:
+        checks["epoch_matches"] = "QUERY_FAILED"
+        checks["quarantine_id_present"] = "QUERY_FAILED"
+    try:
+        event = sql(container, database,
+                    "SELECT json_build_object('count',(SELECT count(*) FROM audit_event "
+                    "WHERE action='restore.quarantine.synthetic'))",
+                    "ISOLATED_QUARANTINE_EVENT_QUERY_FAILED")
+        if not isinstance(event, dict):
+            raise GateError("ISOLATED_QUARANTINE_EVENT_ROW_MISSING")
+        checks["quarantine_event_present"] = event["count"] > 0
+    except GateError:
+        checks["quarantine_event_present"] = "QUERY_FAILED"
+    for name, query in REOPEN_ZERO_COUNTS.items():
+        try:
+            result = sql(container, database, "SELECT json_build_object('count',(" + query + "))",
+                         "ISOLATED_REOPEN_COUNT_QUERY_FAILED")
+            if not isinstance(result, dict):
+                raise GateError("ISOLATED_REOPEN_COUNT_ROW_MISSING")
+            checks[name + "_zero"] = result["count"] == 0
+        except GateError:
+            checks[name + "_zero"] = "QUERY_FAILED"
+    try:
+        marker = sql(container, database,
+                     "SELECT json_build_object('present',to_regclass('public.geops_maintenance_marker') IS NOT NULL)",
+                     "ISOLATED_MARKER_QUERY_FAILED")
+        if not isinstance(marker, dict):
+            raise GateError("ISOLATED_MARKER_ROW_MISSING")
+        checks["maintenance_marker_present"] = marker["present"]
+        if marker["present"]:
+            binding = sql(
+                container, database,
+                "SELECT json_build_object('epoch_matches',epoch::text='" + epoch + "',"
+                "'database_matches',database_oid=(SELECT oid FROM pg_database WHERE datname=current_database())) "
+                "FROM geops_maintenance_marker WHERE singleton=true",
+                "ISOLATED_MARKER_BINDING_QUERY_FAILED",
+            )
+            checks["maintenance_marker_current_binding"] = (
+                bool(binding) and binding["epoch_matches"] and binding["database_matches"]
+            )
+        else:
+            checks["maintenance_marker_current_binding"] = False
+    except GateError:
+        checks["maintenance_marker_present"] = "QUERY_FAILED"
+        checks["maintenance_marker_current_binding"] = "QUERY_FAILED"
+    try:
+        connection_types = sql(
+            container, database,
+            "SELECT coalesce(json_agg(json_build_object('backend_type',backend_type,'count',n)),"
+            "'[]'::json) FROM (SELECT backend_type,count(*) AS n FROM pg_stat_activity "
+            "WHERE datname=current_database() AND pid<>pg_backend_pid() GROUP BY backend_type) x",
+            "ISOLATED_CONNECTION_TYPES_QUERY_FAILED",
+        )
+    except GateError:
+        connection_types = "QUERY_FAILED"
+    required = [key for key in checks if key != "maintenance_marker_present"]
+    required.remove("maintenance_marker_current_binding")
+    return {
+        "checks": checks,
+        "failed": [key for key in required if checks[key] is not True],
+        "other_connection_backend_types": connection_types,
+    }
+
+
+def candidate_verify_for_reopen(container: str, database: str, gate_dir: Path) -> bool:
+    js = (
+        "import {Pool} from 'pg';"
+        "import {verifyForReopen} from './apps/api/dist/db/restore-gate.js';"
+        "const p=new Pool({connectionString:process.env.DATABASE_URL});"
+        "try {const safe=await verifyForReopen(p,process.env.GEOPS_SECURITY_GATE_PATH);"
+        "process.stdout.write(JSON.stringify({safe}));} finally {await p.end();}"
+    )
+    result = json.loads(docker(
+        ["run", "--rm", "--network", f"container:{container}", "--memory", "512m",
+         "-v", f"{gate_dir}:/geops-security:ro",
+         "-e", f"DATABASE_URL=postgres://postgres@127.0.0.1:5432/{database}",
+         "-e", "GEOPS_SECURITY_GATE_PATH=/geops-security/security-gate.json",
+         "--entrypoint", "node", API_REF, "--input-type=module", "-e", js],
+        "ISOLATED_REOPEN_CANDIDATE_PROBE_FAILED", timeout=90,
+    ))
+    if not isinstance(result.get("safe"), bool):
+        raise GateError("ISOLATED_REOPEN_CANDIDATE_PROBE_INVALID")
+    return result["safe"]
+
+
+def candidate_gate_open_and_bound(container: str, database: str, gate_dir: Path, epoch: str) -> bool:
+    js = (
+        "import {Pool} from 'pg';"
+        "import {readGate,gateAllowsTraffic} from './apps/api/dist/db/restore-gate.js';"
+        "const p=new Pool({connectionString:process.env.DATABASE_URL});"
+        "try {const g=await readGate(process.env.GEOPS_SECURITY_GATE_PATH);"
+        "const allowed=await gateAllowsTraffic(p,process.env.GEOPS_SECURITY_GATE_PATH);"
+        "process.stdout.write(JSON.stringify({open:g.phase==='open',"
+        "epoch_matches:g.epoch===process.env.GEOPS_ISOLATED_GATE_EPOCH,allowed}));}"
+        "finally {await p.end();}"
+    )
+    result = json.loads(docker(
+        ["run", "--rm", "--network", f"container:{container}", "--memory", "512m",
+         "-v", f"{gate_dir}:/geops-security:ro",
+         "-e", f"DATABASE_URL=postgres://postgres@127.0.0.1:5432/{database}",
+         "-e", "GEOPS_SECURITY_GATE_PATH=/geops-security/security-gate.json",
+         "-e", f"GEOPS_ISOLATED_GATE_EPOCH={epoch}",
+         "--entrypoint", "node", API_REF, "--input-type=module", "-e", js],
+        "ISOLATED_GATE_OPEN_PROBE_FAILED", timeout=90,
+    ))
+    return result == {"open": True, "epoch_matches": True, "allowed": True}
+
+
 def check_counts(before: dict, after: dict, restored: dict) -> dict:
     outcome = {}
     for key, value in restored.items():
@@ -606,8 +785,12 @@ def controller_static_check() -> dict:
         "wrapper_sha256": sha256_file(WRAPPER),
         "static_capabilities": tokens,
         "static_compatible": all(value for key, value in tokens.items() if key != "schema_42_mentioned"),
+        "fixed_live_project_and_paths_observed": all(value in source for value in (
+            "geops-spec02-staging", "/opt/geops-simple",
+            "geops_spec02_stage_security", "geops_spec02_stage_backups",
+        )),
         "isolated_controller_rehearsal": "NOT_RUN",
-        "reason": "No controller invocation is safe until its isolated target interface is verified.",
+        "reason": "Installed controller uses fixed live project/gate/backup paths; no isolated-target interface is verified.",
     }
 
 
@@ -1034,24 +1217,26 @@ def main() -> int:
             timeout=180,
         )
         report["restore"]["credentials_quarantined"] = True
-        reopen_js = (
-            "import {Pool} from 'pg';"
-            "import {verifyForReopen} from './apps/api/dist/db/restore-gate.js';"
-            "const p=new Pool({connectionString:process.env.DATABASE_URL});"
-            "try {if(!(await verifyForReopen(p,process.env.GEOPS_SECURITY_GATE_PATH))) process.exitCode=1;}"
-            " finally {await p.end();}"
-        )
-        docker(
-            [
-                "run", "--rm", "--network", f"container:{lab_name}", "--memory", "512m",
-                "-v", f"{gate_dir}:/geops-security:ro",
-                "-e", f"DATABASE_URL={database_url}",
-                "-e", "GEOPS_SECURITY_GATE_PATH=/geops-security/security-gate.json",
-                "--entrypoint", "node", API_REF, "--input-type=module", "-e", reopen_js,
-            ],
-            "ISOLATED_REOPEN_SAFETY_FAILED",
-            timeout=90,
-        )
+        for attempt in range(1, 7):
+            diagnostics = reopen_preconditions(lab_name, db_name, gate_dir, gate_epoch)
+            candidate_safe = candidate_verify_for_reopen(lab_name, db_name, gate_dir)
+            report["reopen_preconditions"] = diagnostics
+            report["reopen_candidate_safe"] = candidate_safe
+            report["reopen_attempts"] = attempt
+            failed = diagnostics["failed"]
+            report.setdefault("reopen_attempt_history", []).append({
+                "attempt": attempt,
+                "failed": failed,
+                "other_connection_backend_types": diagnostics["other_connection_backend_types"],
+                "candidate_safe": candidate_safe,
+            })
+            if not failed and candidate_safe:
+                break
+            if failed and set(failed) != {"other_connections_zero"}:
+                raise GateError("ISOLATED_REOPEN_PRECONDITION_FAILED")
+            if attempt == 6:
+                raise GateError("ISOLATED_REOPEN_SAFETY_FAILED")
+            time.sleep(2)
         readiness_js = (
             "import {Pool} from 'pg';"
             "import {checkReadiness} from './apps/api/dist/db/migration-manager.js';"
@@ -1090,6 +1275,9 @@ def main() -> int:
             "ISOLATED_GATE_OPEN_FAILED",
             timeout=90,
         )
+        if not candidate_gate_open_and_bound(lab_name, db_name, gate_dir, gate_epoch):
+            raise GateError("ISOLATED_GATE_OPEN_BINDING_FAILED")
+        report["isolated_gate_open_and_bound"] = "PASS"
         synthetic_keys = {
             name: secrets.token_urlsafe(32)
             for name in (
@@ -1158,25 +1346,51 @@ def main() -> int:
             "CANDIDATE_API_CONTRACT_ROUTE_FAILED", timeout=30,
         )
         created_containers.append(web_name)
+        web_hosts = gate_dir / "web-hosts"
+        web_hosts.write_text("127.0.0.1 localhost geops-api\n")
+        web_hosts.chmod(0o644)
         docker(
             [
                 "run", "-d", "--name", web_name,
                 "--label", f"org.geops.spec05.run={run_id}",
-                "--network", "none", "--memory", "128m",
+                "--network", f"container:{lab_name}", "--memory", "128m",
+                "-v", f"{web_hosts}:/etc/hosts:ro",
                 WEB_REF,
             ],
             "CANDIDATE_WEB_START_FAILED",
             timeout=90,
         )
+        web_inspect = json.loads(docker(["inspect", web_name], "CANDIDATE_WEB_INSPECT_FAILED"))[0]
+        if (
+            web_inspect["HostConfig"]["NetworkMode"] != f"container:{lab_name}"
+            or web_inspect["HostConfig"].get("PortBindings")
+        ):
+            raise GateError("CANDIDATE_WEB_ISOLATION_FAILED")
+        web_ready = False
+        for _ in range(60):
+            try:
+                docker(
+                    ["exec", web_name, "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"],
+                    "CANDIDATE_WEB_HEALTH_FAILED", timeout=5,
+                )
+                web_ready = True
+                break
+            except GateError:
+                time.sleep(1)
+        if not web_ready:
+            raise GateError("CANDIDATE_WEB_HEALTH_FAILED")
+        proxy_js = (
+            "const r=await fetch('http://127.0.0.1:8080/v1/admin/mdm/workspace/summary');"
+            "if(r.status!==401)process.exitCode=1;"
+        )
         docker(
-            ["exec", web_name, "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"],
-            "CANDIDATE_WEB_HEALTH_FAILED",
-            timeout=30,
+            ["exec", api_name, "node", "--input-type=module", "-e", proxy_js],
+            "CANDIDATE_WEB_API_PROXY_FAILED", timeout=30,
         )
         report["candidate_image_checks"] = {
             "api_schema_readiness": "PASS", "api_http_ready": "PASS",
             "api_route_presence_unauthenticated": "PASS",
-            "web_http_health": "PASS",
+            "web_http_health": "PASS", "web_api_proxy_unauthenticated": "PASS",
             "mdm_external_access": "DISABLED_BY_NETWORK_NONE",
             "real_device_commands": "NOT_RUN",
         }
