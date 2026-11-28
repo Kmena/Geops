@@ -70,6 +70,24 @@ def seed_0040(container, database):
         VALUES('33333333-3333-4333-8333-333333333333',
                '11111111-1111-4111-8111-111111111111',now(),
                '22222222-2222-4222-8222-222222222222','synthetic-tenant');
+        INSERT INTO admin_user(id,email_normalized,password_hash,state)
+        VALUES('44444444-4444-4444-8444-444444444444','lab@example.invalid','synthetic-hash','ACTIVE');
+        INSERT INTO admin_session(id,admin_id,token_hash,csrf_hash,issued_at,last_seen_at,
+                                  idle_expires_at,absolute_expires_at)
+        VALUES('55555555-5555-4555-8555-555555555555',
+               '44444444-4444-4444-8444-444444444444',decode('a1','hex'),decode('b2','hex'),
+               now(),now(),now()+interval '1 hour',now()+interval '2 hours');
+        INSERT INTO device_key(id,geops_device_id,public_key_spki_der,public_key_fingerprint,status)
+        VALUES('66666666-6666-4666-8666-666666666666',
+               '11111111-1111-4111-8111-111111111111',decode('c3','hex'),decode('d4','hex'),'ACTIVE');
+        INSERT INTO device_session(id,geops_device_id,key_id,token_hash,issued_at,expires_at)
+        VALUES('77777777-7777-4777-8777-777777777777',
+               '11111111-1111-4111-8111-111111111111',
+               '66666666-6666-4666-8666-666666666666',decode('e5','hex'),
+               now(),now()+interval '1 hour');
+        INSERT INTO mdm_integration(id,provider,region,customer_id,status,encrypted_refresh_token)
+        VALUES('88888888-8888-4888-8888-888888888888',
+               'manageengine','com','synthetic-tenant','CONNECTED',decode('f6','hex'));
     """)
 
 
@@ -146,12 +164,23 @@ def gate_and_images(name, database, run_id, trial, containers):
             "-e", f"GEOPS_SECURITY_GATE_PATH={gate_path}",
             "--entrypoint", "node", operator.API_REF,
             "apps/api/dist/db/quarantine-restored-db.js")
+        print(f"Trial {trial}: quarantine complete", flush=True)
+        historical = operator.reopen_preconditions(name, database, gate_dir, gate_epoch)
+        if historical["context"] != {
+            "historical_maintenance_marker_present": True,
+            "historical_maintenance_marker_current_binding": False,
+        }:
+            raise RuntimeError("Historical maintenance marker fixture was not preserved")
+        candidate = operator.candidate_reopen_probe(name, database, gate_dir)
+        if candidate["failed"] or not candidate["safe"]:
+            raise RuntimeError("Candidate rejected quarantined historical-marker restore")
         isolation_guard = "NOT_RUN"
         if trial == 1:
             blocker = subprocess.Popen(
-                ["docker", "exec", name, "psql", "-h", operator.PG_SOCKET_DIR,
-                 "-U", "postgres", "-d", database, "-c", "SELECT pg_sleep(25)"],
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                ["docker", "exec", "-i", name, "psql", "-X", "-q",
+                 "-h", operator.PG_SOCKET_DIR, "-U", "postgres", "-d", database],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, text=True,
             )
             try:
                 for _ in range(30):
@@ -171,14 +200,21 @@ def gate_and_images(name, database, run_id, trial, containers):
                 blocked = operator.reopen_preconditions(name, database, gate_dir, gate_epoch)
                 if "other_connections_zero" not in blocked["failed"]:
                     raise RuntimeError("Diagnostic did not identify the concurrent connection")
+                negative = operator.candidate_reopen_probe(name, database, gate_dir)
+                if negative["safe"] or "other_connections_zero" not in negative["failed"]:
+                    raise RuntimeError("Candidate predicate probe missed concurrent connection")
                 isolation_guard = "PASS"
             finally:
-                blocker.communicate(timeout=35)
+                assert blocker.stdin is not None
+                blocker.stdin.close()
+                blocker.stdin = None
+                blocker.communicate(timeout=15)
         preconditions = operator.reopen_preconditions(name, database, gate_dir, gate_epoch)
         if preconditions["failed"]:
             raise RuntimeError(f"Reopen preconditions failed: {preconditions['failed']}")
         if not operator.candidate_verify_for_reopen(name, database, gate_dir):
             raise RuntimeError("Candidate verifyForReopen rejected synthetic quarantined restore")
+        print(f"Trial {trial}: reopen predicates passed", flush=True)
         open_js = (
             "import {Pool} from 'pg';"
             "import {openGateAfterQuarantine} from './apps/api/dist/db/restore-gate.js';"
@@ -197,6 +233,7 @@ def gate_and_images(name, database, run_id, trial, containers):
             raise RuntimeError("Isolated gate did not open with matching epoch")
         if not operator.candidate_gate_open_and_bound(name, database, gate_dir, gate_epoch):
             raise RuntimeError("Candidate gate did not allow traffic with restored epoch")
+        print(f"Trial {trial}: isolated gate reopened", flush=True)
         keys = {
             key: secrets.token_urlsafe(32) for key in (
                 "GEOPS_ADMIN_SESSION_KEY", "GEOPS_ADMIN_CSRF_KEY", "GEOPS_INVITATION_HMAC_KEY",
@@ -223,15 +260,19 @@ def gate_and_images(name, database, run_id, trial, containers):
             "const j=await h.json();if(h.status!==200||j.status!=='ok')process.exitCode=1;"
         )
         for _ in range(60):
-            result = subprocess.run(
-                ["docker", "exec", api_name, "node", "--input-type=module", "-e", health_js],
-                capture_output=True, text=True, timeout=5, check=False,
-            )
-            if result.returncode == 0:
+            try:
+                result = subprocess.run(
+                    ["docker", "exec", api_name, "node", "--input-type=module", "-e", health_js],
+                    capture_output=True, text=True, timeout=15, check=False,
+                )
+            except subprocess.TimeoutExpired:
+                result = None
+            if result is not None and result.returncode == 0:
                 break
             time.sleep(1)
         else:
             raise RuntimeError("Candidate API health/ready failed")
+        print(f"Trial {trial}: API ready", flush=True)
         routes_js = (
             "for(const [u,m] of [['/v1/device/diagnostics/self','GET'],"
             "['/v1/admin/mdm/workspace/summary','GET'],['/v2/device/gps/batches','POST']]){"
@@ -248,16 +289,20 @@ def gate_and_images(name, database, run_id, trial, containers):
             "--network", f"container:{name}", "--memory", "128m",
             "-v", f"{web_hosts}:/etc/hosts:ro", operator.WEB_REF)
         for _ in range(60):
-            result = subprocess.run(
-                ["docker", "exec", web_name, "wget", "-q", "-O", "/dev/null",
-                 "http://127.0.0.1:8080/health"],
-                capture_output=True, text=True, timeout=5, check=False,
-            )
-            if result.returncode == 0:
+            try:
+                result = subprocess.run(
+                    ["docker", "exec", web_name, "wget", "-q", "-O", "/dev/null",
+                     "http://127.0.0.1:8080/health"],
+                    capture_output=True, text=True, timeout=15, check=False,
+                )
+            except subprocess.TimeoutExpired:
+                result = None
+            if result is not None and result.returncode == 0:
                 break
             time.sleep(1)
         else:
             raise RuntimeError("Candidate Web health failed")
+        print(f"Trial {trial}: Web ready", flush=True)
         proxy_js = (
             "const r=await fetch('http://127.0.0.1:8080/v1/admin/mdm/workspace/summary');"
             "if(r.status!==401)process.exitCode=1;"
@@ -268,7 +313,9 @@ def gate_and_images(name, database, run_id, trial, containers):
                 "api_ready": "PASS", "routes_401": "PASS",
                 "web_health": "PASS", "web_api_proxy": "PASS", "external_network": "none",
                 "reopen_preconditions": "PASS", "isolation_guard_other_client": isolation_guard,
-                "diagnosed_other_connection": isolation_guard}
+                "diagnosed_other_connection": isolation_guard,
+                "historical_marker_restored_unbound": "PASS",
+                "candidate_predicate_consistency": "PASS"}
     finally:
         for container in (web_name, api_name):
             if container in containers:
@@ -282,7 +329,8 @@ def main():
     backup_volume = f"geops_spec05_lab_{run_id}_backups"
     source_volume = f"geops_spec05_lab_{run_id}_source"
     source_name = f"geops-spec05-lab-{run_id}-source"
-    source_db = f"geops_verify_{run_id[:14]}_source"
+    source_db = f"geops_verify_{run_id[:14]}"
+    source_gate_dir = ROOT / f"output/spec05-wave6-r2/.source-gate-{run_id}"
     backup_name = f"synthetic-{run_id}.dump"
     volumes = []
     containers = []
@@ -308,6 +356,41 @@ def main():
         catalog = operator.candidate_catalog()
         operator.verify_ledger(operator.sql(source_name, source_db, operator.LEDGER_SQL, "LAB_LEDGER"),
                                catalog, 40, "LAB_SOURCE_LEDGER")
+        source_gate_dir.mkdir(parents=True, exist_ok=False)
+        source_epoch = str(uuid.uuid4())
+        (source_gate_dir / "security-gate.json").write_text(
+            json.dumps({"version": 1, "phase": "open", "epoch": source_epoch}),
+            encoding="utf-8",
+        )
+        query(source_name, source_db,
+              f"INSERT INTO security_epoch(singleton,epoch) VALUES(true,'{source_epoch}')")
+        run("docker", "run", "--rm", "--network", f"container:{source_name}",
+            "--memory", "512m", "--cpus", "1",
+            "-v", f"{source_gate_dir}:/geops-security:rw",
+            "-e", "GEOPS_DATA_MODE=synthetic",
+            "-e", f"DATABASE_URL=postgres://postgres@127.0.0.1:5432/{source_db}",
+            "-e", f"GEOPS_TEST_DB={source_db}",
+            "-e", f"GEOPS_CONFIRM_MAINTENANCE_TARGET={source_db}",
+            "-e", f"GEOPS_CONFIRM_MAINTENANCE_EPOCH={source_epoch}",
+            "-e", "GEOPS_SECURITY_GATE_PATH=/geops-security/security-gate.json",
+            "--entrypoint", "node", operator.CURRENT_API,
+            "apps/api/dist/db/security-gate-cli.js", "maintenance-start")
+        if json.loads((source_gate_dir / "security-gate.json").read_text())["phase"] != "maintenance":
+            raise RuntimeError("Official maintenance marker was not established")
+        run("docker", "run", "--rm", "--network", f"container:{source_name}",
+            "--memory", "512m", "--cpus", "1",
+            "-v", f"{source_gate_dir}:/geops-security:rw",
+            "-e", "GEOPS_DATA_MODE=synthetic",
+            "-e", f"DATABASE_URL=postgres://postgres@127.0.0.1:5432/{source_db}",
+            "-e", f"GEOPS_TEST_DB={source_db}",
+            "-e", f"GEOPS_CONFIRM_MAINTENANCE_TARGET={source_db}",
+            "-e", f"GEOPS_CONFIRM_MAINTENANCE_EPOCH={source_epoch}",
+            "-e", "GEOPS_SECURITY_GATE_PATH=/geops-security/security-gate.json",
+            "--entrypoint", "node", operator.CURRENT_API,
+            "apps/api/dist/db/security-gate-cli.js", "maintenance-finish")
+        source_gate = json.loads((source_gate_dir / "security-gate.json").read_text())
+        if source_gate["phase"] != "open" or not source_gate.get("nonce"):
+            raise RuntimeError("Official maintenance finish did not bind the source gate")
         run("docker", "exec", source_name, "pg_dump", "-h", operator.PG_SOCKET_DIR,
             "-U", "postgres", "-d", source_db, "-Fc", "-f", f"/geops-backups/{backup_name}")
         run("docker", "exec", source_name, "pg_restore", "--list",
@@ -316,6 +399,7 @@ def main():
                                      f"/geops-backups/{backup_name}").split()[0]
         evidence["source_ledger_0040"] = "PASS"
         for trial in range(1, 4):
+            print(f"Synthetic historical restore trial {trial}/3 started", flush=True)
             trial_start = time.monotonic()
             name = f"geops-spec05-lab-{run_id}-{trial}"
             volume = f"geops_spec05_lab_{run_id}_{trial}"
@@ -339,6 +423,8 @@ def main():
                 raise RuntimeError("Lab isolation or mount mismatch")
             operator.wait_db(name, "postgres")
             run("docker", "exec", name, "createdb", "-h", operator.PG_SOCKET_DIR,
+                "-U", "postgres", f"geops_padding_{trial}")
+            run("docker", "exec", name, "createdb", "-h", operator.PG_SOCKET_DIR,
                 "-U", "postgres", database)
             operator.wait_db(name, database)
             identity = operator.sql(name, database, operator.LAB_CONNECTION_SQL, "LAB_IDENTITY")
@@ -351,6 +437,35 @@ def main():
                 raise RuntimeError(f"Lab restore failed: {failure}")
             operator.verify_ledger(operator.sql(name, database, operator.LEDGER_SQL, "LAB_RESTORED_LEDGER"),
                                    catalog, 40, "LAB_RESTORED_LEDGER")
+            historical_identity = operator.sql(
+                name, database,
+                "SELECT json_build_object('marker_present',"
+                "to_regclass('public.geops_maintenance_marker') IS NOT NULL,"
+                "'original_database_differs',"
+                "(SELECT database_oid <> (SELECT oid FROM pg_database WHERE datname=current_database()) "
+                "FROM geops_maintenance_marker WHERE singleton=true))",
+                "LAB_HISTORICAL_MARKER_IDENTITY",
+            )
+            if historical_identity != {"marker_present": True, "original_database_differs": True}:
+                raise RuntimeError("Restored marker must retain a different original database identity")
+            old_gate_probe = (
+                "import {Pool} from 'pg';"
+                "import {gateAllowsTraffic} from './apps/api/dist/db/restore-gate.js';"
+                "const p=new Pool({connectionString:process.env.DATABASE_URL});"
+                "try {const allowed=await gateAllowsTraffic(p,process.env.GEOPS_SECURITY_GATE_PATH);"
+                "process.stdout.write(JSON.stringify({allowed}));}finally{await p.end();}"
+            )
+            old_gate_result = json.loads(run(
+                "docker", "run", "--rm", "--network", f"container:{name}",
+                "--memory", "512m", "--cpus", "1",
+                "-v", f"{source_gate_dir}:/geops-security:ro",
+                "-e", f"DATABASE_URL=postgres://postgres@127.0.0.1:5432/{database}",
+                "-e", "GEOPS_SECURITY_GATE_PATH=/geops-security/security-gate.json",
+                "--entrypoint", "node", operator.API_REF,
+                "--input-type=module", "-e", old_gate_probe,
+            ))
+            if old_gate_result != {"allowed": False}:
+                raise RuntimeError("Historical source gate accepted a different restored database")
             database_url = f"postgres://postgres@127.0.0.1:5432/{database}"
             run("docker", "run", "--rm", "--network", f"container:{name}",
                 "--memory", "512m", "--cpus", "1",
@@ -368,8 +483,10 @@ def main():
             if not (db_info["postgres"].startswith("18.") and db_info["postgis"].startswith("3.6")):
                 raise RuntimeError("Lab PG/PostGIS version mismatch")
             gate_checks = gate_and_images(name, database, run_id, trial, containers)
+            print(f"Synthetic historical restore trial {trial}/3 passed", flush=True)
             evidence["trials"].append({"trial": trial, "restore": "PASS", "migration_0041_0042": "PASS",
                                        "ledger_0042": "PASS", "network": "none", "socket": operator.PG_SOCKET_DIR,
+                                       "historical_source_gate_rejected": "PASS",
                                        "postgres": db_info["postgres"], "postgis": db_info["postgis"],
                                        **gate_checks,
                                        "duration_seconds": round(time.monotonic() - trial_start, 1)})
@@ -387,6 +504,8 @@ def main():
             operator.remove_created_container(name, run_id)
         for name in reversed(volumes):
             operator.remove_created_volume(name, run_id)
+        if source_gate_dir.exists():
+            shutil.rmtree(source_gate_dir)
 
 
 if __name__ == "__main__":

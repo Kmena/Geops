@@ -41,6 +41,8 @@ Si `psql` pide contraseña, detener la parte DB y usar el canal protegido habitu
 
 ## B. Intervención única: script de operador
 
+**RETENIDO — no instalar ni ejecutar todavía en AWS.** El bloque siguiente documenta el procedimiento único futuro. Falta demostrar el ensayo seguro del controlador copiado en la VM descartable y revisar su reporte antes de solicitar otro intento.
+
 Revisar el [script completo](../../scripts/deploy/simple/spec05_w6r2_operator_rehearsal.py) y su SHA-256 publicado en el cierre. `abi` ejecuta sudo con contraseña mediante su cuenta autorizada. El controlador instalado no usa env-file: `environment(api, web)` construye la configuración desde los secretos protegidos existentes y `compose(...)` incorpora los tres archivos Compose efectivos. El script verifica las declaraciones de nivel superior antes de importar el módulo y llamar solo a `environment`, `compose` y `backup`. No crea archivos de credenciales ni requiere buscar `.env`.
 
 ```bash
@@ -54,7 +56,7 @@ sudo python3 /usr/local/sbin/spec05-w6r2-operator-rehearsal --self-test
 
 Comprobar que `sha256sum` coincide **exactamente** con el valor en [cierre](WAVE6-R2-CLOSEOUT.md) antes de ejecutar. El flag autoriza abrir solo el gate de la copia restaurada, después de invalidar credenciales y verificar el destino `geops_verify_*_restore`; no autoriza promoción. El script usa el `compose` y `backup` del controlador para invocar el servicio protegido, sin modificar el controlador ni escribir en su estado de auditoría. Comprueba proyecto, digests y estado antes de usar Docker, exige ≥7 GiB libres en Docker y ≥3 GiB de RAM disponible, y detiene el ensayo si cambian las precondiciones. La DB aislada usa `--network none`; API y Web comparten solo ese namespace, sin puertos publicados ni salida externa. Web resuelve su upstream por un hosts temporal hacia loopback; la API lleva `MDM_ENABLED=false` y claves efímeras. El script nunca invoca `deploy`, `rollback`, Compose `down` ni `prune`. Solo elimina contenedores/volumen/directorio temporal identificados con el ID único de su ejecución; conserva dump y reporte privado.
 
-El tercer ensayo AWS cerró con PASS real OCI activo, ledger, backup, restore aislado y migraciones 0041/0042, pero falló en `ISOLATED_REOPEN_SAFETY_FAILED`. La versión nueva superó [tres flujos integrales sintéticos consecutivos](../../output/spec05-wave6-r2/local-restore-lab.json), con cuarentena, reapertura vinculada al epoch, API/Web y proxy. **Para investigar y cerrar solo el gate pendiente sin repetir el respaldo**, reemplazar solo el script con la versión SHA-256 `b9086244265e3c295602519b02d83e1f52aaae775aa35b3a84a2537d172d003f`, verificar ese hash y ejecutar este comando exacto en el servidor:
+El cuarto ensayo AWS conservó los cinco PASS reales y registró `candidate_safe=false` con `failed=[]`; el marcador histórico no es predicado de `verifyForReopen`. La versión nueva pasó [tres flujos históricos sintéticos consecutivos](../../output/spec05-wave6-r2/local-restore-lab.json), observa la consulta exacta de la candidata y solo reintenta una conexión adicional autorizada. SHA-256: `b1b217b3b6046aa8a71672d9a866b44ec813f8365617409aa9eda9dc348b7431`. **El siguiente comando está reservado; no ejecutarlo aún en AWS.** Primero debe demostrarse o delimitarse el ensayo del controlador protegido según el [plan](WAVE6-R2-PROMOTION-PLAN.md):
 
 ```bash
 sudo python3 /usr/local/sbin/spec05-w6r2-operator-rehearsal \
@@ -63,7 +65,7 @@ sudo python3 /usr/local/sbin/spec05-w6r2-operator-rehearsal \
   --authorize-isolated-gate-open
 ```
 
-El script comprueba el reporte protegido previo, integridad y catálogo del mismo dump. El nuevo reporte JSON sanitizado queda en `/var/lib/geops-spec05-w6r2-evidence/` con permisos 0600 y detalla `reopen_preconditions.checks`, `failed`, tipos de conexiones y respuesta de `verifyForReopen`. Si un predicado falla, no abre el gate. Los cinco gates reales ya aprobados conservan PASS; `STAGING_OPERATOR_REHEARSAL_PASS` y `STAGING_PROMOTION_READY` permanecen `BLOCKED` hasta comprobar la interfaz del controlador y el flujo real de reapertura/imagen. `STAGING_PROMOTION_AUTHORIZED` y `STAGING_DEPLOYED` permanecen `NOT_RUN`.
+El script comprueba el reporte protegido previo, integridad y catálogo del mismo dump. El reporte JSON sanitizado queda en `/var/lib/geops-spec05-w6r2-evidence/` con permisos 0600 y detalla `reopen_candidate_predicates.checks`, `failed`, SQLSTATE si la candidata devuelve error, contexto histórico del marcador y decisión por intento. Si un predicado obligatorio falla, no abre el gate. El procedimiento operativo único queda **retenido**; el controlador copiado debe ensayarse fuera del daemon del host antes de cualquier quinta ejecución. `STAGING_PROMOTION_AUTHORIZED` y `STAGING_DEPLOYED` permanecen `NOT_RUN`.
 
 ## C. Promoción futura, no ejecutar en W6-R2
 

@@ -4,6 +4,16 @@
 
 ## Gates previos obligatorios
 
+### Ensayo seguro del controlador protegido, pendiente
+
+El controlador instalado fija `PROJECT=geops-spec02-staging`, `/opt/geops-simple`, el volumen de seguridad y el volumen de backups. Invocarlo con el daemon Docker del servidor tocaría objetos operativos; cambiar únicamente el nombre de un contenedor no aísla esas rutas. El código completo instalado y el wrapper no están disponibles en este checkout para demostrar un destino configurable. Por ello `STAGING_OPERATOR_REHEARSAL_PASS=BLOCKED` y no se solicita otro ensayo AWS.
+
+La estrategia propuesta conserva **los mismos bytes del controlador** y traslada sus rutas fijas a una máquina virtual descartable sin interfaz de red, con daemon Docker propio. La VM no debe montar el socket Docker, `/var/lib/docker`, `/opt/geops-simple`, `/var/lib/geops-simple`, backups ni secretos del host AWS. Solo recibe una copia verificada por SHA-256 de controlador, wrapper, Compose y scripts; imágenes exportadas por digest; y secretos **sintéticos** con los nombres esperados. Dentro de la VM se recrean las rutas absolutas y el nombre de proyecto que el controlador espera, de modo que ninguna referencia pueda resolver a staging operativo. El respaldo para el ensayo es el fixture histórico sintético 0040 con marcador de mantenimiento creado por la imagen 0040, dispositivos, bindings y sesiones; no se copia el dump real a la VM.
+
+Antes de invocar la copia, un verificador debe comprobar que el daemon es exclusivo de la VM, que no hay red ni mounts hacia el host, que los digests y hashes de la copia coinciden con AWS y que los servicios iniciales tienen ledger 0040. Entonces se ensayan las entradas **reales** del controlador: estado, bloqueo de escritura, backup, migración supervisada 0041/0042, health, smoke, reapertura y recuperación. La recuperación se ensaya en clones separados con fallos inyectados antes y después de migrar; no se ejecuta `deploy` ni `rollback` contra AWS. Deben registrarse comandos exactos, códigos de salida, tiempos, ledger, gate y limpieza, sin secretos.
+
+Este plan aún no es un PASS: falta disponer de la copia completa del controlador protegido y demostrar que arranca con el bundle sintético en la VM. Si el código exige recursos externos o identidad del host, detener el ensayo y preparar **otra** propuesta con diff exacto del controlador, riesgos, pruebas e instalación/reversión para aprobación independiente. No modificar el controlador instalado como parte de W6-R2.
+
 1. Reconfirmar estado remoto inmediatamente antes de ventana: gate, tres health, digests, 40 filas/checksums, recursos, ausencia de despliegue concurrente. Corroborar labels OCI de imágenes activas y configuración efectiva.
 2. CI remoto PASS del SHA fuente, E2E PASS y API/Web candidatos publicados por digest `linux/amd64`; verificar labels `org.opencontainers.image.revision` y los 42 SQL empaquetados.
 3. Respaldo fresco de staging, tamaño/SHA-256, `pg_restore --list` y restauración real aislada; ensayo 0040→0042 y funcional con imágenes candidatas. Registrar tiempos y espacio necesario.

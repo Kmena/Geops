@@ -654,13 +654,14 @@ def reopen_preconditions(container: str, database: str, gate_dir: Path, epoch: s
             checks[name + "_zero"] = result["count"] == 0
         except GateError:
             checks[name + "_zero"] = "QUERY_FAILED"
+    context = {}
     try:
         marker = sql(container, database,
                      "SELECT json_build_object('present',to_regclass('public.geops_maintenance_marker') IS NOT NULL)",
                      "ISOLATED_MARKER_QUERY_FAILED")
         if not isinstance(marker, dict):
             raise GateError("ISOLATED_MARKER_ROW_MISSING")
-        checks["maintenance_marker_present"] = marker["present"]
+        context["historical_maintenance_marker_present"] = marker["present"]
         if marker["present"]:
             binding = sql(
                 container, database,
@@ -669,14 +670,14 @@ def reopen_preconditions(container: str, database: str, gate_dir: Path, epoch: s
                 "FROM geops_maintenance_marker WHERE singleton=true",
                 "ISOLATED_MARKER_BINDING_QUERY_FAILED",
             )
-            checks["maintenance_marker_current_binding"] = (
+            context["historical_maintenance_marker_current_binding"] = (
                 bool(binding) and binding["epoch_matches"] and binding["database_matches"]
             )
         else:
-            checks["maintenance_marker_current_binding"] = False
+            context["historical_maintenance_marker_current_binding"] = False
     except GateError:
-        checks["maintenance_marker_present"] = "QUERY_FAILED"
-        checks["maintenance_marker_current_binding"] = "QUERY_FAILED"
+        context["historical_maintenance_marker_present"] = "QUERY_FAILED"
+        context["historical_maintenance_marker_current_binding"] = "QUERY_FAILED"
     try:
         connection_types = sql(
             container, database,
@@ -687,23 +688,58 @@ def reopen_preconditions(container: str, database: str, gate_dir: Path, epoch: s
         )
     except GateError:
         connection_types = "QUERY_FAILED"
-    required = [key for key in checks if key != "maintenance_marker_present"]
-    required.remove("maintenance_marker_current_binding")
     return {
         "checks": checks,
-        "failed": [key for key in required if checks[key] is not True],
+        "failed": [key for key in checks if checks[key] is not True],
+        "context": context,
         "other_connection_backend_types": connection_types,
     }
 
 
-def candidate_verify_for_reopen(container: str, database: str, gate_dir: Path) -> bool:
-    js = (
-        "import {Pool} from 'pg';"
-        "import {verifyForReopen} from './apps/api/dist/db/restore-gate.js';"
-        "const p=new Pool({connectionString:process.env.DATABASE_URL});"
-        "try {const safe=await verifyForReopen(p,process.env.GEOPS_SECURITY_GATE_PATH);"
-        "process.stdout.write(JSON.stringify({safe}));} finally {await p.end();}"
-    )
+def candidate_reopen_probe(container: str, database: str, gate_dir: Path) -> dict:
+    """Observe the candidate's own predicate query and report only boolean results."""
+    js = r"""
+import {Pool} from 'pg';
+import {readGate,verifyForReopen} from './apps/api/dist/db/restore-gate.js';
+const checks={};
+const context={};
+let gate;
+try {gate=await readGate(process.env.GEOPS_SECURITY_GATE_PATH);
+  checks.gate_readable_closed=gate.phase==='closed';}
+catch(e) {checks.gate_readable_closed=false;
+  context.gate_error_code=String(e?.code||e?.name||'UNKNOWN').slice(0,32);}
+const p=new Pool({connectionString:process.env.DATABASE_URL});
+const original=p.query.bind(p);
+const counts=['active_devices','active_keys','active_sessions','active_bindings',
+  'active_claims','pending_challenges','legacy_recovery','active_admins',
+  'active_admin_sessions','pending_invites','active_grants','active_custodians',
+  'pending_recovery','pending_admin_invitations','active_admin_permissions',
+  'active_data_grants','active_health_grants','other_connections'];
+p.query=async (...args)=>{
+  const statement=typeof args[0]==='string'?args[0]:args[0]?.text||'';
+  const predicate=statement.startsWith('SELECT e.epoch,e.quarantine_id,');
+  try {const result=await original(...args);
+    if(predicate) {checks.candidate_predicate_query_completed=true;
+      const row=result.rows[0];
+      checks.candidate_predicate_row_present=!!row;
+      if(row){checks.epoch_matches=row.epoch===gate?.epoch;
+        checks.quarantine_id_present=row.quarantine_id!==null;
+        checks.quarantine_event_present=row.quarantine_events>0;
+        for(const field of counts) checks[field+'_zero']=row[field]===0;}
+    }
+    return result;
+  } catch(e) {if(predicate){checks.candidate_predicate_query_completed=false;
+      context.candidate_sqlstate=String(e?.code||'NONE').slice(0,16);}
+    throw e;}
+};
+try {const safe=await verifyForReopen(p,process.env.GEOPS_SECURITY_GATE_PATH);
+  if(!Object.hasOwn(checks,'candidate_predicate_query_completed'))
+    checks.candidate_predicate_query_completed=false;
+  const failed=Object.entries(checks).filter(([,value])=>value!==true).map(([key])=>key);
+  if(safe!== (failed.length===0)) failed.push('candidate_result_matches_predicates');
+  process.stdout.write(JSON.stringify({safe,checks,failed,context}));}
+finally {await p.end();}
+"""
     result = json.loads(docker(
         ["run", "--rm", "--network", f"container:{container}", "--memory", "512m",
          "-v", f"{gate_dir}:/geops-security:ro",
@@ -714,7 +750,22 @@ def candidate_verify_for_reopen(container: str, database: str, gate_dir: Path) -
     ))
     if not isinstance(result.get("safe"), bool):
         raise GateError("ISOLATED_REOPEN_CANDIDATE_PROBE_INVALID")
-    return result["safe"]
+    if not isinstance(result.get("failed"), list) or not isinstance(result.get("checks"), dict):
+        raise GateError("ISOLATED_REOPEN_CANDIDATE_PROBE_INVALID")
+    return result
+
+
+def candidate_verify_for_reopen(container: str, database: str, gate_dir: Path) -> bool:
+    return candidate_reopen_probe(container, database, gate_dir)["safe"]
+
+
+def reopen_decision(failed: list[str], candidate_safe: bool, authorized: bool, attempt: int) -> str:
+    """Only a concurrent connection can justify a bounded retry."""
+    if not failed and candidate_safe:
+        return "READY"
+    if failed == ["other_connections_zero"] and authorized and attempt < 6:
+        return "RETRY"
+    return "BLOCK"
 
 
 def candidate_gate_open_and_bound(container: str, database: str, gate_dir: Path, epoch: str) -> bool:
@@ -1219,23 +1270,25 @@ def main() -> int:
         report["restore"]["credentials_quarantined"] = True
         for attempt in range(1, 7):
             diagnostics = reopen_preconditions(lab_name, db_name, gate_dir, gate_epoch)
-            candidate_safe = candidate_verify_for_reopen(lab_name, db_name, gate_dir)
+            candidate = candidate_reopen_probe(lab_name, db_name, gate_dir)
+            candidate_safe = candidate["safe"]
+            failed = sorted(set(diagnostics["failed"] + candidate["failed"]))
             report["reopen_preconditions"] = diagnostics
+            report["reopen_candidate_predicates"] = candidate
             report["reopen_candidate_safe"] = candidate_safe
             report["reopen_attempts"] = attempt
-            failed = diagnostics["failed"]
             report.setdefault("reopen_attempt_history", []).append({
                 "attempt": attempt,
                 "failed": failed,
                 "other_connection_backend_types": diagnostics["other_connection_backend_types"],
                 "candidate_safe": candidate_safe,
             })
-            if not failed and candidate_safe:
+            decision = reopen_decision(failed, candidate_safe,
+                                       args.authorize_isolated_gate_open, attempt)
+            if decision == "READY":
                 break
-            if failed and set(failed) != {"other_connections_zero"}:
+            if decision == "BLOCK":
                 raise GateError("ISOLATED_REOPEN_PRECONDITION_FAILED")
-            if attempt == 6:
-                raise GateError("ISOLATED_REOPEN_SAFETY_FAILED")
             time.sleep(2)
         readiness_js = (
             "import {Pool} from 'pg';"

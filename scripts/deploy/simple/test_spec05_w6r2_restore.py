@@ -14,6 +14,20 @@ SPEC.loader.exec_module(restore)
 
 
 class RestoreConnectionTests(unittest.TestCase):
+    def test_reopen_retries_only_authorized_concurrent_connection(self):
+        self.assertEqual(restore.reopen_decision([], True, True, 1), "READY")
+        self.assertEqual(restore.reopen_decision([], False, True, 1), "BLOCK")
+        self.assertEqual(restore.reopen_decision(["candidate_result_matches_predicates"], False,
+                                                 True, 1), "BLOCK")
+        self.assertEqual(restore.reopen_decision(["other_connections_zero"], False,
+                                                 True, 1), "RETRY")
+        self.assertEqual(restore.reopen_decision(["other_connections_zero"], False,
+                                                 False, 1), "BLOCK")
+        self.assertEqual(restore.reopen_decision(["other_connections_zero"], False,
+                                                 True, 6), "BLOCK")
+        self.assertEqual(restore.reopen_decision(
+            ["historical_maintenance_marker_current_binding"], False, True, 1), "BLOCK")
+
     def test_wait_ignores_temporary_init_server(self):
         seen = {"pid": 0, "probe": 0}
 
