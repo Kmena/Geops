@@ -449,6 +449,57 @@ def verify_backup(mount: Path, before: set[str], db_image: str, max_bytes: int) 
     }
 
 
+def prior_backup_report(name: str, checksum: str) -> dict:
+    matches = []
+    for path in REPORT_DIR.glob("spec05-w6r2-*.json"):
+        metadata = path.lstat()
+        if path.is_symlink() or metadata.st_uid != 0 or metadata.st_mode & 0o077:
+            continue
+        try:
+            value = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if (
+            value.get("backup", {}).get("name") == name
+            and value.get("backup", {}).get("sha256") == checksum
+            and value.get("gates", {}).get("STAGING_BACKUP_PASS") == "PASS"
+            and isinstance(value.get("counts_before"), dict)
+        ):
+            matches.append(value)
+    if not matches:
+        raise GateError("REUSE_PRIOR_BACKUP_REPORT_MISSING")
+    return min(matches, key=lambda item: item["started_utc"])
+
+
+def restore_error_summary(stderr: str) -> dict[str, str]:
+    value = stderr.lower()
+    categories = (
+        ("cannot run inside a transaction block", "TRANSACTION_INCOMPATIBLE"),
+        ("out of shared memory", "LOCK_CAPACITY"),
+        ("no space left on device", "DISK_CAPACITY"),
+        ("permission denied", "PERMISSION"),
+        ("already exists", "TARGET_NOT_EMPTY"),
+        ("duplicate key", "DATA_CONFLICT"),
+        ("foreign key", "REFERENTIAL_CONFLICT"),
+        ("extension", "EXTENSION"),
+        ("role", "ROLE_DEPENDENCY"),
+        ("connection", "CONNECTION"),
+    )
+    category = next((code for needle, code in categories if needle in value), "UNCLASSIFIED")
+    error_line = next(
+        (line.split("ERROR:", 1)[1].strip() for line in stderr.splitlines() if "ERROR:" in line),
+        "No PostgreSQL ERROR line was available",
+    )
+    error_line = re.sub(r"\"[^\"]*\"|'[^']*'", "[REDACTED]", error_line)
+    error_line = re.sub(r"[0-9a-f]{8}-[0-9a-f-]{27,}", "[REDACTED]", error_line, flags=re.I)
+    error_line = re.sub(r"\S+@\S+", "[REDACTED]", error_line)
+    return {
+        "category": category,
+        "first_error_sanitized": error_line[:200],
+        "stderr_sha256": hashlib.sha256(stderr.encode()).hexdigest(),
+    }
+
+
 def wait_db(container: str) -> None:
     for _ in range(90):
         try:
@@ -597,6 +648,9 @@ def self_test() -> None:
     assert len(SOURCE_SHA) == 40
     assert check_counts({"devices": 2}, {"devices": 3}, {"devices": 2})["devices"]["within_observed_window"]
     assert check_identity({"devices": "a"}, {"devices": "b"}, {"devices": "a"})["devices"]
+    restore_error = restore_error_summary('pg_restore: error: ERROR: relation "private_id" already exists')
+    assert restore_error["category"] == "TARGET_NOT_EMPTY"
+    assert "private_id" not in restore_error["first_error_sanitized"]
     try:
         check_counts({"devices": 2}, {"devices": 3}, {"devices": 4})
     except GateError as error:
@@ -612,6 +666,8 @@ def main() -> int:
         "--authorize-isolated-gate-open", action="store_true",
         help="Operator authorizes opening only the quarantined, network-none restore gate",
     )
+    parser.add_argument("--reuse-backup-name", help="Previously verified protected dump filename")
+    parser.add_argument("--reuse-backup-sha256", help="Expected SHA-256 of that protected dump")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
@@ -619,6 +675,13 @@ def main() -> int:
         return 0
     if os.geteuid() != 0:
         parser.error("Run with sudo")
+    if bool(args.reuse_backup_name) != bool(args.reuse_backup_sha256):
+        parser.error("Both --reuse-backup-name and --reuse-backup-sha256 are required together")
+    if args.reuse_backup_name and (
+        not BACKUP_RE.fullmatch(args.reuse_backup_name)
+        or not re.fullmatch(r"[0-9a-f]{64}", args.reuse_backup_sha256)
+    ):
+        parser.error("Invalid protected backup name or SHA-256")
     os.umask(0o077)
     REPORT_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
     if REPORT_DIR.is_symlink() or REPORT_DIR.stat().st_mode & 0o077:
@@ -641,6 +704,7 @@ def main() -> int:
         "candidate_web": WEB_REF,
         "staging_project": PROJECT,
         "staging_promoted": False,
+        "backup_mode": "REUSE_VERIFIED" if args.reuse_backup_name else "CREATE_NEW",
         "steps": {},
         "timings_seconds": {},
         "gates": {
@@ -748,22 +812,31 @@ def main() -> int:
 
         stage = "PROTECTED_BACKUP"
         mount = backup_mount()
-        before_files = backup_files(mount)
         step_started = time.monotonic()
         if Path(controller.BACKUPS).resolve() != mount:
             raise GateError("CONTROLLER_BACKUP_VOLUME_MISMATCH")
-        try:
-            controller_backup = controller.backup(CURRENT_API, CURRENT_WEB)
-        except (RuntimeError, OSError, ValueError) as error:
-            raise GateError("PROTECTED_BACKUP_FAILED") from error
-        backup = verify_backup(mount, before_files, db_image, min(MAX_DUMP_SIZE, 2 * int(info["bytes"])))
-        if controller_backup.get("file") != backup["name"] or controller_backup.get("sha256") != backup["sha256"]:
-            raise GateError("CONTROLLER_BACKUP_RESULT_MISMATCH")
+        if args.reuse_backup_name:
+            prior = prior_backup_report(args.reuse_backup_name, args.reuse_backup_sha256)
+            before_files = backup_files(mount) - {args.reuse_backup_name}
+            backup = verify_backup(mount, before_files, db_image, min(MAX_DUMP_SIZE, 2 * int(info["bytes"])))
+            if backup["sha256"] != args.reuse_backup_sha256:
+                raise GateError("REUSED_BACKUP_CHECKSUM_MISMATCH")
+            report["prior_backup_run_id"] = prior["run_id"]
+        else:
+            before_files = backup_files(mount)
+            try:
+                controller_backup = controller.backup(CURRENT_API, CURRENT_WEB)
+            except (RuntimeError, OSError, ValueError) as error:
+                raise GateError("PROTECTED_BACKUP_FAILED") from error
+            backup = verify_backup(mount, before_files, db_image, min(MAX_DUMP_SIZE, 2 * int(info["bytes"])))
+            if controller_backup.get("file") != backup["name"] or controller_backup.get("sha256") != backup["sha256"]:
+                raise GateError("CONTROLLER_BACKUP_RESULT_MISMATCH")
         report["timings_seconds"]["backup_and_verification"] = round(time.monotonic() - step_started, 1)
         report["backup"] = backup
         report["gates"]["STAGING_BACKUP_PASS"] = "PASS"
         report["resources_after_backup"] = require_resources(MIN_AFTER_BACKUP, "CAPACITY_AFTER_BACKUP_INSUFFICIENT")
         counts_after = sql(db_container, "geops_dev", COUNTS_SQL, "ACTIVE_COUNTS_AFTER_FAILED")
+        count_baseline = prior["counts_before"] if args.reuse_backup_name else report["counts_before"]
         identity_after = sql(db_container, "geops_dev", IDENTITY_SQL, "ACTIVE_IDENTITIES_AFTER_FAILED")
         config_after = sql(db_container, "geops_dev", CONFIG_SQL, "ACTIVE_CONFIG_AFTER_FAILED")
 
@@ -799,15 +872,20 @@ def main() -> int:
             raise GateError("LAB_ACTIVE_VOLUME_ATTACHED")
         wait_db(lab_name)
         docker(["exec", lab_name, "createdb", "-U", "postgres", db_name], "LAB_DB_CREATE_FAILED")
-        docker(
-            [
-                "exec", lab_name, "pg_restore", "--exit-on-error", "--single-transaction",
-                "--no-owner", "--no-acl", "-U", "postgres", "-d", db_name,
-                f"/geops-backups/{backup['name']}",
-            ],
-            "REAL_DUMP_RESTORE_FAILED",
-            timeout=1200,
-        )
+        restore_args = [
+            "docker", "exec", lab_name, "pg_restore", "--exit-on-error",
+            "--single-transaction", "--no-owner", "--no-acl", "-U", "postgres",
+            "-d", db_name, f"/geops-backups/{backup['name']}",
+        ]
+        try:
+            restored = subprocess.run(
+                restore_args, capture_output=True, text=True, timeout=1200, check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise GateError("REAL_DUMP_RESTORE_COMMAND_FAILED") from error
+        if restored.returncode != 0:
+            report["restore_error"] = restore_error_summary(restored.stderr)
+            raise GateError("REAL_DUMP_RESTORE_FAILED")
         restored_ledger = sql(lab_name, db_name, LEDGER_SQL, "RESTORED_LEDGER_UNREADABLE")
         verify_ledger(restored_ledger, catalog, 40, "RESTORED_LEDGER_MISMATCH")
         restored_info = sql(lab_name, db_name, DB_INFO_SQL, "RESTORED_DB_INFO_FAILED")
@@ -820,7 +898,7 @@ def main() -> int:
             "database": db_name, "network": "none",
             "data_volume": volume_name, "source_backup_sha256": backup["sha256"],
             "postgres": restored_info["postgres"], "postgis": restored_info["postgis"],
-            "counts": check_counts(report["counts_before"], counts_after, restored_counts),
+            "counts": check_counts(count_baseline, counts_after, restored_counts),
             "identity_matches": check_identity(identity_before, identity_after, restored_identity),
             "configuration_matches": check_identity(config_before, config_after, restored_config),
             "ledger_0040": "PASS",

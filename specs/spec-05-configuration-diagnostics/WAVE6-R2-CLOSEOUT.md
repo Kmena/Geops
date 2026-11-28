@@ -6,17 +6,17 @@ La aprobación parcial de W6-R1 se registra literalmente: `WAVE6_LAB_ENVIRONMENT
 
 | Estado solicitado | Resultado | Evidencia/límite |
 | --- | --- | --- |
-| STAGING_PRIVILEGED_INVENTORY | PARTIAL | Operador confirmó sudo con contraseña e inventario real resumido; comprobación automatizada pendiente. |
-| STAGING_OCI_LABELS_VERIFIED | BLOCKED | Operador confirmó labels activos; verificación de digests y valores exactos por script pendiente. |
-| STAGING_REAL_MIGRATION_LEDGER_VERIFIED | BLOCKED | Operador confirmó 40 filas; comparación fila a fila de checksum/`applied_at` pendiente. |
+| STAGING_PRIVILEGED_INVENTORY | PASS | Script: servicios healthy, versiones, volumen, redes, recursos, conteos y refs activos comprobados. |
+| STAGING_OCI_LABELS_VERIFIED | PASS | Script: refs, digests y revision OCI activos coinciden con el release vigente. |
+| STAGING_REAL_MIGRATION_LEDGER_VERIFIED | PASS | Script: 40 filas reales con checksum y `applied_at` comparadas con la candidata. |
 | MIGRATION_0041_VALIDATION | PARTIAL | Código, SHA, imagen empaquetada, integración y restore sintético PASS; restore real pendiente. |
 | MIGRATION_0042_VALIDATION | PARTIAL | Código, SHA, imagen empaquetada, integración y restore sintético PASS; restore real pendiente. |
 | REMOTE_CI_PASS | PASS | Run 46164447870, validate PASS. |
 | GHCR_API_IMAGE_PUBLISHED | PASS | `ghcr.io/kmena/geops-api@sha256:e137e65016dc2c7b8d9130a6d81dae5d9510d422bd3b1e1e955405cefa8662b5`; pull/labels/42 SQL verificados. |
 | GHCR_WEB_IMAGE_PUBLISHED | PASS | `ghcr.io/kmena/geops-web@sha256:583058e25cd33cc1ca58e750c7837210580ed1a482c6321a44c62b43c846133f`; pull/labels/bundle verificados. |
 | RELEASE_MANIFEST_READY | PARTIAL | Identidad, CI, digests, labels y SQL listos; campos backup/restore reales nulos y comando de promoción sin validar. |
-| STAGING_REAL_BACKUP_PASS | BLOCKED | Sin acceso a respaldo protegido. |
-| STAGING_REAL_RESTORE_PASS | BLOCKED | No se obtuvo dump real ni se hizo réplica. |
+| STAGING_REAL_BACKUP_PASS | PASS | Dump real nuevo de 77,116,771 bytes, SHA-256 y `pg_restore --list` verificados. |
+| STAGING_REAL_RESTORE_PASS | BLOCKED | La copia aislada falló en `pg_restore`; error específico no capturado en el primer reporte. |
 | RESTORED_DATABASE_MIGRATION_PASS | BLOCKED | 0040→0042 solo PASS con fixture sintética; datos reales pendientes. |
 | STAGING_PROMOTION_READY | BLOCKED | Falta inventario/ledger real, backup/restore y ensayo del operador para cambio de esquema. |
 | STAGING_PROMOTION_AUTHORIZED | NOT_RUN | Requiere autorización independiente posterior. |
@@ -30,24 +30,24 @@ La aprobación parcial de W6-R1 se registra literalmente: `WAVE6_LAB_ENVIRONMENT
 
 [Inventario privilegiado](WAVE6-R2-PRIVILEGED-INVENTORY.md), [migraciones](WAVE6-R2-MIGRATION-VALIDATION.md), [CI](WAVE6-R2-CI-EVIDENCE.md), [manifiesto JSON](WAVE6-R2-GHCR-RELEASE-MANIFEST.json), [backup](WAVE6-R2-STAGING-BACKUP.md), [restore](WAVE6-R2-RESTORE-REHEARSAL.md), [plan de promoción y smoke](WAVE6-R2-PROMOTION-PLAN.md), [comandos de operador](WAVE6-R2-OPERATOR-COMMANDS.md) y [SDD actualizado](SDD.md).
 
-El [script único de operador](../../scripts/deploy/simple/spec05_w6r2_operator_rehearsal.py) consolida inventario, comparación de ledger, backup real, restore aislado, migraciones y checks de imágenes. SHA-256 corregido: `27731582a0cdcc7431df4a255cc2342e89b2797b3466b997b5bdd3c536189709`. El operador confirmó SHA y self-test del script anterior, pero la ejecución se detuvo antes del preflight porque exigía un env-file inexistente. La versión corregida reutiliza `environment`, `compose` y `backup` del controlador protegido, sin env-file. Aún no hay evidencia de backup o restore real. La publicación GHCR no autoriza promoción. `main`, staging operativo, producción, políticas, APK, enrolamiento y motor GPS permanecen sin cambios; Wave 7 no se inicia.
+El [script único de operador](../../scripts/deploy/simple/spec05_w6r2_operator_rehearsal.py) consolida inventario, comparación de ledger, backup real, restore aislado, migraciones y checks de imágenes. SHA-256 de la versión de reanudación: `11d2753a78f439bb62f939958cd28a1626a656a83dd87bd04c79c335ca2335b2`. El primer ensayo completo (`20261128173251e4db9130`) verificó inventario, ledger y backup; la restauración aislada falló con `REAL_DUMP_RESTORE_FAILED`. El script de reanudación reutiliza el mismo dump verificado, sin crear otro, y registra la primera causa PostgreSQL sanitizada. La publicación GHCR no autoriza promoción. `main`, staging operativo, producción, políticas, APK, enrolamiento y motor GPS permanecen sin cambios; Wave 7 no se inicia.
 
 Una lectura final de `sudo -n /usr/local/sbin/geops-staging-simple status` tras la publicación confirmó que staging conserva los mismos digests API/Web, 40 migraciones con el mismo hash, gate `open` y tres servicios healthy. El push documental posterior produjo jobs `validate` e `images` **skipped** por el gate de mensaje del workflow; no volvió a publicar imágenes.
 
 ## Auditoría de cierre de gates solicitada
 
-El operador informó que `abi` puede usar sudo completo mediante contraseña. El inventario resumido confirma proyecto, servicios saludables, commit activo, 40 migraciones, PostgreSQL 18.6/PostGIS 3.6, base de 189 MB, 6.4 GiB RAM, 9.7 GB disco, 2 dispositivos, 2 instalaciones GPS, 1327 posiciones, 1 integración MDM y labels OCI activos. Identificó controlador, wrapper, Compose, servicio/perfil/volumen/script de backup. El [inventario](WAVE6-R2-PRIVILEGED-INVENTORY.md) conserva las rutas y datos. El script los comprobará con acceso privilegiado; no se atribuye PASS antes de ejecutarlo.
+El ensayo real comprobó proyecto `geops-spec02-staging`, API/Web/PostGIS saludables, commit `b597c9f52f3f53da5e9d9be0fce43351f9eb4561`, 40 migraciones y checksum de lista `40da2b60308dc0be781afb7aad45029a8b560ef76e979e8e5c178d2d85f8aeaf`. PostgreSQL 18.6/PostGIS 3.6; 2 dispositivos, 2 instalaciones GPS, 1327 posiciones y 1 integración MDM al inicio. Labels OCI activos verificados. El respaldo `geops-stage-20261128T173255Z.dump` quedó protegido, con 77,116,771 bytes, SHA-256 `5a55577f608d232ef055ee7a435d74f660be862b52a738bb6b21e7722a98de5c`, catálogo PASS. Limpieza temporal y estado final del controlador PASS. La restauración falló antes de validar ledger 0040 en la copia; causa específica aún desconocida.
 
 | Gate | Estado | Resultado faltante |
 | --- | --- | --- |
-| STAGING_REAL_LEDGER_VERIFIED | BLOCKED | 40 filas `version,checksum,applied_at` reales y comparación exacta con el SHA fuente. |
-| STAGING_ACTIVE_OCI_LABELS_VERIFIED | BLOCKED | Labels OCI/IDs/digests de contenedores activos desde Docker privilegiado. |
-| STAGING_BACKUP_PASS | BLOCKED | Dump real nuevo, fecha, bytes, SHA-256, `sha256sum -c`, `pg_restore --list` y custodia. |
-| STAGING_REAL_RESTORE_PASS | BLOCKED | Copia real en DB/volumen/red aislados con conteos, identidades y relaciones verificados. |
+| STAGING_REAL_LEDGER_VERIFIED | PASS | 40 filas reales comparadas fila a fila con la candidata. |
+| STAGING_ACTIVE_OCI_LABELS_VERIFIED | PASS | IDs/digests/revision de contenedores activos coinciden. |
+| STAGING_BACKUP_PASS | PASS | Dump real, fecha, bytes, SHA-256 y catálogo verificados. |
+| STAGING_REAL_RESTORE_PASS | BLOCKED | `pg_restore` falló en copia `--network none`; diagnóstico/reintento sobre el mismo dump pendientes. |
 | STAGING_RESTORED_MIGRATION_0042_PASS | BLOCKED | Aplicar 0041/0042 solo a esa copia; ledger 42, objetos SQL y funcionalidad con ambos digests candidatos. |
 | STAGING_OPERATOR_REHEARSAL_PASS | BLOCKED | Interfaz/runbook protegido y ensayo 0040→0042 sobre copia, con gate, backup, health, smoke y recuperación. |
 | STAGING_PROMOTION_READY | BLOCKED | Depende de los seis gates anteriores. |
 | STAGING_PROMOTION_AUTHORIZED | NOT_RUN | La solicitud de autorización se presentará después de `READY=PASS`. |
 | STAGING_DEPLOYED | NOT_RUN | Ninguna promoción operativa ejecutada. |
 
-**Única intervención requerida:** el operador `abi` revisa y ejecuta el [script corregido](WAVE6-R2-OPERATOR-COMMANDS.md) con sudo, sin argumento de env-file. El script deja el dump y el reporte en almacenamiento protegido, y elimina solo los recursos temporales con etiqueta de su ejecución. El resultado esperado eleva los cinco gates técnicos de inventario/OCI, ledger, backup, restore y migración si todas las verificaciones pasan. `STAGING_OPERATOR_REHEARSAL_PASS` y `STAGING_PROMOTION_READY` permanecen BLOCKED cuando la interfaz protegida del controlador no permita ensayo aislado comprobable; una lectura estática no prueba compatibilidad operativa 0040→0042. `STAGING_PROMOTION_AUTHORIZED` y `STAGING_DEPLOYED` permanecen NOT_RUN. La solicitud de autorización futura se presentará separadamente tras `READY=PASS`.
+**Única intervención requerida:** el operador `abi` revisa y ejecuta el [script de reanudación](WAVE6-R2-OPERATOR-COMMANDS.md) con sudo y el nombre/SHA del dump ya verificado. No genera otro backup; vuelve a validar su integridad y ensaya la restauración aislada con un diagnóstico sanitizado si falla. `STAGING_OPERATOR_REHEARSAL_PASS` y `STAGING_PROMOTION_READY` permanecen BLOCKED hasta un ensayo del controlador sobre copia aislada. `STAGING_PROMOTION_AUTHORIZED` y `STAGING_DEPLOYED` permanecen NOT_RUN.
