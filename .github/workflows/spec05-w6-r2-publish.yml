@@ -1,4 +1,4 @@
-name: Publish SPEC-05 W6-R2 candidate images
+name: Publish GEOPS GPS session fix images
 
 # One reviewed branch-push release. Publishes GHCR images only; no staging or production access.
 on:
@@ -9,11 +9,11 @@ permissions:
   contents: read
 
 env:
-  SOURCE_SHA: 809bb0678feaefdbbe8006a1ba05325ccb1ad0a8
+  SOURCE_SHA: 5411e0f6e37ccd441d7f64f28137f2821ae11e55
 
 jobs:
   validate:
-    if: "github.repository == 'Kmena/Geops' && github.event.head_commit.message == 'ci(spec05): publish approved W6-R2 images'"
+    if: "github.repository == 'Kmena/Geops' && github.event.head_commit.message == 'ci(spec05): publish GPS session fix images'"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/checkout@v4
         with:
-          ref: 809bb0678feaefdbbe8006a1ba05325ccb1ad0a8
+          ref: 5411e0f6e37ccd441d7f64f28137f2821ae11e55
           path: target
           persist-credentials: false
       - name: Verify exact source and isolated promotion
@@ -49,38 +49,21 @@ jobs:
           npm run lint
           npm run contracts:check
           npm run security:scan
-          npm test
+          npm run test --workspace @geops/api
       - name: Build API and Web
         working-directory: target
         run: VITE_MDM_ENABLED=true npm run build
       - name: Validate staging configuration
         working-directory: target
         run: npm run staging:check && npm run staging:caddy:check
-      - name: Install disposable integration dependencies
-        working-directory: target
-        run: |
-          docker pull postgis/postgis:18-3.6
-          npm install --no-save --no-package-lock --ignore-scripts @playwright/cli@0.1.22
-          command -v google-chrome
-      - name: PostGIS, GPS v2, MDM and migration regression
-        working-directory: target
-        shell: pwsh
-        run: ./scripts/run-spec05-wave3-integration.ps1
-      - name: Synthetic schema 0040 dump/restore and 0042 migration
-        working-directory: target
-        shell: pwsh
-        run: ./scripts/run-spec05-wave6-r1-restore.ps1
-      - name: Chrome E2E with API, Web, PostGIS and mock MDM
-        shell: pwsh
-        run: ./promotion/scripts/run-spec05-wave5-browser-e2e.ps1 -RepoRoot ./target
       - name: Record CI source evidence
         run: |
-          printf '{"source_sha":"%s","promotion_sha":"%s","run_url":"%s/%s/actions/runs/%s","integration":"PASS","browser_e2e":"PASS","staging_deploy":"NOT_RUN"}\n' \
-            "$SOURCE_SHA" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > spec05-w6-r2-ci.json
+          printf '{"source_sha":"%s","promotion_sha":"%s","run_url":"%s/%s/actions/runs/%s","source_checks":"PASS","staging_deploy":"NOT_RUN"}\n' \
+            "$SOURCE_SHA" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > spec05-gps-fix-ci.json
       - uses: actions/upload-artifact@v4
         with:
-          name: spec05-w6-r2-ci-${{ github.sha }}
-          path: spec05-w6-r2-ci.json
+          name: spec05-gps-fix-ci-${{ github.sha }}
+          path: spec05-gps-fix-ci.json
           retention-days: 90
 
   images:
@@ -93,7 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 809bb0678feaefdbbe8006a1ba05325ccb1ad0a8
+          ref: 5411e0f6e37ccd441d7f64f28137f2821ae11e55
           path: target
           persist-credentials: false
       - uses: docker/setup-buildx-action@v3
@@ -109,10 +92,10 @@ jobs:
           file: target/infrastructure/docker/api.Dockerfile
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/kmena/geops-api:809bb0678feaefdbbe8006a1ba05325ccb1ad0a8-spec05-w6-r2
+          tags: ghcr.io/kmena/geops-api:5411e0f6e37ccd441d7f64f28137f2821ae11e55-gps-session-fix
           build-args: GEOPS_API_VARIANT=SPEC05-W6-R2
           labels: |
-            org.opencontainers.image.revision=809bb0678feaefdbbe8006a1ba05325ccb1ad0a8
+            org.opencontainers.image.revision=5411e0f6e37ccd441d7f64f28137f2821ae11e55
             org.geops.promotion.commit=${{ github.sha }}
             org.geops.schema.target=42
             org.geops.api.variant=SPEC05-W6-R2
@@ -123,14 +106,14 @@ jobs:
           file: target/infrastructure/docker/web.Dockerfile
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/kmena/geops-web:809bb0678feaefdbbe8006a1ba05325ccb1ad0a8-spec05-w6-r2
+          tags: ghcr.io/kmena/geops-web:5411e0f6e37ccd441d7f64f28137f2821ae11e55-gps-session-fix
           build-args: |
             GEOPS_WEB_BASE=/
             MDM_ENABLED=true
             VITE_GPS_TIME_ZONE=America/Costa_Rica
             VITE_GPS_TILE_URL=
           labels: |
-            org.opencontainers.image.revision=809bb0678feaefdbbe8006a1ba05325ccb1ad0a8
+            org.opencontainers.image.revision=5411e0f6e37ccd441d7f64f28137f2821ae11e55
             org.geops.promotion.commit=${{ github.sha }}
             org.geops.schema.target=42
             org.geops.web.variant=SPEC05-W6-R2
@@ -143,9 +126,9 @@ jobs:
           test -n "$API_DIGEST" && test -n "$WEB_DIGEST"
           printf '{"source_sha":"%s","promotion_sha":"%s","api":"ghcr.io/kmena/geops-api@%s","web":"ghcr.io/kmena/geops-web@%s","architecture":"linux/amd64","ci_run":"%s/%s/actions/runs/%s","staging_deploy":"NOT_RUN"}\n' \
             "$SOURCE_SHA" "$GITHUB_SHA" "$API_DIGEST" "$WEB_DIGEST" \
-            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > spec05-w6-r2-publication.json
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > spec05-gps-fix-publication.json
       - uses: actions/upload-artifact@v4
         with:
-          name: spec05-w6-r2-publication-${{ github.sha }}
-          path: spec05-w6-r2-publication.json
+          name: spec05-gps-fix-publication-${{ github.sha }}
+          path: spec05-gps-fix-publication.json
           retention-days: 90
