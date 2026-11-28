@@ -1,0 +1,7 @@
+{
+  "corrected_wait_reached_final_postmaster": true,
+  "init_delay_seconds": 8,
+  "kind": "SYNTHETIC_SLOW_INIT_PROBE",
+  "network": "none",
+  "old_pg_isready_accepted_temporary_server": true
+}

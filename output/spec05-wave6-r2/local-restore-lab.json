@@ -1,0 +1,44 @@
+{
+  "candidate_api": "ghcr.io/kmena/geops-api@sha256:e137e65016dc2c7b8d9130a6d81dae5d9510d422bd3b1e1e955405cefa8662b5",
+  "dump_sha256": "a8092d8660bed1ac7e20b0286d671560d24d74d807e285f65998988528d8118b",
+  "duration_seconds": 79.7,
+  "image": "postgis/postgis:18-3.6",
+  "kind": "SYNTHETIC_ONLY",
+  "network": "none",
+  "source_ledger_0040": "PASS",
+  "trials": [
+    {
+      "duration_seconds": 14.8,
+      "ledger_0042": "PASS",
+      "migration_0041_0042": "PASS",
+      "network": "none",
+      "postgis": "3.6",
+      "postgres": "18.6 (Debian 18.6-1.pgdg13+2)",
+      "restore": "PASS",
+      "socket": "/var/run/postgresql",
+      "trial": 1
+    },
+    {
+      "duration_seconds": 14.9,
+      "ledger_0042": "PASS",
+      "migration_0041_0042": "PASS",
+      "network": "none",
+      "postgis": "3.6",
+      "postgres": "18.6 (Debian 18.6-1.pgdg13+2)",
+      "restore": "PASS",
+      "socket": "/var/run/postgresql",
+      "trial": 2
+    },
+    {
+      "duration_seconds": 13.1,
+      "ledger_0042": "PASS",
+      "migration_0041_0042": "PASS",
+      "network": "none",
+      "postgis": "3.6",
+      "postgres": "18.6 (Debian 18.6-1.pgdg13+2)",
+      "restore": "PASS",
+      "socket": "/var/run/postgresql",
+      "trial": 3
+    }
+  ]
+}

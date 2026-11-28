@@ -50,6 +50,7 @@ MIN_AFTER_BACKUP = 4 * GIB
 MIN_MEMORY = 3 * GIB
 MAX_DB_SIZE = 1 * GIB
 MAX_DUMP_SIZE = 2 * GIB
+PG_SOCKET_DIR = "/var/run/postgresql"
 
 
 class GateError(Exception):
@@ -98,7 +99,7 @@ def sql(container: str, database: str, query: str, code: str) -> object:
         ]
     else:
         args = [
-            "exec", container, "psql", "-X", "-q", "-A", "-t",
+            "exec", container, "psql", "-h", PG_SOCKET_DIR, "-X", "-q", "-A", "-t",
             "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", database, "-c", query,
         ]
     output = docker(
@@ -474,6 +475,13 @@ def prior_backup_report(name: str, checksum: str) -> dict:
 def restore_error_summary(stderr: str) -> dict[str, str]:
     value = stderr.lower()
     categories = (
+        ("cannot connect to the docker daemon", "DOCKER_DAEMON"),
+        ("error response from daemon", "DOCKER_EXEC"),
+        ("no such container", "DOCKER_CONTAINER"),
+        ("authentication failed", "AUTHENTICATION"),
+        ("no such file or directory", "SOCKET_OR_FILE_MISSING"),
+        ("connection refused", "CONNECTION_REFUSED"),
+        ("fatal:", "POSTGRES_FATAL"),
         ("cannot run inside a transaction block", "TRANSACTION_INCOMPATIBLE"),
         ("out of shared memory", "LOCK_CAPACITY"),
         ("no space left on device", "DISK_CAPACITY"),
@@ -487,8 +495,9 @@ def restore_error_summary(stderr: str) -> dict[str, str]:
     )
     category = next((code for needle, code in categories if needle in value), "UNCLASSIFIED")
     error_line = next(
-        (line.split("ERROR:", 1)[1].strip() for line in stderr.splitlines() if "ERROR:" in line),
-        "No PostgreSQL ERROR line was available",
+        (line.strip() for line in stderr.splitlines()
+         if any(token in line.lower() for token in ("error:", "fatal:", "connection", "socket", "docker daemon"))),
+        "No diagnostic line was available",
     )
     error_line = re.sub(r"\"[^\"]*\"|'[^']*'", "[REDACTED]", error_line)
     error_line = re.sub(r"[0-9a-f]{8}-[0-9a-f-]{27,}", "[REDACTED]", error_line, flags=re.I)
@@ -500,14 +509,56 @@ def restore_error_summary(stderr: str) -> dict[str, str]:
     }
 
 
-def wait_db(container: str) -> None:
-    for _ in range(90):
+def wait_db(container: str, database: str, *, attempts: int = 120, interval: float = 1) -> None:
+    """Wait for PID 1's final server, then prove the exact restore socket identity."""
+    for _ in range(attempts):
         try:
-            docker(["exec", container, "pg_isready", "-U", "postgres"], "LAB_DB_NOT_READY", timeout=5)
-            return
+            if docker(["exec", container, "cat", "/proc/1/comm"], "LAB_DB_NOT_FINAL", timeout=5) != "postgres":
+                raise GateError("LAB_DB_NOT_FINAL")
+            docker(
+                ["exec", container, "pg_isready", "-h", PG_SOCKET_DIR,
+                 "-U", "postgres", "-d", database],
+                "LAB_DB_NOT_READY", timeout=5,
+            )
+            if docker(
+                ["exec", container, "psql", "-h", PG_SOCKET_DIR, "-X", "-q", "-A", "-t",
+                 "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", database,
+                 "-c", "SELECT 1"],
+                "LAB_DB_QUERY_NOT_READY", timeout=5,
+            ) == "1":
+                return
         except GateError:
-            time.sleep(1)
+            pass
+        time.sleep(interval)
     raise GateError("LAB_DB_NOT_READY")
+
+
+LAB_CONNECTION_SQL = (
+    "SELECT json_build_object("
+    "'socket',inet_server_addr() IS NULL,"
+    "'user',current_user,"
+    "'database',current_database(),"
+    "'superuser',(SELECT rolsuper FROM pg_roles WHERE rolname=current_user),"
+    "'createdb',(SELECT rolcreatedb FROM pg_roles WHERE rolname=current_user),"
+    "'postgis_available',(SELECT count(*)=1 FROM pg_available_extensions WHERE name='postgis'),"
+    "'btree_gist_available',(SELECT count(*)=1 FROM pg_available_extensions WHERE name='btree_gist'),"
+    "'empty_ledger',to_regclass('public.geops_schema_migrations') IS NULL)"
+)
+
+
+def restore_database(container: str, database: str, backup_name: str) -> dict | None:
+    args = [
+        "docker", "exec", container, "pg_restore", "-h", PG_SOCKET_DIR,
+        "--exit-on-error", "--single-transaction", "--no-owner", "--no-acl",
+        "-U", "postgres", "-d", database, f"/geops-backups/{backup_name}",
+    ]
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=1200, check=False)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise GateError("REAL_DUMP_RESTORE_COMMAND_FAILED") from error
+    if result.returncode:
+        return {"exit_code": result.returncode, **restore_error_summary(result.stderr or result.stdout)}
+    return None
 
 
 def check_counts(before: dict, after: dict, restored: dict) -> dict:
@@ -870,21 +921,38 @@ def main() -> int:
             for mount_item in observed.get("Mounts", [])
         ):
             raise GateError("LAB_ACTIVE_VOLUME_ATTACHED")
-        wait_db(lab_name)
-        docker(["exec", lab_name, "createdb", "-U", "postgres", db_name], "LAB_DB_CREATE_FAILED")
-        restore_args = [
-            "docker", "exec", lab_name, "pg_restore", "--exit-on-error",
-            "--single-transaction", "--no-owner", "--no-acl", "-U", "postgres",
-            "-d", db_name, f"/geops-backups/{backup['name']}",
-        ]
-        try:
-            restored = subprocess.run(
-                restore_args, capture_output=True, text=True, timeout=1200, check=False,
-            )
-        except (OSError, subprocess.TimeoutExpired) as error:
-            raise GateError("REAL_DUMP_RESTORE_COMMAND_FAILED") from error
-        if restored.returncode != 0:
-            report["restore_error"] = restore_error_summary(restored.stderr)
+        mounts = {item["Destination"]: item for item in observed.get("Mounts", [])}
+        if (
+            mounts.get("/var/lib/postgresql", {}).get("Name") != volume_name
+            or mounts.get("/var/lib/postgresql", {}).get("RW") is not True
+            or mounts.get("/geops-backups", {}).get("Name") != BACKUP_VOLUME
+            or mounts.get("/geops-backups", {}).get("RW") is not False
+        ):
+            raise GateError("LAB_MOUNTS_UNSAFE")
+        wait_db(lab_name, "postgres")
+        docker(
+            ["exec", lab_name, "createdb", "-h", PG_SOCKET_DIR, "-U", "postgres", db_name],
+            "LAB_DB_CREATE_FAILED",
+        )
+        wait_db(lab_name, db_name)
+        connection = sql(lab_name, db_name, LAB_CONNECTION_SQL, "LAB_CONNECTION_INVALID")
+        if connection != {
+            "socket": True, "user": "postgres", "database": db_name,
+            "superuser": True, "createdb": True, "postgis_available": True,
+            "btree_gist_available": True, "empty_ledger": True,
+        }:
+            raise GateError("LAB_ROLE_DATABASE_OR_EXTENSION_MISMATCH")
+        report["lab_connection"] = {
+            "final_postmaster_pid1": True,
+            "socket": PG_SOCKET_DIR,
+            "database": db_name,
+            "role_superuser": True,
+            "postgis_and_btree_gist_available": True,
+            "backup_mount_read_only": True,
+        }
+        restore_failure = restore_database(lab_name, db_name, backup["name"])
+        if restore_failure:
+            report["restore_error"] = restore_failure
             raise GateError("REAL_DUMP_RESTORE_FAILED")
         restored_ledger = sql(lab_name, db_name, LEDGER_SQL, "RESTORED_LEDGER_UNREADABLE")
         verify_ledger(restored_ledger, catalog, 40, "RESTORED_LEDGER_MISMATCH")

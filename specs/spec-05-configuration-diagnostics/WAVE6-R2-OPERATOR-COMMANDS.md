@@ -54,7 +54,7 @@ sudo python3 /usr/local/sbin/spec05-w6r2-operator-rehearsal --self-test
 
 Comprobar que `sha256sum` coincide **exactamente** con el valor en [cierre](WAVE6-R2-CLOSEOUT.md) antes de ejecutar. El flag autoriza abrir solo el gate de la copia restaurada, después de invalidar credenciales y verificar el destino `geops_verify_*_restore`; no autoriza promoción. El script usa el `compose` y `backup` del controlador para invocar el servicio protegido, sin modificar el controlador ni escribir en su estado de auditoría. Comprueba proyecto, digests y estado antes de usar Docker, exige ≥7 GiB libres en Docker y ≥3 GiB de RAM disponible, y detiene el ensayo si cambian las precondiciones. La copia, API y Web candidatas usan `--network none` sin puertos publicados; la API lleva `MDM_ENABLED=false` y claves efímeras. El script nunca invoca `deploy`, `rollback`, Compose `down` ni `prune`. Solo elimina contenedores/volumen/directorio temporal identificados con el ID único de su ejecución; conserva dump y reporte privado.
 
-El primer ensayo real confirmó `PASS` para OCI activo, ledger 0040 y backup. Se detuvo en `pg_restore` con causa específica no capturada; la limpieza temporal y `status` final pasaron. **Para reanudar sin repetir el respaldo**, reemplazar solo el script con la versión cuyo SHA-256 consta en [cierre](WAVE6-R2-CLOSEOUT.md), verificar el hash y ejecutar este comando exacto en el servidor:
+Los dos ensayos reales confirmaron `PASS` para OCI activo, ledger 0040 y backup, pero se detuvieron en la conexión de `pg_restore`; limpieza temporal y `status` final pasaron. El criterio anterior de `pg_isready` aceptó en laboratorio un servidor temporal de inicialización. La versión corregida superó [tres restores sintéticos consecutivos con migraciones 0041/0042](../../output/spec05-wave6-r2/local-restore-lab.json). **Para reanudar sin repetir el respaldo**, reemplazar solo el script con la versión SHA-256 `3f7a1d07daee0c5a27926deb94e31a3fa531dd6d2443f1482abae4bfc0005cc8`, verificar ese hash y ejecutar este comando exacto en el servidor:
 
 ```bash
 sudo python3 /usr/local/sbin/spec05-w6r2-operator-rehearsal \
@@ -63,7 +63,7 @@ sudo python3 /usr/local/sbin/spec05-w6r2-operator-rehearsal \
   --authorize-isolated-gate-open
 ```
 
-El script comprueba el reporte protegido previo, la integridad y el catálogo del mismo dump. El nuevo reporte JSON sanitizado queda en `/var/lib/geops-spec05-w6r2-evidence/` con permisos 0600; si vuelve a fallar `pg_restore`, incluye `restore_error` con categoría y primera línea sanitizada. Si el restore/migración pasan, sus gates podrán cambiar a PASS. `STAGING_OPERATOR_REHEARSAL_PASS` y `STAGING_PROMOTION_READY` permanecen `BLOCKED` si el controlador no demuestra una interfaz que apunte exclusivamente a la copia. `STAGING_PROMOTION_AUTHORIZED` y `STAGING_DEPLOYED` permanecen `NOT_RUN`.
+El script comprueba el reporte protegido previo, integridad y catálogo del mismo dump. El nuevo reporte JSON sanitizado queda en `/var/lib/geops-spec05-w6r2-evidence/` con permisos 0600; si vuelve a fallar `pg_restore`, incluye `restore_error` con categoría, código de salida y primera línea sanitizada. Si el restore/migración reales pasan, sus gates podrán cambiar a PASS. `STAGING_OPERATOR_REHEARSAL_PASS` y `STAGING_PROMOTION_READY` permanecen `BLOCKED` hasta comprobar que el controlador pueda ensayar el flujo 0040→0042 contra la copia. `STAGING_PROMOTION_AUTHORIZED` y `STAGING_DEPLOYED` permanecen `NOT_RUN`.
 
 ## C. Promoción futura, no ejecutar en W6-R2
 
