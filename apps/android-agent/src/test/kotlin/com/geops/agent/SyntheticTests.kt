@@ -739,6 +739,14 @@ fun main() {
         check(!String(bytes, Charsets.ISO_8859_1).contains("latitude"))
         val reopened = EncryptedFileAgentStore(path, key)
         check(reopened.read().pending.single().createdAtMs == start)
+        reopened.update { it.pending.single().apply {
+            recoveryAttempted = true
+            rejectionStatus = 409
+            rejectionCode = "session_already_open"
+        } }
+        val restarted = EncryptedFileAgentStore(path, key).read().pending.single()
+        check(restarted.recoveryAttempted && restarted.rejectionStatus == 409 &&
+            restarted.rejectionCode == "session_already_open")
         val wrongKey = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
         check(runCatching { EncryptedFileAgentStore(path, wrongKey).read() }.isFailure)
         check(runCatching { reopened.update { it.pending.add(PendingRecord(UUID.randomUUID().toString(),
@@ -776,7 +784,13 @@ fun main() {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, nonce))
         cipher.updateAAD("GEOPS-AGENT-STATE-V1".toByteArray(Charsets.US_ASCII))
-        val legacy = JSONObject(StateCodec.encode(AgentState(snapshot = snap())))
+        val legacyState = AgentState(snapshot = snap())
+        legacyState.pending.add(PendingRecord(UUID.randomUUID().toString(), RecordKind.LOCATION,
+            "{}", start, quarantined = true))
+        val legacy = JSONObject(StateCodec.encode(legacyState))
+        legacy.getJSONArray("pending").getJSONObject(0).apply {
+            remove("recovery_attempted"); remove("rejection_status"); remove("rejection_code")
+        }
         listOf("locations_captured", "locations_acked", "last_location_captured", "last_location_acked")
             .forEach(legacy::remove)
         Files.write(path, byteArrayOf(1) + nonce + cipher.doFinal(legacy.toString().toByteArray()))
@@ -784,6 +798,9 @@ fun main() {
         check(store.read().highestAssignmentVersion == -1L)
         check(store.read().snapshot?.policy?.revision == 2 && store.read().snapshot?.display == null)
         check(store.read().locationsCaptured == 0L && store.read().locationsAcked == 0L)
+        check(store.read().pending.single().let {
+            it.quarantined && !it.recoveryAttempted && it.rejectionStatus == 0 && it.rejectionCode.isEmpty()
+        })
         store.update { it.highestAssignmentVersion = 7 }
         check(store.read().highestAssignmentVersion == 7L)
         Files.deleteIfExists(path)
@@ -963,6 +980,129 @@ fun main() {
         clock.advance(30_000)
         check(sync.once(RecordKind.LOCATION) == SyncOutcome.ACKED && calls == 2)
         check(store.read().pending.isEmpty() && store.read().locationsAcked == 1L)
+    }
+    test("corporate legacy STARTED quarantine replays original events once and waits for ACK") {
+        val clock = FakeClock(wall = start + 3_600_000)
+        val store = MemoryAgentStore()
+        val corporate = snap().copy(ownership = "CORPORATE_MANAGED",
+            policy = snap().policy!!.copy(mdmContinuous = true))
+        val client = UUID.randomUUID().toString()
+        val ids = (0..3).map { UUID.randomUUID().toString() }
+        store.update { state ->
+            state.snapshot = corporate
+            state.pending.add(PendingRecord(ids[0], RecordKind.SESSION,
+                JSONObject().put("event_id", ids[0]).put("client_session_id", client)
+                    .put("type", "STARTED").toString(), start, quarantined = true,
+                wireVersion = 3))
+            for (index in 1..3) state.pending.add(PendingRecord(ids[index], RecordKind.LOCATION,
+                JSONObject().put("event_id", ids[index]).put("client_session_id", client)
+                    .put("captured_at", utc(start + index * 60_000L)).toString(),
+                start + index * 60_000L, quarantined = true, wireVersion = 3))
+        }
+        check(store.read().hasUploadWork(Identity(device, installation)))
+        var calls = 0
+        val transport = object : BatchTransport {
+            override fun supportsOffline() = true
+            override fun post(kind: RecordKind, body: String): HttpResult = error("v1 not used")
+            override fun postOffline(body: String): HttpResult {
+                calls++
+                val batch = JSONObject(body)
+                val events = batch.getJSONArray("events")
+                val seen = (0 until events.length()).map { events.getJSONObject(it)
+                    .getJSONObject("payload").getString("event_id") }
+                check(seen.toSet() == ids.toSet())
+                return HttpResult(200, JSONObject().put("batch_id", batch.getString("batch_id"))
+                    .put("persisted_at", utc(clock.wall))
+                    .put("accepted_event_ids", JSONArray().also { a -> seen.forEach(a::put) })
+                    .put("duplicate_event_ids", JSONArray())
+                    .put("session_mappings", JSONArray().put(JSONObject()
+                        .put("client_session_id", client).put("session_id", UUID.randomUUID().toString())))
+                    .toString(), null)
+            }
+        }
+        val sync = BatchSync(Identity(device, installation), store, clock, transport)
+        check(sync.recoverQuarantinedCorporateSessions() == 4)
+        check(store.read().pending.all { it.recoveryAttempted && !it.quarantined })
+        check(sync.recoverQuarantinedCorporateSessions() == 0)
+        check(PendingUpload(Identity(device, installation), store, clock, sync).run().status ==
+            UploadStatus.EMPTY)
+        check(calls == 1 && store.read().pending.isEmpty() && store.read().locationsAcked == 3L)
+    }
+    test("recoverable corporate session conflict backs off without losing the queue") {
+        val clock = FakeClock(wall = start + 3_600_000)
+        val store = MemoryAgentStore()
+        val corporate = snap().copy(ownership = "CORPORATE_MANAGED",
+            policy = snap().policy!!.copy(mdmContinuous = true))
+        val client = UUID.randomUUID().toString()
+        val started = UUID.randomUUID().toString()
+        val point = UUID.randomUUID().toString()
+        store.update { state ->
+            state.snapshot = corporate
+            state.pending.add(PendingRecord(started, RecordKind.SESSION,
+                JSONObject().put("event_id", started).put("client_session_id", client)
+                    .put("type", "STARTED").toString(), start, wireVersion = 3))
+            state.pending.add(PendingRecord(point, RecordKind.LOCATION,
+                JSONObject().put("event_id", point).put("client_session_id", client).toString(),
+                start + 1000, wireVersion = 3))
+        }
+        var calls = 0
+        val transport = object : BatchTransport {
+            override fun supportsOffline() = true
+            override fun post(kind: RecordKind, body: String): HttpResult = error("v1 not used")
+            override fun postOffline(body: String): HttpResult {
+                calls++
+                if (calls == 1) return HttpResult(409, "{\"code\":\"session_already_open\"}", null)
+                val batch = JSONObject(body)
+                return HttpResult(200, JSONObject().put("batch_id", batch.getString("batch_id"))
+                    .put("persisted_at", utc(clock.wall))
+                    .put("accepted_event_ids", JSONArray().put(started).put(point))
+                    .put("duplicate_event_ids", JSONArray())
+                    .put("session_mappings", JSONArray().put(JSONObject()
+                        .put("client_session_id", client).put("session_id", UUID.randomUUID().toString())))
+                    .toString(), null)
+            }
+        }
+        val sync = BatchSync(Identity(device, installation), store, clock, transport)
+        check(sync.once(RecordKind.LOCATION) == SyncOutcome.RETRY)
+        check(store.read().pending.all { !it.quarantined && it.rejectionStatus == 409 &&
+            it.rejectionCode == "session_already_open" })
+        check(sync.nextEligibleAtMs() == clock.wall + 2_000)
+        clock.advance(2_000)
+        check(sync.once(RecordKind.LOCATION) == SyncOutcome.ACKED)
+        check(calls == 2 && store.read().pending.isEmpty() && store.read().locationsAcked == 1L)
+    }
+    test("definitive STARTED rejection stays quarantined without a hot upload loop") {
+        val clock = FakeClock(wall = start + 3_600_000)
+        val store = MemoryAgentStore()
+        val corporate = snap().copy(ownership = "CORPORATE_MANAGED",
+            policy = snap().policy!!.copy(mdmContinuous = true))
+        val client = UUID.randomUUID().toString()
+        val started = UUID.randomUUID().toString()
+        val point = UUID.randomUUID().toString()
+        store.update { state ->
+            state.snapshot = corporate
+            state.pending.add(PendingRecord(started, RecordKind.SESSION,
+                JSONObject().put("event_id", started).put("client_session_id", client)
+                    .put("type", "STARTED").toString(), start, quarantined = true,
+                wireVersion = 3, rejectionStatus = 409, rejectionCode = "event_conflict"))
+            state.pending.add(PendingRecord(point, RecordKind.LOCATION,
+                JSONObject().put("event_id", point).put("client_session_id", client).toString(),
+                start + 1000, wireVersion = 3))
+        }
+        val transport = object : BatchTransport {
+            override fun supportsOffline() = true
+            override fun post(kind: RecordKind, body: String): HttpResult = error("must not post")
+            override fun postOffline(body: String): HttpResult = error("must not post")
+        }
+        val sync = BatchSync(Identity(device, installation), store, clock, transport)
+        check(!store.read().hasRecoverableSessionStart(Identity(device, installation)))
+        check(sync.recoverQuarantinedCorporateSessions() == 0)
+        check(sync.once(RecordKind.LOCATION) == SyncOutcome.PENDING &&
+            sync.lastDetail == SyncDetail.WAITING_SESSION)
+        check(sync.nextEligibleAtMs() == null)
+        check(PendingUpload(Identity(device, installation), store, clock, sync).run().nextDelayMs ==
+            15 * 60_000L)
+        check(store.read().pending.size == 2 && store.read().pending.first().quarantined)
     }
     test("Wave D v3 STARTED backoff does not block another offline session") {
         val clock = FakeClock()

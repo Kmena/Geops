@@ -11,6 +11,7 @@ import { MdmInventoryService } from '../src/mdm/inventory.ts';
 import { resolveGpsDeviceScope } from '../src/gps-device-scope.ts';
 import { GpsDeviceConfigService } from '../src/gps-device-config.ts';
 import { GpsAdministrationService } from '../src/gps-administration.ts';
+import { GpsEventService } from '../src/gps-event-service.ts';
 import { GpsPolicyService } from '../src/gps-policy-service.ts';
 
 const url = process.env.DATABASE_URL;
@@ -286,6 +287,116 @@ try {
   assert.equal(managedConfig.active, true);
   assert.equal(managedConfig.ownership, 'CORPORATE_MANAGED');
   assert.equal(managedConfig.tracking_mode, 'CONTINUOUS');
+  // A visible corporate service starts a new local session after process death.
+  // The earlier server session remains OPEN because a crash cannot prove STOPPED.
+  const gpsPrincipal = {
+    deviceId: authorized.id,
+    keyId: managedActivation.key_id,
+    sessionId: randomUUID(),
+  };
+  let eventNow = Date.parse(managedConfig.server_time) + 5_000;
+  const gpsEvents = new GpsEventService(
+    pool,
+    policies,
+    Buffer.alloc(32, 43),
+    () => new Date(eventNow),
+  );
+  const boot = randomUUID();
+  const isoAt = (delta) => new Date(Date.parse(managedConfig.server_time) + delta).toISOString();
+  const startEvent = (clientId, delta, elapsed) => ({
+    event_id: randomUUID(),
+    client_session_id: clientId,
+    type: 'STARTED',
+    scheduled_session_id: randomUUID(),
+    occurred_at: isoAt(delta),
+    assignment_version: managedConfig.assignment_version,
+    boot_id: boot,
+    capture_anchor_id: managedConfig.capture_anchor_id,
+    anchor_elapsed_realtime_ms: 1_000,
+    elapsed_realtime_ms: elapsed,
+    reason_code: null,
+  });
+  const pointEvent = (clientId, delta, elapsed) => ({
+    event_id: randomUUID(),
+    client_session_id: clientId,
+    assignment_version: managedConfig.assignment_version,
+    captured_at: isoAt(delta),
+    latitude: 14.61,
+    longitude: -90.52,
+    accuracy_m: 8.5,
+    boot_id: boot,
+    anchor_elapsed_realtime_ms: 1_000,
+    elapsed_realtime_ms: elapsed,
+    capture_anchor_id: managedConfig.capture_anchor_id,
+  });
+  const offlineBatch = (clientId, start, point) => ({
+    schema_version: 3,
+    batch_id: randomUUID(),
+    device_id: authorized.id,
+    installation_id: managedConfig.installation_id,
+    client_session_id: clientId,
+    events: [
+      { kind: 'SESSION', payload: start },
+      { kind: 'POSITION', payload: point },
+    ],
+  });
+  const firstClient = randomUUID();
+  const firstGpsBatch = offlineBatch(
+    firstClient,
+    startEvent(firstClient, 1_000, 2_000),
+    pointEvent(firstClient, 2_000, 3_000),
+  );
+  const firstAck = await gpsEvents.ingestOffline(gpsPrincipal, firstGpsBatch, randomUUID());
+  assert.equal(firstAck.accepted_event_ids.length, 2);
+  eventNow += 120_000;
+  const secondClient = randomUUID();
+  const secondGpsBatch = offlineBatch(
+    secondClient,
+    startEvent(secondClient, 121_000, 122_000),
+    pointEvent(secondClient, 122_000, 123_000),
+  );
+  const secondAck = await gpsEvents.ingestOffline(gpsPrincipal, secondGpsBatch, randomUUID());
+  assert.equal(
+    secondAck.accepted_event_ids.length,
+    2,
+    'new corporate STARTED and original position IDs ACK after same-window restart',
+  );
+  const states = await pool.query(
+    `SELECT client_session_id,state,evidence_state FROM gps_effective_session
+     WHERE device_id=$1 AND client_session_id=ANY($2::uuid[])`,
+    [authorized.id, [firstClient, secondClient]],
+  );
+  assert.equal(
+    states.rows.find((row) => row.client_session_id === firstClient)?.state,
+    'UNKNOWN_END',
+  );
+  assert.equal(states.rows.find((row) => row.client_session_id === secondClient)?.state, 'OPEN');
+  const replay = await gpsEvents.ingestOffline(gpsPrincipal, secondGpsBatch, randomUUID());
+  assert.equal(
+    replay.persisted_at,
+    secondAck.persisted_at,
+    'lost ACK replays the original receipt',
+  );
+  assert.equal(
+    (
+      await pool.query('SELECT count(*)::int AS n FROM position_event WHERE event_id=$1', [
+        secondGpsBatch.events[1].payload.event_id,
+      ])
+    ).rows[0].n,
+    1,
+    'same-window restart replay never duplicates a position',
+  );
+  await pool.query("UPDATE geops_device SET status='REVOKED' WHERE id=$1", [authorized.id]);
+  const revokedClient = randomUUID();
+  const revoked = offlineBatch(
+    revokedClient,
+    startEvent(revokedClient, 123_000, 124_000),
+    pointEvent(revokedClient, 124_000, 125_000),
+  );
+  await assert.rejects(gpsEvents.ingestOffline(gpsPrincipal, revoked, randomUUID()), {
+    statusCode: 403,
+    code: 'device_inactive',
+  });
 } finally {
   await pool.end();
 }

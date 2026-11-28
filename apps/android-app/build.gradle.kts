@@ -21,6 +21,8 @@ android {
         create("corporate") {
             dimension = "ownership"
             applicationId = "com.geops.corporate"
+            versionCode = 6
+            versionName = "1.0.5-gps-session-recovery"
             buildConfigField("String", "GEOPS_VARIANT", "\"CORPORATE_MANAGED\"")
         }
         create("personal") {

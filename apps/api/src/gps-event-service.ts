@@ -922,9 +922,19 @@ export class GpsEventService {
           historical = true;
         }
       }
-      const open = await db.query<Effective & { window_end: Date }>(
-        `SELECT e.*,s.end_at AS window_end FROM gps_effective_session e
+      const open = await db.query<
+        Effective & {
+          window_end: Date;
+          mdm_continuous: boolean;
+          ownership: string | null;
+          tracking_authorized: boolean | null;
+        }
+      >(
+        `SELECT e.*,s.end_at AS window_end,r.mdm_continuous,
+           o.ownership,o.tracking_authorized FROM gps_effective_session e
          JOIN gps_scheduled_session s ON s.id=e.scheduled_session_id
+         JOIN gps_policy_revision r ON r.policy_id=s.policy_id AND r.revision=s.revision
+         LEFT JOIN gps_device_ownership o ON o.device_id=e.device_id
          WHERE e.device_id=$1 AND e.state IN ('OPEN','INTERRUPTED') FOR UPDATE OF e`,
         [deviceId],
       );
@@ -932,9 +942,22 @@ export class GpsEventService {
       if (old && !historical) {
         if (old.started_at.getTime() >= Date.parse(event.occurred_at))
           conflict('session_order_conflict');
+        // A managed 24/7 service can restart within the same civil-day window.
+        // Its authenticated STARTED is the only evidence of a new local session;
+        // preserve the previous session as UNKNOWN_END before accepting it.
+        const continuousRestart =
+          old.mdm_continuous &&
+          old.ownership === 'CORPORATE_MANAGED' &&
+          old.tracking_authorized === true &&
+          old.scheduled_session_id === window.id &&
+          old.installation_id === scope.installationId &&
+          old.tenant_id === scope.tenantId &&
+          old.mdm_binding_id === scope.bindingId &&
+          Number(old.assignment_version) === event.assignment_version;
         if (
           old.window_end.getTime() > Date.parse(event.occurred_at) &&
-          Number(old.assignment_version) === event.assignment_version
+          Number(old.assignment_version) === event.assignment_version &&
+          !continuousRestart
         )
           conflict('session_already_open');
         await db.query(

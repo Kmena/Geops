@@ -16,7 +16,8 @@ enum class RecordKind { SESSION, LOCATION, HEALTH }
 data class PendingRecord(
     val id: String, val kind: RecordKind, val payload: String, val createdAtMs: Long,
     var attempts: Int = 0, var retryAfterMs: Long = 0, var quarantined: Boolean = false,
-    val wireVersion: Int = 2
+    val wireVersion: Int = 2, var recoveryAttempted: Boolean = false,
+    var rejectionStatus: Int = 0, var rejectionCode: String = ""
 )
 data class LocalSession(
     val clientId: String, val scheduledId: String, val assignmentVersion: Long,
@@ -48,6 +49,20 @@ data class AgentState(
     var bufferUsageBytes: Int = 0, var bufferAlertLevel: Int = 0,
     var autonomousEnabled: Boolean = false
 )
+
+/** Only the authenticated corporate 24/7 assignment may replay a legacy STARTED once. */
+fun AgentState.hasRecoverableSessionStart(identity: Identity): Boolean =
+    snapshot?.identity == identity && snapshot?.active == true &&
+        snapshot?.ownership == "CORPORATE_MANAGED" && snapshot?.policy?.mdmContinuous == true &&
+        !uploadAuthBlocked && pending.any { record ->
+            record.kind == RecordKind.SESSION && record.quarantined && !record.recoveryAttempted &&
+                (record.rejectionStatus == 0 ||
+                    (record.rejectionStatus == 409 && record.rejectionCode == "session_already_open")) &&
+                runCatching { JSONObject(record.payload).optString("type") == "STARTED" }.getOrDefault(false)
+        }
+
+fun AgentState.hasUploadWork(identity: Identity): Boolean =
+    pending.any { !it.quarantined } || hasRecoverableSessionStart(identity)
 interface AgentStore {
     fun read(): AgentState
     fun update(block: (AgentState) -> Unit)
@@ -205,7 +220,8 @@ internal object StateCodec {
         s.pending.forEach { pending.put(JSONObject().put("id", it.id).put("kind", it.kind.name)
             .put("payload", it.payload).put("created", it.createdAtMs).put("attempts", it.attempts)
             .put("retry", it.retryAfterMs).put("quarantined", it.quarantined)
-            .put("wire_version", it.wireVersion)) }
+            .put("wire_version", it.wireVersion).put("recovery_attempted", it.recoveryAttempted)
+            .put("rejection_status", it.rejectionStatus).put("rejection_code", it.rejectionCode)) }
         o.put("pending", pending)
         return o.toString()
     }
@@ -270,7 +286,14 @@ internal object StateCodec {
         for (i in 0 until pending.length()) pending.getJSONObject(i).let { s.pending.add(PendingRecord(
             it.getString("id"), RecordKind.valueOf(it.getString("kind")), it.getString("payload"),
             it.getLong("created"), it.getInt("attempts"), it.getLong("retry"), it.getBoolean("quarantined"),
-            it.optInt("wire_version", 2).also { version -> require(version in 2..3) { "queue_protocol" } })) }
+            it.optInt("wire_version", 2).also { version -> require(version in 2..3) { "queue_protocol" } },
+            it.optBoolean("recovery_attempted", false),
+            it.optInt("rejection_status", 0).also { status ->
+                require(status == 0 || status in 400..599) { "queue_rejection_status" }
+            },
+            it.optString("rejection_code", "").also { code ->
+                require(code.matches(Regex("[a-z0-9_]{0,64}"))) { "queue_rejection_code" }
+            })) }
         return s
     }
 

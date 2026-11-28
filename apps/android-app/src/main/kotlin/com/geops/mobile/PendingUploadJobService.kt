@@ -26,6 +26,7 @@ import com.geops.agent.PolicyEngine
 import com.geops.agent.RefreshingSessionProvider
 import com.geops.agent.SYNTHETIC_STAGING_BASE_URL
 import com.geops.agent.UploadStatus
+import com.geops.agent.hasUploadWork
 import com.geops.agent.recordSafely
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -56,7 +57,7 @@ class PendingUploadJobService : JobService() {
                     val key = AndroidKeys.existingStateKey(AgentRuntime.STATE_ALIAS)
                     val stateFile = AgentStateFiles.resolve(context.filesDir.toPath(), identity, key)
                     val store = EncryptedFileAgentStore(stateFile, key)
-                    if (store.read().pending.any { !it.quarantined } && !store.read().uploadAuthBlocked) {
+                    if (store.read().hasUploadWork(identity) && !store.read().uploadAuthBlocked) {
                         val clock = AndroidAgentClock(applicationContext) { "upload-only" }
                         val diagnostics = EncryptedDiagnosticJournal(
                             DiagnosticFiles.scoped(context.noBackupFilesDir.toPath(), identity), key)

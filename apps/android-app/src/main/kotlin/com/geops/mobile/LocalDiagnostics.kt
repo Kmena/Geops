@@ -227,6 +227,7 @@ internal object LocalDiagnostics {
             "Último callback Android: ${time(runtime?.lastCallbackAtMs)}",
             "Última posición confirmada (ACK): ${time(runtime?.lastAckAtMs)}",
             "Posiciones pendientes: ${runtime?.pendingLocations ?: "UNKNOWN"}; transmisión: ${runtime?.transmissionState ?: "UNKNOWN"}",
+            "STARTED retenidos: ${runtime?.retainedStarts ?: "UNKNOWN"}; último rechazo: ${runtime?.sessionRejection ?: "ninguno"}",
             "Internet: $internet; autenticación de subida bloqueada: ${runtime?.uploadAuthBlocked ?: "UNKNOWN"}",
             "Último error de captura: ${runtime?.lastCaptureError ?: "UNKNOWN"}",
             "Último error de transmisión: ${runtime?.lastTransmissionError ?: "UNKNOWN"}",

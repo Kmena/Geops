@@ -43,11 +43,66 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
     private var mixedAvailable = transport.supportsMixed()
     private val offlineAvailable = transport.supportsOffline()
 
+    /** Replay old quarantined corporate sessions once, preserving every signed event payload. */
+    fun recoverQuarantinedCorporateSessions(): Int {
+        val before = store.read()
+        if (!before.hasRecoverableSessionStart(identity)) return 0
+        val starts = before.pending.filter { record ->
+            record.kind == RecordKind.SESSION && record.quarantined && !record.recoveryAttempted &&
+                (record.rejectionStatus == 0 ||
+                    (record.rejectionStatus == 409 && record.rejectionCode == "session_already_open")) &&
+                JSONObject(record.payload).optString("type") == "STARTED"
+        }.map { record -> record.wireVersion to JSONObject(record.payload).getString("client_session_id") }.toSet()
+        if (starts.isEmpty()) return 0
+        var released = 0
+        store.update { state ->
+            if (!state.hasRecoverableSessionStart(identity)) return@update
+            state.pending.filter { record ->
+                record.quarantined && !record.recoveryAttempted &&
+                    record.kind in setOf(RecordKind.SESSION, RecordKind.LOCATION) &&
+                    (record.rejectionStatus == 0 ||
+                        (record.rejectionStatus == 409 && record.rejectionCode == "session_already_open")) &&
+                    (record.wireVersion to JSONObject(record.payload).optString("client_session_id")) in starts
+            }.forEach { record ->
+                record.quarantined = false
+                record.recoveryAttempted = true
+                record.retryAfterMs = 0
+                released++
+            }
+        }
+        if (released > 0) observe(DiagnosticKind.SYNC_RECOVERY, RecordKind.SESSION,
+            released, DiagnosticReason.SESSION_REPLAY)
+        return released
+    }
+
+    private fun serverCode(body: String): String = runCatching {
+        JSONObject(body).optString("code").takeIf { it.matches(Regex("[a-z0-9_]{1,64}")) }
+            ?: JSONObject(body).optJSONObject("error")?.optString("code")?.takeIf {
+                it.matches(Regex("[a-z0-9_]{1,64}"))
+            }
+    }.getOrNull() ?: "unknown"
+
+    private fun rememberRejection(ids: Set<String>, status: Int, code: String) {
+        store.update { state -> state.pending.filter { it.id in ids }.forEach {
+            it.rejectionStatus = status
+            it.rejectionCode = code
+        } }
+    }
+
+    private fun corporateContinuous(): Boolean = store.read().snapshot?.let {
+        it.identity == identity && it.active && it.ownership == "CORPORATE_MANAGED" &&
+            it.policy?.mdmContinuous == true
+    } == true
+
     /** Earliest useful retry, including the STARTED dependency of each session. */
     fun nextEligibleAtMs(): Long? {
-        val pending = store.read().pending.filter { !it.quarantined }
+        val all = store.read().pending
+        val pending = all.filter { !it.quarantined }
         if (pending.isEmpty()) return null
         fun client(record: PendingRecord) = JSONObject(record.payload).optString("client_session_id")
+        val blockedClients = all.filter { it.kind == RecordKind.SESSION && it.quarantined &&
+            JSONObject(it.payload).optString("type") == "STARTED" }
+            .map { it.wireVersion to client(it) }.toSet()
         fun startFor(record: PendingRecord) = pending.firstOrNull { candidate ->
             candidate.kind == RecordKind.SESSION &&
                 JSONObject(candidate.payload).optString("type") == "STARTED" &&
@@ -60,6 +115,7 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
                     it.kind == RecordKind.LOCATION && it.wireVersion == 2 && client(it) == client(record)
                 }) null else record.retryAfterMs
                 RecordKind.LOCATION -> {
+                    if ((record.wireVersion to client(record)) in blockedClients) return@mapNotNull null
                     val start = startFor(record)
                     if (start == null) record.retryAfterMs
                     else if (record.wireVersion == 3 || mixedAvailable)
@@ -190,6 +246,16 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
                 return SyncOutcome.AUTH_REQUIRED
             }
             409 -> {
+                val code = serverCode(result.body)
+                rememberRejection(ids, 409, code)
+                if (kind == RecordKind.SESSION && code == "session_already_open" &&
+                    corporateContinuous()) {
+                    lastDetail = SyncDetail.BACKOFF
+                    retry(ids, now, null)
+                    observe(DiagnosticKind.SYNC_RETRY, kind, ids.size,
+                        DiagnosticReason.SESSION_CONFLICT)
+                    return SyncOutcome.RETRY
+                }
                 lastDetail = SyncDetail.REJECTED_EVENTS
                 store.update { s -> s.pending.filter { it.id in ids }.forEach { it.quarantined = true } }
                 observe(DiagnosticKind.SYNC_QUARANTINE, kind, ids.size, DiagnosticReason.REJECTED_EVENTS)
@@ -203,6 +269,7 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
                     observe(DiagnosticKind.SYNC_RETRY, kind, ids.size, DiagnosticReason.INVALID_ACK)
                     retry(ids, now, null); return SyncOutcome.RETRY
                 }
+                rememberRejection(invalid, 422, serverCode(result.body))
                 store.update { s -> s.pending.filter { it.id in invalid }.forEach { it.quarantined = true } }
                 observe(DiagnosticKind.SYNC_QUARANTINE, kind, invalid.size, DiagnosticReason.REJECTED_EVENTS)
                 return SyncOutcome.QUARANTINED
@@ -347,6 +414,15 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
                 return SyncOutcome.RETRY
             }
             409 -> {
+                val code = serverCode(result.body)
+                rememberRejection(ids, 409, code)
+                if (code == "session_already_open" && start != null && corporateContinuous()) {
+                    lastDetail = SyncDetail.BACKOFF
+                    retry(ids, now, null)
+                    observe(DiagnosticKind.SYNC_RETRY, RecordKind.LOCATION, ids.size,
+                        DiagnosticReason.SESSION_CONFLICT)
+                    return SyncOutcome.RETRY
+                }
                 lastDetail = SyncDetail.REJECTED_EVENTS
                 store.update { state -> state.pending.filter { it.id in ids }.forEach { it.quarantined = true } }
                 observe(DiagnosticKind.SYNC_QUARANTINE, RecordKind.LOCATION, ids.size,
@@ -361,6 +437,7 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
                     retry(ids, now, null)
                     return SyncOutcome.RETRY
                 }
+                rememberRejection(invalid, 422, serverCode(result.body))
                 lastDetail = SyncDetail.REJECTED_EVENTS
                 store.update { state -> state.pending.filter { it.id in invalid }.forEach { it.quarantined = true } }
                 observe(DiagnosticKind.SYNC_QUARANTINE, RecordKind.LOCATION, invalid.size,

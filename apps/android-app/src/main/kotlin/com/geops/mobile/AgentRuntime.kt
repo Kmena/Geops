@@ -32,6 +32,7 @@ import com.geops.agent.SYNTHETIC_STAGING_BASE_URL
 import com.geops.agent.TrackingController
 import com.geops.agent.TrackingIntent
 import com.geops.agent.AgentStore
+import com.geops.agent.hasUploadWork
 import com.geops.agent.summarizeDiagnostics
 import com.geops.agent.LocalDiagnosticRules
 import java.nio.file.Files
@@ -40,6 +41,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.net.ConnectException
 import java.net.NoRouteToHostException
+import org.json.JSONObject
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.UUID
@@ -68,7 +70,9 @@ internal data class LocalRuntimeEvidence(
     val trackingMode: String?,
     val policyRevision: Int?,
     val uploadAuthBlocked: Boolean,
-    val lastWake: String?
+    val lastWake: String?,
+    val retainedStarts: Int,
+    val sessionRejection: String?
 )
 
 /** Foreground tracking run, bounded by the locally authorized assignment. */
@@ -220,7 +224,7 @@ object AgentRuntime {
                 if (runtime.isRegistered()) persistIntent(store, policy, identity, clock.read().bootId,
                     priorIntent?.requestedAtMs.takeIf { recovery } ?: clock.read().wallMs)
             }
-            if (store.read().pending.any { !it.quarantined }) SyncJobs.enqueuePending(context,
+            if (store.read().hasUploadWork(identity)) SyncJobs.enqueuePending(context,
                 (store.read().snapshot?.policy?.syncIntervalS ?: 300) * 1000L)
             val timer = Executors.newSingleThreadScheduledExecutor()
             synchronized(this) { scheduler = timer }
@@ -612,6 +616,12 @@ object AgentRuntime {
             it.kind.name.startsWith("SYNC_") && it.reason != DiagnosticReason.NONE
         }
         val wake = events.lastOrNull { it.kind.name.startsWith("WINDOW_WAKE_") }
+        val starts = state.pending.filter { record ->
+            record.kind == RecordKind.SESSION && runCatching {
+                JSONObject(record.payload).optString("type") == "STARTED"
+            }.getOrDefault(false)
+        }
+        val rejectedStart = starts.filter { it.rejectionStatus != 0 }.maxByOrNull { it.createdAtMs }
         LocalRuntimeEvidence(
             LocalDiagnosticRules.service(isGpsActive(), freshService?.kind),
             lastService?.let { "${it.kind.name} @ ${Instant.ofEpochMilli(it.atMs)}" },
@@ -625,7 +635,10 @@ object AgentRuntime {
             policy?.captureIntervalS, policy?.syncIntervalS,
             policy?.let { if (it.mdmContinuous) "CONTINUOUS" else "WORK_WINDOW" },
             policy?.revision, state.uploadAuthBlocked,
-            wake?.let { "${it.kind.name}: ${it.reason.name} @ ${Instant.ofEpochMilli(it.atMs)}" }
+            wake?.let { "${it.kind.name}: ${it.reason.name} @ ${Instant.ofEpochMilli(it.atMs)}" },
+            starts.count { it.quarantined },
+            rejectedStart?.let { "HTTP ${it.rejectionStatus} · ${it.rejectionCode}" }
+                ?: if (starts.any { it.quarantined }) "Respuesta anterior no conservada" else null
         )
         }.getOrNull()
     }

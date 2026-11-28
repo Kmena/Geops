@@ -18,6 +18,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import com.geops.agent.GpsSummaryState
 import com.geops.agent.LocalDiagnosticRules
+import com.geops.agent.AndroidAgentClock
+import com.geops.agent.AndroidKeys
+import com.geops.agent.HttpsEnrollmentTransport
+import com.geops.agent.PopHttpClient
+import com.geops.agent.RefreshingSessionProvider
+import com.geops.agent.SYNTHETIC_STAGING_BASE_URL
+import java.security.MessageDigest
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -28,6 +35,9 @@ class DiagnosticActivity : ComponentActivity() {
     private val work = Executors.newSingleThreadExecutor()
     private lateinit var content: LinearLayout
     private lateinit var status: TextView
+    private lateinit var serverTab: Button
+    private lateinit var technicalTab: Button
+    private var showingServer = true
     private var report: LocalDiagnosticReport? = null
     private var mdm: JSONObject? = null
     private var caps: JSONObject? = null
@@ -37,6 +47,8 @@ class DiagnosticActivity : ComponentActivity() {
     private var previewReason = ""
     private var previewRequestKey: String? = null
     private var remoteError: String? = null
+    private var serverSelf: JSONObject? = null
+    private var serverSelfError: String? = null
     private var busy = false
     private val ink = Color.rgb(25, 45, 58)
     private val muted = Color.rgb(80, 96, 107)
@@ -57,12 +69,51 @@ class DiagnosticActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!AppVariant.corporate) { finish(); return }
+        showPasswordPrompt()
+    }
+    private fun showPasswordPrompt() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(gap, gap, gap, gap)
             setBackgroundColor(Color.rgb(247, 249, 250))
         }
         root.addView(label("Configuración y diagnóstico", 24f, ink))
+        root.addView(label("Introduce la contraseña de diagnóstico de staging.", 15f, muted))
+        val password = field("Contraseña de diagnóstico", true)
+        root.addView(password)
+        val feedback = label("", 14f, muted)
+        root.addView(feedback)
+        root.addView(button("Entrar") {
+            val entered = CharArray(password.text.length) { password.text[it] }
+            password.text.clear()
+            val allowed = try { validLocalPassword(entered) } finally { entered.fill('\u0000') }
+            if (allowed) showDiagnostics()
+            else feedback.text = "Contraseña incorrecta."
+        })
+        setContentView(root)
+    }
+    private fun validLocalPassword(value: CharArray): Boolean {
+        // Local staging screen gate only. Server reads still require PoP or GEOPS admin RBAC.
+        val expected = "f947df38ef3fdbb0c9435ebc8689f152a1122fcce330afc612176166ba97ef4d"
+        val actual = MessageDigest.getInstance("SHA-256")
+            .digest(String(value).toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        return MessageDigest.isEqual(actual.toByteArray(Charsets.US_ASCII),
+            expected.toByteArray(Charsets.US_ASCII))
+    }
+    private fun showDiagnostics() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(gap, gap, gap, gap)
+            setBackgroundColor(Color.rgb(247, 249, 250))
+        }
+        root.addView(label("Configuración y diagnóstico", 24f, ink))
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        serverTab = button("Estado con servidor") { selectTab(true) }
+        technicalTab = button("Diagnóstico técnico") { selectTab(false) }
+        tabs.addView(serverTab, weight())
+        tabs.addView(technicalTab, weight())
+        root.addView(tabs)
         status = label("Leyendo el estado de este teléfono…", 14f, muted)
         root.addView(status)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -74,7 +125,16 @@ class DiagnosticActivity : ComponentActivity() {
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(content)
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
+        selectTab(true)
         refresh()
+    }
+    private fun selectTab(server: Boolean) {
+        showingServer = server
+        serverTab.isEnabled = !server
+        technicalTab.isEnabled = server
+        serverTab.contentDescription = "Estado con servidor${if (server) ", pestaña seleccionada" else ""}"
+        technicalTab.contentDescription = "Diagnóstico técnico${if (!server) ", pestaña seleccionada" else ""}"
+        render()
     }
     private fun weight() = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
     private fun label(value: String, size: Float = 15f, color: Int = ink) = TextView(this).apply {
@@ -118,7 +178,35 @@ class DiagnosticActivity : ComponentActivity() {
     private fun refresh() = runTask("Actualizando diagnóstico local…") {
         val local = LocalDiagnostics.collect(applicationContext)
         onUi { report = local; status.text = "Observado: ${local.observedAt}"; render() }
+        val self = runCatching { readServerSelf() }
+        onUi {
+            serverSelf = self.getOrNull()
+            serverSelfError = self.exceptionOrNull()?.let(::serverError)
+            render()
+        }
         if (AdminApiClient.session() != null) loadRemote()
+    }
+    private fun readServerSelf(): JSONObject {
+        val prefs = getSharedPreferences("geops_agent_identity", Context.MODE_PRIVATE)
+        val id = deviceId() ?: error("device_not_activated")
+        val keyId = prefs.getString("key_id", null) ?: error("device_not_activated")
+        val signer = AndroidKeys.existingEnrollmentSigner(AgentRuntime.SIGNING_ALIAS)
+        val session = RefreshingSessionProvider(id, keyId, signer,
+            HttpsEnrollmentTransport(SYNTHETIC_STAGING_BASE_URL))
+        val http = PopHttpClient(SYNTHETIC_STAGING_BASE_URL, session,
+            AndroidKeys.existingSigningKey(AgentRuntime.SIGNING_ALIAS, keyId),
+            AndroidAgentClock(applicationContext) { AgentRuntime.currentBootId(applicationContext) })
+        val response = http.request("GET", "/v1/device/diagnostics/self")
+        if (response.status !in 200..299) throw AdminApiClient.ApiFailure(response.status,
+            "device_self_${response.status}")
+        return JSONObject(response.body)
+    }
+    private fun serverError(failure: Throwable): String = when {
+        failure.message == "device_not_activated" -> "Dispositivo pendiente de activación."
+        failure is AdminApiClient.ApiFailure && failure.status in listOf(401, 403) ->
+            "El servidor rechazó la identidad del dispositivo. Revisa la vinculación."
+        failure is AdminApiClient.ApiFailure -> "El servidor respondió ${failure.status}."
+        else -> "Sin respuesta del servidor. Comprueba Internet y vuelve a actualizar."
     }
     private fun loadRemote() {
         val id = deviceId() ?: return
@@ -126,7 +214,10 @@ class DiagnosticActivity : ComponentActivity() {
             onUi { remoteError = readableError(failure); render() }; return
         }
         if (!session.has("mdm.diagnostics.view")) {
-            onUi { remoteError = "Tu usuario no tiene permiso de diagnóstico MDM."; render() }
+            onUi {
+                diagnosis = null; mdm = null; caps = null; history = null
+                remoteError = "Tu usuario no tiene permiso de diagnóstico MDM."; render()
+            }
             return
         }
         val path = "/v1/admin/mdm/devices/$id"
@@ -176,8 +267,44 @@ class DiagnosticActivity : ComponentActivity() {
     private fun render() {
         val local = report ?: return
         content.removeAllViews()
+        if (showingServer) { renderServerStatus(local); return }
         renderDevice(local); renderPermissions(local); renderBattery(local); renderGps(local)
         renderMdm(); renderGpsConfig(local); renderConnectivity(local); renderReport(local); renderAuth()
+    }
+    private fun renderServerStatus(local: LocalDiagnosticReport) = card("Estado con el servidor GEOPS") { p ->
+        val gps = local.telemetry.optJSONObject("gps")
+        val execution = local.telemetry.optJSONObject("execution")
+        line(p, "Internet Android: ${when (execution?.optString("internet")) {
+            "VALIDATED" -> "Conexión validada"
+            "OFFLINE" -> "Sin red activa"
+            "UNVALIDATED" -> "Red sin Internet validado"
+            else -> "Pendiente de verificación"
+        }}")
+        line(p, "Última captura local: ${textOf(gps, "last_capture_at")}")
+        line(p, "Último intento de transmisión: ${local.lastSyncAttemptAtMs?.let { Instant.ofEpochMilli(it) } ?: "No disponible"}")
+        line(p, "Último ACK de posiciones: ${textOf(gps, "last_ack_at")}")
+        line(p, "Posiciones pendientes: ${textOf(gps, "pending_positions")}")
+        line(p, "Autenticación de subida bloqueada: ${textOf(gps, "upload_auth_blocked")}")
+        when {
+            serverSelfError != null -> line(p, "Consulta al servidor: $serverSelfError", muted)
+            serverSelf == null -> line(p, "Consulta al servidor: pendiente.", muted)
+            serverSelf?.isNull("snapshot_id") != false ->
+                line(p, "Servidor conectado; todavía no hay diagnóstico recibido de esta instalación.", muted)
+            else -> {
+                line(p, "Servidor conectado con la identidad de esta instalación.", accent)
+                line(p, "Último diagnóstico recibido: ${textOf(serverSelf, "received_at")}")
+                line(p, "Última comunicación registrada: ${textOf(serverSelf, "last_communication_at")}")
+                line(p, "Hallazgos del servidor: ${serverSelf?.optJSONArray("findings")?.length() ?: 0}")
+            }
+        }
+        val admin = AdminApiClient.session()
+        line(p, "Consulta administrativa MDM: ${when {
+            admin == null -> "inicia sesión en Diagnóstico técnico"
+            !admin.has("mdm.diagnostics.view") -> "requiere mdm.diagnostics.view"
+            remoteError != null -> remoteError
+            else -> "permiso disponible"
+        }}", muted)
+        line(p, "El ACK local y la recepción del diagnóstico son señales distintas; ninguna demuestra por sí sola captura continua.", muted)
     }
     private fun renderDevice(local: LocalDiagnosticReport) = card("1. Información del dispositivo") { p ->
         local.sections.firstOrNull()?.lines?.forEach { line(p, it) }
@@ -386,7 +513,7 @@ class DiagnosticActivity : ComponentActivity() {
             })
         }
         val email = field("Correo GEOPS")
-        val password = field("Contraseña", true)
+        val password = field("Contraseña de tu cuenta GEOPS", true)
         if (session != null) email.setText(session.email)
         p.addView(email); p.addView(password)
         p.addView(button(if (session == null) "Iniciar sesión" else "Reautenticarse") {

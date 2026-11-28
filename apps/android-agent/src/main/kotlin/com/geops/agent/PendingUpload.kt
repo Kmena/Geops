@@ -17,7 +17,8 @@ class PendingUpload(
         if (initial.uploadAuthBlocked) return UploadResult(UploadStatus.AUTH_REQUIRED)
         val snapshot = initial.snapshot ?: return UploadResult(UploadStatus.IDENTITY_MISMATCH)
         if (snapshot.identity != identity) return UploadResult(UploadStatus.IDENTITY_MISMATCH)
-        val oldest = initial.pending.filter { !it.quarantined }.minOfOrNull { it.createdAtMs }
+        sync.recoverQuarantinedCorporateSessions()
+        val oldest = store.read().pending.filter { !it.quarantined }.minOfOrNull { it.createdAtMs }
             ?: return UploadResult(UploadStatus.EMPTY)
         val intervalMs = (snapshot.policy?.syncIntervalS ?: 300) * 1000L
         val waitMs = oldest + intervalMs - clock.read().wallMs
