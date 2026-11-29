@@ -59,6 +59,7 @@ const state = (value: unknown): string => {
   const labels: Record<string, string> = {
     AVAILABLE: 'Disponible',
     UNAVAILABLE: 'No disponible',
+    SCOPE_DENIED: 'Sin alcance de lectura',
     UNVERIFIED: 'Sin verificar',
     CORPORATE_MANAGED: 'Corporativo administrado',
     PERSONAL_BYOD: 'Personal (BYOD)',
@@ -106,10 +107,37 @@ const permissionRows = [
   ['Optimización de batería', 'battery_exempt', 'execution'],
   ['Ejecución en segundo plano', 'background_restricted', 'execution'],
   ['Datos en segundo plano', 'data_saver', 'execution'],
-  ['Foreground Service', 'foreground_service', 'declaration'],
-  ['Foreground Service Location', 'foreground_service_location', 'declaration'],
-  ['Recuperación tras reinicio', 'reboot_recovery', 'declaration'],
 ] as const;
+
+function androidPermissionState(key: string, value: unknown): string {
+  if (value === null || value === undefined || value === 'UNKNOWN') return 'Sin dato';
+  if (key === 'location_enabled') return value === true ? 'Activados' : 'Desactivados';
+  if (key === 'battery_exempt')
+    return value === true ? 'Exenta de optimización' : 'No exenta de optimización';
+  if (key === 'background_restricted')
+    return value === true ? 'Restringida' : 'Sin restricción reportada';
+  if (key === 'data_saver') {
+    if (value === 'RESTRICTED') return 'Datos restringidos';
+    if (value === 'EXEMPT') return 'Exenta de ahorro de datos';
+    if (value === 'DISABLED') return 'Ahorro de datos desactivado';
+  }
+  return state(value);
+}
+
+function needsPermissionReview(key: string, value: unknown): boolean {
+  if (key === 'background_restricted') return value === true;
+  if (key === 'data_saver') return value === 'RESTRICTED';
+  return (
+    value === 'DENIED' || value === 'RESTRICTED' || value === 'NOT_DECLARED' || value === false
+  );
+}
+
+function desiredPermissionState(key: string): string {
+  if (key === 'coarse') return 'Según política corporativa';
+  if (key === 'battery_exempt' || key === 'background_restricted' || key === 'data_saver')
+    return 'Sin restricción de ejecución';
+  return 'Requerido para seguimiento autorizado';
+}
 
 export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
   const { profile, login } = useAuth();
@@ -339,12 +367,7 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
   }, [selectedId, section, has, refreshKey]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh repeats the selected timeline.
   useEffect(() => {
-    if (
-      !selectedId ||
-      !has('mdm.diagnostics.view') ||
-      !['diagnostics', 'history'].includes(section)
-    )
-      return;
+    if (!selectedId || !has('mdm.diagnostics.view') || section !== 'history') return;
     let live = true;
     const to = new Date();
     const from = new Date(to.getTime() - Number(days) * 86_400_000);
@@ -945,6 +968,16 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
                             : 'Evidencia reciente'}
                         . Actualizar diagnóstico no solicita una nueva captura al teléfono.
                       </p>
+                      {(section === 'devices' ||
+                        section === 'permissions' ||
+                        section === 'diagnostics') && (
+                        <nav className="mdm-detail-shortcuts" aria-label="Secciones del equipo">
+                          <a href="#mdm-phone-permissions">Permisos Android y MDM</a>
+                          {section !== 'permissions' && (
+                            <a href="#mdm-gps-diagnostic">Captura y transmisión GPS</a>
+                          )}
+                        </nav>
+                      )}
                       <div className="mdm-detail-grid">
                         <div>
                           <h4>Información general</h4>
@@ -1000,19 +1033,41 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
                           </p>
                         </div>
                       </div>
-                      {(section === 'devices' || section === 'permissions') && (
+                      {(section === 'devices' ||
+                        section === 'permissions' ||
+                        section === 'diagnostics') && (
                         <>
-                          <h4>Matriz de permisos y configuración</h4>
+                          <div className="mdm-permission-heading">
+                            <div>
+                              <h4 id="mdm-phone-permissions">Permisos de GEOPS en este teléfono</h4>
+                              <p>
+                                Estado observado directamente por la APK Android ·{' '}
+                                {date(selected.observed_at)}.
+                              </p>
+                            </div>
+                            {has('mdm.permissions.remediate') && (
+                              <button
+                                type="button"
+                                onClick={() => update({ section: 'corrections' })}
+                              >
+                                Solicitar asociación de perfil
+                              </button>
+                            )}
+                          </div>
+                          {!selected.permissions && !selected.execution && (
+                            <p className="notice">
+                              Este equipo aún no ha enviado un diagnóstico Android. Los permisos
+                              efectivos no se pueden verificar desde el servidor.
+                            </p>
+                          )}
                           <div className="mdm-workspace-table-wrap">
                             <table className="mdm-workspace-table">
                               <thead>
                                 <tr>
-                                  <th>Configuración</th>
-                                  <th>Deseada</th>
-                                  <th>Asignada</th>
-                                  <th>Aplicada MDM</th>
-                                  <th>Efectiva Android</th>
-                                  <th>Estado / acción</th>
+                                  <th>Permiso o ajuste</th>
+                                  <th>Android observado</th>
+                                  <th>GEOPS requiere</th>
+                                  <th>Revisión</th>
                                 </tr>
                               </thead>
                               <tbody>
@@ -1020,35 +1075,24 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
                                   const value =
                                     source === 'permissions'
                                       ? selected.permissions?.[key]
-                                      : source === 'execution'
-                                        ? selected.execution?.[key]
-                                        : null;
+                                      : selected.execution?.[key];
                                   return (
                                     <tr key={key}>
                                       <th scope="row">{label}</th>
                                       <td>
-                                        {source === 'declaration'
-                                          ? 'Requisito técnico de la APK'
-                                          : key === 'coarse'
-                                            ? 'Según política'
-                                            : 'Requerida para seguimiento autorizado'}
+                                        <strong>{androidPermissionState(key, value)}</strong>
                                       </td>
-                                      <td>Pendiente de verificar</td>
-                                      <td>Pendiente de verificar</td>
+                                      <td>{desiredPermissionState(key)}</td>
                                       <td>
-                                        {state(value)}
-                                        <small>
-                                          {source === 'declaration'
-                                            ? 'Sin señal en snapshot remoto'
-                                            : `Android · ${date(selected.observed_at)}`}
-                                        </small>
-                                      </td>
-                                      <td>
-                                        {value === 'DENIED' ||
-                                        value === 'RESTRICTED' ||
-                                        value === false
-                                          ? 'Revisar permiso o política'
-                                          : 'Consultar evidencia'}
+                                        {key === 'coarse' && value === 'DENIED'
+                                          ? 'Depende de la política corporativa'
+                                          : needsPermissionReview(key, value)
+                                            ? 'Revisar en Android o ManageEngine'
+                                            : value === null ||
+                                                value === undefined ||
+                                                value === 'UNKNOWN'
+                                              ? 'Esperar diagnóstico del equipo'
+                                              : 'Sin discrepancia observada'}
                                       </td>
                                     </tr>
                                   );
@@ -1057,11 +1101,46 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
                             </table>
                           </div>
                           <p className="mdm-source">
-                            Foreground Service, su tipo ubicación y recuperación tras reinicio son
-                            declaraciones/capacidades de la APK; no equivalen a un permiso efectivo
-                            ni a ejecución continua. El snapshot remoto aún no trae su estado
-                            individual.
+                            Android informa el estado efectivo de cada permiso. ManageEngine solo
+                            informa perfiles asignados o aplicados; su lectura actual no confirma
+                            qué permiso individual concedió a GEOPS. Un perfil aplicado no sustituye
+                            la verificación en Android.
                           </p>
+                          <div className="mdm-mdm-summary">
+                            <h4>Permisos administrados mediante ManageEngine</h4>
+                            {permissions === null ? (
+                              <p>Consultando los permisos de tu cuenta…</p>
+                            ) : !has('mdm.policies.view') ? (
+                              <p>
+                                Tu cuenta necesita <code>mdm.policies.view</code> para consultar los
+                                perfiles del equipo. Solicita ese permiso a un administrador de
+                                GEOPS.
+                              </p>
+                            ) : !configuration ? (
+                              <p>Consultando perfiles MDM o lectura no disponible.</p>
+                            ) : (
+                              <>
+                                <p>
+                                  Lectura: {state(configuration.read_state)} · perfiles asignados:{' '}
+                                  {configuration.assigned.state === 'AVAILABLE'
+                                    ? configuration.assigned.items.length
+                                    : state(configuration.assigned.state)}{' '}
+                                  · aplicados reportados: {configuration.applied_reported.length}.
+                                </p>
+                                <p>
+                                  Concesión de ubicación precisa, ubicación en segundo plano y
+                                  notificaciones a <code>com.geops.corporate</code>: sin detalle por
+                                  aplicación en la lectura actual de ManageEngine.
+                                </p>
+                              </>
+                            )}
+                            <p className="mdm-source">
+                              GEOPS no puede cambiar estos permisos remotamente: la escritura MDM
+                              está deshabilitada y la capacidad por aplicación no está verificada.
+                              Revisa la política en la consola ManageEngine y confirma el resultado
+                              efectivo en Android.
+                            </p>
+                          </div>
                           <h4>Configuración GPS</h4>
                           <p>
                             Captura efectiva: {state(selected.gps?.capture_interval_s)} s ·
@@ -1079,7 +1158,7 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
                       )}
                       {(section === 'devices' || section === 'diagnostics') && (
                         <>
-                          <h4>Diagnóstico GPS v2</h4>
+                          <h4 id="mdm-gps-diagnostic">Diagnóstico GPS v2</h4>
                           <dl className="mdm-gps-dl">
                             <div>
                               <dt>Servicio</dt>
@@ -1197,11 +1276,15 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
                           )}
                         </>
                       )}
-                      {(section === 'devices' || section === 'permissions') && (
+                      {(section === 'devices' ||
+                        section === 'permissions' ||
+                        section === 'diagnostics') && (
                         <>
                           <h4>ManageEngine</h4>
                           {!has('mdm.policies.view') ? (
-                            <p>Requiere permiso de políticas MDM.</p>
+                            <p>
+                              Requiere el permiso GEOPS <code>mdm.policies.view</code>.
+                            </p>
                           ) : !configuration ? (
                             <p>Tenant no verificado o configuración no disponible.</p>
                           ) : (
@@ -1221,14 +1304,24 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
                                 <ul>
                                   {configuration.assigned.items.map((item, index) => (
                                     <li key={String(item.profile_id ?? index)}>
-                                      Perfil {String(item.profile_id ?? 'sin ID')} ·{' '}
-                                      {state(item.distribution)}. Fuente ManageEngine:{' '}
-                                      {date(configuration.vendor_fetched_at)}
+                                      {String(
+                                        item.name ??
+                                          `Perfil ${String(item.profile_id ?? 'sin ID')}`,
+                                      )}{' '}
+                                      · {state(item.distribution)} · permiso global:{' '}
+                                      {item.configured_global_permission === 'UNKNOWN'
+                                        ? 'no informado'
+                                        : state(item.configured_global_permission)}
+                                      . Fuente ManageEngine: {date(configuration.vendor_fetched_at)}
                                     </li>
                                   ))}
                                 </ul>
                               ) : (
-                                <p>Sin perfiles asignados reportados por la lectura disponible.</p>
+                                <p>
+                                  {configuration.assigned.state === 'AVAILABLE'
+                                    ? 'ManageEngine no reportó perfiles asignados para este equipo.'
+                                    : 'La lectura de perfiles no está disponible; no se puede concluir si hay perfiles asignados.'}
+                                </p>
                               )}
                               {configuration.findings.length > 0 && (
                                 <ul>
@@ -1265,7 +1358,7 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
                           )}
                         </>
                       )}
-                      {(section === 'diagnostics' || section === 'history') && (
+                      {section === 'history' && (
                         <>
                           <div className="mdm-timeline-head">
                             <h4>Línea temporal de evidencia</h4>
