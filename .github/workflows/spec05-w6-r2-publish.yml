@@ -1,4 +1,4 @@
-name: Publish GEOPS GPS session fix images
+name: Publish GEOPS complete-day GPS map images
 
 # One reviewed branch-push release. Publishes GHCR images only; no staging or production access.
 on:
@@ -9,11 +9,11 @@ permissions:
   contents: read
 
 env:
-  SOURCE_SHA: 5411e0f6e37ccd441d7f64f28137f2821ae11e55
+  SOURCE_SHA: b2af74e19bec556d70f2aeb472cdf2ccebdb1bfa
 
 jobs:
   validate:
-    if: "github.repository == 'Kmena/Geops' && github.event.head_commit.message == 'ci(spec05): publish GPS session fix images'"
+    if: "github.repository == 'Kmena/Geops' && github.event.head_commit.message == 'ci(gps-web): publish complete-day map images'"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/checkout@v4
         with:
-          ref: 5411e0f6e37ccd441d7f64f28137f2821ae11e55
+          ref: b2af74e19bec556d70f2aeb472cdf2ccebdb1bfa
           path: target
           persist-credentials: false
       - name: Verify exact source and isolated promotion
@@ -59,11 +59,11 @@ jobs:
       - name: Record CI source evidence
         run: |
           printf '{"source_sha":"%s","promotion_sha":"%s","run_url":"%s/%s/actions/runs/%s","source_checks":"PASS","staging_deploy":"NOT_RUN"}\n' \
-            "$SOURCE_SHA" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > spec05-gps-fix-ci.json
+            "$SOURCE_SHA" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > spec05-gps-map-ci.json
       - uses: actions/upload-artifact@v4
         with:
-          name: spec05-gps-fix-ci-${{ github.sha }}
-          path: spec05-gps-fix-ci.json
+          name: spec05-gps-map-ci-${{ github.sha }}
+          path: spec05-gps-map-ci.json
           retention-days: 90
 
   images:
@@ -76,7 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 5411e0f6e37ccd441d7f64f28137f2821ae11e55
+          ref: b2af74e19bec556d70f2aeb472cdf2ccebdb1bfa
           path: target
           persist-credentials: false
       - uses: docker/setup-buildx-action@v3
@@ -92,10 +92,10 @@ jobs:
           file: target/infrastructure/docker/api.Dockerfile
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/kmena/geops-api:5411e0f6e37ccd441d7f64f28137f2821ae11e55-gps-session-fix
+          tags: ghcr.io/kmena/geops-api:b2af74e19bec556d70f2aeb472cdf2ccebdb1bfa-gps-map
           build-args: GEOPS_API_VARIANT=SPEC05-W6-R2
           labels: |
-            org.opencontainers.image.revision=5411e0f6e37ccd441d7f64f28137f2821ae11e55
+            org.opencontainers.image.revision=b2af74e19bec556d70f2aeb472cdf2ccebdb1bfa
             org.geops.promotion.commit=${{ github.sha }}
             org.geops.schema.target=42
             org.geops.api.variant=SPEC05-W6-R2
@@ -106,14 +106,14 @@ jobs:
           file: target/infrastructure/docker/web.Dockerfile
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/kmena/geops-web:5411e0f6e37ccd441d7f64f28137f2821ae11e55-gps-session-fix
+          tags: ghcr.io/kmena/geops-web:b2af74e19bec556d70f2aeb472cdf2ccebdb1bfa-gps-map
           build-args: |
             GEOPS_WEB_BASE=/
             MDM_ENABLED=true
             VITE_GPS_TIME_ZONE=America/Costa_Rica
             VITE_GPS_TILE_URL=
           labels: |
-            org.opencontainers.image.revision=5411e0f6e37ccd441d7f64f28137f2821ae11e55
+            org.opencontainers.image.revision=b2af74e19bec556d70f2aeb472cdf2ccebdb1bfa
             org.geops.promotion.commit=${{ github.sha }}
             org.geops.schema.target=42
             org.geops.web.variant=SPEC05-W6-R2
@@ -126,9 +126,9 @@ jobs:
           test -n "$API_DIGEST" && test -n "$WEB_DIGEST"
           printf '{"source_sha":"%s","promotion_sha":"%s","api":"ghcr.io/kmena/geops-api@%s","web":"ghcr.io/kmena/geops-web@%s","architecture":"linux/amd64","ci_run":"%s/%s/actions/runs/%s","staging_deploy":"NOT_RUN"}\n' \
             "$SOURCE_SHA" "$GITHUB_SHA" "$API_DIGEST" "$WEB_DIGEST" \
-            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > spec05-gps-fix-publication.json
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > spec05-gps-map-publication.json
       - uses: actions/upload-artifact@v4
         with:
-          name: spec05-gps-fix-publication-${{ github.sha }}
-          path: spec05-gps-fix-publication.json
+          name: spec05-gps-map-publication-${{ github.sha }}
+          path: spec05-gps-map-publication.json
           retention-days: 90
