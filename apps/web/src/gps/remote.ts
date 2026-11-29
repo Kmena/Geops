@@ -472,6 +472,7 @@ export class GpsRemote {
     cursor?: string,
     signal?: AbortSignal,
     sessionId?: string,
+    limit?: number,
   ): Promise<RemotePage<RemotePosition>> {
     if (!uuid.test(deviceId)) throw new ApiClientError(422, 'invalid_device_id');
     if (reason.trim().length < 8 || reason.length > 240)
@@ -489,9 +490,12 @@ export class GpsRemote {
       throw new ApiClientError(422, 'invalid_cursor');
     if (sessionId !== undefined && !uuid.test(sessionId))
       throw new ApiClientError(422, 'invalid_session_id');
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 100))
+      throw new ApiClientError(422, 'invalid_page_limit');
     const query = new URLSearchParams({ from, to });
     if (cursor) query.set('cursor', cursor);
     if (sessionId) query.set('session_id', sessionId);
+    if (limit) query.set('limit', String(limit));
     return this.get(
       `/v1/admin/devices/${deviceId}/locations?${query}`,
       { 'x-geops-access-reason': reason.trim() },

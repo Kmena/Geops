@@ -1,12 +1,78 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ApiClientError } from '../api/client.js';
-import { gpsReadErrorMessage, loadGpsOverview } from './load.js';
+import { gpsReadErrorMessage, loadGpsOverview, loadGpsPositions } from './load.js';
 import { GpsRemote } from './remote.js';
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 const failure = (status: number) =>
   new Response(JSON.stringify({ error: { code: `synthetic_${status}` } }), { status });
+const deviceId = '11111111-1111-4111-8111-111111111111';
+const period = { from: '2026-11-28T06:00:00.000Z', to: '2026-11-29T06:00:00.000Z' };
+
+test('location map loads every page for the selected day across sessions', async () => {
+  const paths: URL[] = [];
+  const progress: number[] = [];
+  const remote = new GpsRemote(async (path) => {
+    const url = new URL(String(path), 'https://geops.invalid');
+    paths.push(url);
+    const page = Number(url.searchParams.get('cursor') ?? 0);
+    const start = page * 100;
+    const items = Array.from({ length: Math.min(100, 360 - start) }, (_, offset) => ({
+      event_id: `point-${start + offset}`,
+      session_id: start + offset < 180 ? 'session-a' : 'session-b',
+      captured_at: new Date(Date.parse(period.from) + (start + offset) * 60_000).toISOString(),
+      received_at: new Date(Date.parse(period.from) + (start + offset) * 60_000).toISOString(),
+      latitude: 14.5,
+      longitude: -90.5,
+      accuracy_m: 10,
+    }));
+    return ok({ items, next_cursor: start + items.length < 360 ? String(page + 1) : null });
+  });
+  const points = await loadGpsPositions(
+    remote,
+    deviceId,
+    'Consulta operativa de ubicaciones',
+    period,
+    new AbortController().signal,
+    undefined,
+    (count) => progress.push(count),
+  );
+  assert.equal(points.length, 360);
+  assert.equal(points[0]?.session_id, 'session-a');
+  assert.equal(points[359]?.session_id, 'session-b');
+  assert.deepEqual(progress, [100, 200, 300, 360]);
+  assert.deepEqual(
+    paths.map((url) => url.searchParams.get('cursor')),
+    [null, '1', '2', '3'],
+  );
+  assert.deepEqual(
+    paths.map((url) => url.searchParams.get('limit')),
+    ['100', '100', '100', '100'],
+  );
+  assert.ok(paths.every((url) => url.searchParams.get('from') === period.from));
+  assert.ok(paths.every((url) => url.searchParams.get('to') === period.to));
+  assert.ok(paths.every((url) => !url.searchParams.has('session_id')));
+});
+
+test('location map rejects a repeated cursor instead of presenting a partial day as complete', async () => {
+  let calls = 0;
+  const remote = new GpsRemote(async () => {
+    calls++;
+    return ok({ items: [{ event_id: `point-${calls}` }], next_cursor: 'again' });
+  });
+  await assert.rejects(
+    loadGpsPositions(
+      remote,
+      deviceId,
+      'Consulta operativa de ubicaciones',
+      period,
+      new AbortController().signal,
+    ),
+    (error: unknown) => error instanceof ApiClientError && error.code === 'invalid_response',
+  );
+  assert.equal(calls, 2);
+});
 
 test('Staging capability response loads GPS policies with the browser fetch receiver', async () => {
   const capabilities = [

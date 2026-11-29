@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiClientError } from '../api/client.js';
 import { useAuth } from '../auth.js';
 import { GpsMap } from './GpsMap.js';
-import { gpsReadErrorMessage } from './load.js';
+import { gpsReadErrorMessage, loadGpsPositions } from './load.js';
 import {
   GpsRemote,
   type RemoteGpsDevice,
@@ -147,13 +147,12 @@ export function GpsDeviceWorkspace() {
   const [result, setResult] = useState<{
     key: string;
     items: RemotePosition[];
-    cursor: string | null;
     period: Period;
     queriedAt: string;
   } | null>(null);
   const [positionError, setPositionError] = useState<unknown>(null);
   const [positionLoading, setPositionLoading] = useState(false);
-  const [moreLoading, setMoreLoading] = useState(false);
+  const [positionProgress, setPositionProgress] = useState(0);
   const [selectedPoint, setSelectedPoint] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
   const [overviewToken, setOverviewToken] = useState(0);
@@ -174,8 +173,6 @@ export function GpsDeviceWorkspace() {
   const canSessions = capabilities?.includes('gps.session.read') ?? false;
   const canContinuity = canRead && canSessions && tenantIds.length > 0;
   const queryKey = `${selected}|${preset}|${zone}|${filterSession}|${customPeriod?.from ?? ''}|${customPeriod?.to ?? ''}|${refreshToken}`;
-  const currentKey = useRef(queryKey);
-  currentKey.current = queryKey;
   const visible = result?.key === queryKey ? result : null;
   const positions = useMemo(() => sortAndDedupe(visible?.items ?? []), [visible]);
   const latest = positions.at(-1);
@@ -390,6 +387,8 @@ export function GpsDeviceWorkspace() {
     }
     const controller = new AbortController();
     setPositionLoading(true);
+    setPositionProgress(0);
+    setResult(null);
     setPositionError(null);
     setSelectedPoint(null);
     let period: Period;
@@ -407,22 +406,22 @@ export function GpsDeviceWorkspace() {
       setPositionLoading(false);
       return;
     }
-    void remote
-      .positions(
-        selected,
-        LOCATION_REASON,
-        period.from,
-        period.to,
-        undefined,
-        controller.signal,
-        filterSession || undefined,
-      )
-      .then((page) => {
+    void loadGpsPositions(
+      remote,
+      selected,
+      LOCATION_REASON,
+      period,
+      controller.signal,
+      filterSession || undefined,
+      (count) => {
+        if (!controller.signal.aborted) setPositionProgress(count);
+      },
+    )
+      .then((items) => {
         if (!controller.signal.aborted)
           setResult({
             key: queryKey,
-            items: sortAndDedupe(page.items),
-            cursor: page.next_cursor,
+            items: sortAndDedupe(items),
             period,
             queriedAt: new Date().toISOString(),
           });
@@ -535,38 +534,6 @@ export function GpsDeviceWorkspace() {
       setFilterError(error instanceof Error ? error.message : 'Fechas inválidas.');
     }
   }
-  async function loadMore() {
-    const cursor = visible?.cursor;
-    if (!cursor || moreLoading) return;
-    const snapshot = visible;
-    setMoreLoading(true);
-    try {
-      const page = await remote.positions(
-        selected,
-        LOCATION_REASON,
-        snapshot.period.from,
-        snapshot.period.to,
-        cursor,
-        undefined,
-        filterSession || undefined,
-      );
-      setResult((current) =>
-        current?.key === snapshot.key
-          ? {
-              ...current,
-              items: sortAndDedupe([...current.items, ...page.items]),
-              cursor: page.next_cursor,
-              queriedAt: new Date().toISOString(),
-            }
-          : current,
-      );
-    } catch (error) {
-      if (currentKey.current === snapshot.key) setPositionError(error);
-    } finally {
-      setMoreLoading(false);
-    }
-  }
-
   return (
     <section className="gps-live gps-device-workspace" aria-label="Seguimiento de dispositivos GPS">
       <header className="gps-device-heading">
@@ -991,7 +958,12 @@ export function GpsDeviceWorkspace() {
               </fieldset>
               {!canRead && <p role="alert">No tienes permiso para consultar ubicaciones.</p>}
               {filterError && <p role="alert">{filterError}</p>}
-              {positionLoading && <p role="status">Consultando ubicaciones…</p>}
+              {positionLoading && (
+                <p role="status">
+                  Cargando todas las ubicaciones del período…
+                  {positionProgress > 0 ? ` ${positionProgress} cargadas` : ''}
+                </p>
+              )}
               {positionError !== null && <p role="alert">{gpsReadErrorMessage(positionError)}</p>}
             </section>
             <section className="gps-map-section" aria-label="Mapa y recorrido">
@@ -1117,7 +1089,7 @@ export function GpsDeviceWorkspace() {
                 <button
                   type="button"
                   onClick={() => setRefreshToken((old) => old + 1)}
-                  disabled={!canRead || positionLoading || moreLoading}
+                  disabled={!canRead || positionLoading}
                 >
                   Actualizar
                 </button>
@@ -1189,11 +1161,6 @@ export function GpsDeviceWorkspace() {
                   </tbody>
                 </table>
               </div>
-              {visible?.cursor && (
-                <button type="button" disabled={moreLoading} onClick={() => void loadMore()}>
-                  {moreLoading ? 'Cargando…' : 'Más posiciones'}
-                </button>
-              )}
             </section>
             <section className="gps-diagnostics">
               <h3>Sincronización y salud</h3>
