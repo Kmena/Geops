@@ -111,10 +111,13 @@ const permissionRows = [
   ['Recuperación tras reinicio', 'reboot_recovery', 'declaration'],
 ] as const;
 
-export function MdmWorkspace() {
+export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
   const { profile, login } = useAuth();
   const [params, setParams] = useSearchParams();
-  const section = sections.find((item) => item.key === params.get('section'))?.key ?? 'summary';
+  const section =
+    view === 'overview'
+      ? 'devices'
+      : (sections.find((item) => item.key === params.get('section'))?.key ?? 'diagnostics');
   const selectedId = params.get('device') ?? '';
   const [permissions, setPermissions] = useState<string[] | null>(null);
   const [permissionError, setPermissionError] = useState('');
@@ -149,6 +152,8 @@ export function MdmWorkspace() {
   const [selection, setSelection] = useState<string[]>([]);
   const [reauth, setReauth] = useState(false);
   const password = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousDeviceId = useRef('');
   const has = useCallback(
     (permission: string) => permissions?.includes(permission) === true,
     [permissions],
@@ -183,6 +188,9 @@ export function MdmWorkspace() {
     }
     setParams(next);
   }
+  useEffect(() => {
+    if (view === 'diagnostic' && selectedId) heading.current?.focus();
+  }, [view, selectedId]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh repeats the backend permission read.
   useEffect(() => {
     let live = true;
@@ -241,7 +249,7 @@ export function MdmWorkspace() {
   }, [has, refreshKey]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh repeats the filtered listing.
   useEffect(() => {
-    if (!has('mdm.diagnostics.view') || section === 'summary') return;
+    if (!has('mdm.diagnostics.view')) return;
     let live = true;
     setLoading(true);
     setListError('');
@@ -266,11 +274,19 @@ export function MdmWorkspace() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh repeats selected device reads.
   useEffect(() => {
     if (!selectedId || !has('mdm.diagnostics.view')) {
+      previousDeviceId.current = '';
       setSelected(null);
       setConfiguration(null);
       setDiagnosis(null);
       setTimeline(null);
       return;
+    }
+    if (previousDeviceId.current !== selectedId) {
+      previousDeviceId.current = selectedId;
+      setSelected(null);
+      setConfiguration(null);
+      setDiagnosis(null);
+      setTimeline(null);
     }
     let live = true;
     setDetailError('');
@@ -454,18 +470,24 @@ export function MdmWorkspace() {
     | undefined;
   const diagnosticErrors = payload?.errors ?? [];
   const lastError = (pattern: RegExp) => diagnosticErrors.find((entry) => pattern.test(entry.code));
+  const activeAdvancedFilters = ['severity', 'android', 'app', 'mdm', 'ownership', 'age'].filter(
+    (key) => params.has(key),
+  ).length;
   return (
     <section className="mdm-workspace" aria-labelledby="mdm-workspace-title">
       <div className="mdm-workspace-head">
         <div>
-          <span className="eyebrow">GEOPS · SPEC-05</span>
-          <h2 id="mdm-workspace-title">Diagnóstico y administración MDM</h2>
+          <h2 id="mdm-workspace-title" ref={heading} tabIndex={-1}>
+            {view === 'overview' ? 'Equipos GEOPS' : 'Diagnóstico del dispositivo'}
+          </h2>
           <p>
-            Separa la configuración deseada, la información ManageEngine y lo observado en Android.
+            {view === 'overview'
+              ? 'Abre el diagnóstico de un equipo para comparar Android, GEOPS y ManageEngine.'
+              : 'Compara la configuración deseada, la información ManageEngine y lo observado en Android.'}
           </p>
         </div>
         <button type="button" onClick={() => setRefreshKey((value) => value + 1)}>
-          Actualizar datos
+          {view === 'overview' ? 'Actualizar equipos' : 'Actualizar diagnóstico'}
         </button>
       </div>
       {permissionError && (
@@ -481,18 +503,58 @@ export function MdmWorkspace() {
         </p>
       ) : (
         <>
-          <nav className="mdm-workspace-tabs" aria-label="Secciones del diagnóstico MDM">
-            {sections.map((item) => (
+          {view === 'diagnostic' && (
+            <div className="mdm-diagnostic-controls">
+              <label>
+                Equipo a consultar
+                <select
+                  value={selectedId}
+                  onChange={(event) => update({ device: event.target.value || null })}
+                >
+                  <option value="">Selecciona un equipo</option>
+                  {selectedId &&
+                    !selected &&
+                    !page?.items.some((item) => item.device_id === selectedId) && (
+                      <option value={selectedId}>Cargando equipo seleccionado…</option>
+                    )}
+                  {selected &&
+                    !page?.items.some((item) => item.device_id === selected.device_id) && (
+                      <option value={selected.device_id}>{selected.display_label}</option>
+                    )}
+                  {page?.items.map((item) => (
+                    <option key={item.device_id} value={item.device_id}>
+                      {item.display_label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {selectedId && (
+                <label>
+                  Apartado
+                  <select
+                    value={section}
+                    onChange={(event) => update({ section: event.target.value })}
+                  >
+                    {sections.map((item) => (
+                      <option key={item.key} value={item.key}>
+                        {item.key === 'summary'
+                          ? 'Resumen de flota'
+                          : item.label === 'Dispositivos'
+                            ? 'Información general'
+                            : item.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <button
                 type="button"
-                key={item.key}
-                aria-current={section === item.key ? 'page' : undefined}
-                onClick={() => update({ section: item.key, page: '1' })}
+                onClick={() => update({ mdm_tab: 'overview', device: null, section: null })}
               >
-                {item.label}
+                Volver a equipos
               </button>
-            ))}
-          </nav>
+            </div>
+          )}
           {section === 'summary' ? (
             <>
               {summaryError && (
@@ -515,6 +577,7 @@ export function MdmWorkspace() {
                         key={item.key}
                         onClick={() =>
                           update({
+                            mdm_tab: 'overview',
                             section: 'devices',
                             issue: item.issue ?? null,
                             mdm: item.mdm ?? null,
@@ -540,293 +603,329 @@ export function MdmWorkspace() {
             </>
           ) : (
             <>
-              <form
-                className="mdm-workspace-filters"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  update({ q: queryText.trim() || null, page: '1' });
-                }}
-              >
-                <label>
-                  Buscar equipo o agente
-                  <input value={queryText} onChange={(event) => setQueryText(event.target.value)} />
-                </label>
-                <label>
-                  Problema
-                  <select
-                    value={params.get('issue') ?? ''}
-                    onChange={(event) => update({ issue: event.target.value || null, page: '1' })}
+              {view === 'overview' && (
+                <>
+                  <form
+                    className="mdm-workspace-filters"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      update({ q: queryText.trim() || null, page: '1' });
+                    }}
                   >
-                    <option value="">Todos</option>
-                    {Object.entries(issueLabels).map(([key, value]) => (
-                      <option key={key} value={key}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Severidad
-                  <select
-                    value={params.get('severity') ?? ''}
-                    onChange={(event) =>
-                      update({ severity: event.target.value || null, page: '1' })
-                    }
-                  >
-                    <option value="">Todas</option>
-                    <option value="CONFIRMED">Confirmado</option>
-                    <option value="POSSIBLE">Posible</option>
-                    <option value="STALE">Desactualizado</option>
-                    <option value="OFFLINE">Sin comunicación</option>
-                    <option value="UNKNOWN">Sin datos</option>
-                  </select>
-                </label>
-                <label>
-                  Android
-                  <input
-                    value={params.get('android') ?? ''}
-                    onChange={(event) => update({ android: event.target.value || null, page: '1' })}
-                    placeholder="Ej. 15"
-                  />
-                </label>
-                <label>
-                  Versión APK
-                  <input
-                    value={params.get('app') ?? ''}
-                    onChange={(event) => update({ app: event.target.value || null, page: '1' })}
-                    placeholder="Ej. 1.0.3"
-                  />
-                </label>
-                <label>
-                  Vínculo MDM
-                  <select
-                    value={params.get('mdm') ?? ''}
-                    onChange={(event) => update({ mdm: event.target.value || null, page: '1' })}
-                  >
-                    <option value="">Todos</option>
-                    <option value="valid">Verificado</option>
-                    <option value="unverified">Sin verificar</option>
-                  </select>
-                </label>
-                <label>
-                  Tipo
-                  <select
-                    value={params.get('ownership') ?? ''}
-                    onChange={(event) =>
-                      update({ ownership: event.target.value || null, page: '1' })
-                    }
-                  >
-                    <option value="">Todos</option>
-                    <option value="CORPORATE_MANAGED">Corporate</option>
-                    <option value="PERSONAL_BYOD">Personal (BYOD)</option>
-                    <option value="UNVERIFIED">Sin verificar</option>
-                  </select>
-                </label>
-                <label>
-                  Diagnóstico
-                  <select
-                    value={params.get('age') ?? ''}
-                    onChange={(event) => update({ age: event.target.value || null, page: '1' })}
-                  >
-                    <option value="">Cualquier fecha</option>
-                    <option value="fresh">Reciente</option>
-                    <option value="stale">Desactualizado</option>
-                    <option value="none">Sin datos</option>
-                  </select>
-                </label>
-                <label>
-                  Ordenar
-                  <select
-                    value={params.get('sort') ?? 'name'}
-                    onChange={(event) => update({ sort: event.target.value, page: '1' })}
-                  >
-                    <option value="name">Nombre</option>
-                    <option value="contact">Último contacto</option>
-                    <option value="diagnosis">Último diagnóstico</option>
-                    <option value="android">Android</option>
-                    <option value="app">APK</option>
-                  </select>
-                </label>
-                <button type="submit">Buscar</button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQueryText('');
-                    update({
-                      q: null,
-                      issue: null,
-                      severity: null,
-                      android: null,
-                      app: null,
-                      mdm: null,
-                      age: null,
-                      ownership: null,
-                      page: '1',
-                    });
-                  }}
-                >
-                  Limpiar filtros
-                </button>
-              </form>
-              {listError && (
-                <p role="alert" className="notice error">
-                  {listError}
+                    <label>
+                      Buscar equipo o agente
+                      <input
+                        value={queryText}
+                        onChange={(event) => setQueryText(event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Problema
+                      <select
+                        value={params.get('issue') ?? ''}
+                        onChange={(event) =>
+                          update({ issue: event.target.value || null, page: '1' })
+                        }
+                      >
+                        <option value="">Todos</option>
+                        {Object.entries(issueLabels).map(([key, value]) => (
+                          <option key={key} value={key}>
+                            {value}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <details className="mdm-filter-details">
+                      <summary>
+                        Más filtros
+                        {activeAdvancedFilters > 0 && ` · ${activeAdvancedFilters} activos`}
+                      </summary>
+                      <div className="mdm-advanced-filter-grid">
+                        <label>
+                          Severidad
+                          <select
+                            value={params.get('severity') ?? ''}
+                            onChange={(event) =>
+                              update({ severity: event.target.value || null, page: '1' })
+                            }
+                          >
+                            <option value="">Todas</option>
+                            <option value="CONFIRMED">Confirmado</option>
+                            <option value="POSSIBLE">Posible</option>
+                            <option value="STALE">Desactualizado</option>
+                            <option value="OFFLINE">Sin comunicación</option>
+                            <option value="UNKNOWN">Sin datos</option>
+                          </select>
+                        </label>
+                        <label>
+                          Android
+                          <input
+                            value={params.get('android') ?? ''}
+                            onChange={(event) =>
+                              update({ android: event.target.value || null, page: '1' })
+                            }
+                            placeholder="Ej. 15"
+                          />
+                        </label>
+                        <label>
+                          Versión APK
+                          <input
+                            value={params.get('app') ?? ''}
+                            onChange={(event) =>
+                              update({ app: event.target.value || null, page: '1' })
+                            }
+                            placeholder="Ej. 1.0.3"
+                          />
+                        </label>
+                        <label>
+                          Vínculo MDM
+                          <select
+                            value={params.get('mdm') ?? ''}
+                            onChange={(event) =>
+                              update({ mdm: event.target.value || null, page: '1' })
+                            }
+                          >
+                            <option value="">Todos</option>
+                            <option value="valid">Verificado</option>
+                            <option value="unverified">Sin verificar</option>
+                          </select>
+                        </label>
+                        <label>
+                          Tipo
+                          <select
+                            value={params.get('ownership') ?? ''}
+                            onChange={(event) =>
+                              update({ ownership: event.target.value || null, page: '1' })
+                            }
+                          >
+                            <option value="">Todos</option>
+                            <option value="CORPORATE_MANAGED">Corporate</option>
+                            <option value="PERSONAL_BYOD">Personal (BYOD)</option>
+                            <option value="UNVERIFIED">Sin verificar</option>
+                          </select>
+                        </label>
+                        <label>
+                          Diagnóstico
+                          <select
+                            value={params.get('age') ?? ''}
+                            onChange={(event) =>
+                              update({ age: event.target.value || null, page: '1' })
+                            }
+                          >
+                            <option value="">Cualquier fecha</option>
+                            <option value="fresh">Reciente</option>
+                            <option value="stale">Desactualizado</option>
+                            <option value="none">Sin datos</option>
+                          </select>
+                        </label>
+                        <label>
+                          Ordenar
+                          <select
+                            value={params.get('sort') ?? 'name'}
+                            onChange={(event) => update({ sort: event.target.value, page: '1' })}
+                          >
+                            <option value="name">Nombre</option>
+                            <option value="contact">Último contacto</option>
+                            <option value="diagnosis">Último diagnóstico</option>
+                            <option value="android">Android</option>
+                            <option value="app">APK</option>
+                          </select>
+                        </label>
+                      </div>
+                    </details>
+                    <button type="submit">Buscar</button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQueryText('');
+                        update({
+                          q: null,
+                          issue: null,
+                          severity: null,
+                          android: null,
+                          app: null,
+                          mdm: null,
+                          age: null,
+                          ownership: null,
+                          page: '1',
+                        });
+                      }}
+                    >
+                      Limpiar filtros
+                    </button>
+                  </form>
+                  {listError && (
+                    <p role="alert" className="notice error">
+                      {listError}
+                    </p>
+                  )}
+                  {loading ? (
+                    <p role="status">Cargando dispositivos…</p>
+                  ) : (
+                    page && (
+                      <>
+                        <p role="status" className="mdm-source">
+                          {page.total} dispositivos · página {page.page} · observación{' '}
+                          {date(page.as_of)}
+                        </p>
+                        {page.items.length === 0 ? (
+                          <p className="empty">
+                            No hay dispositivos para estos filtros. Una ausencia de datos no es
+                            conformidad.
+                          </p>
+                        ) : (
+                          <div className="mdm-workspace-table-wrap">
+                            <table className="mdm-workspace-table">
+                              <caption>Dispositivos GEOPS visibles para tu organización</caption>
+                              <thead>
+                                <tr>
+                                  <th>Dispositivo</th>
+                                  <th>Android / APK</th>
+                                  <th>MDM</th>
+                                  <th>GPS y evidencia</th>
+                                  {has('mdm.diagnostics.export') && <th>Exportar</th>}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {page.items.map((item) => (
+                                  <tr key={item.device_id}>
+                                    <td>
+                                      <button
+                                        type="button"
+                                        className="mdm-device-open"
+                                        onClick={() =>
+                                          update({
+                                            device: item.device_id,
+                                            mdm_tab: 'diagnostic',
+                                            section: 'diagnostics',
+                                          })
+                                        }
+                                      >
+                                        <strong>{item.display_label}</strong>
+                                        <span>Abrir diagnóstico</span>
+                                      </button>
+                                      <small>
+                                        {item.manufacturer ?? 'Fabricante sin dato'}{' '}
+                                        {item.model ?? ''}
+                                      </small>
+                                      <small>
+                                        {state(item.ownership)} · {state(item.status)}
+                                      </small>
+                                      <small>
+                                        {item.agent_name ?? 'Sin agente'} · {item.tenant_id}
+                                      </small>
+                                    </td>
+                                    <td>
+                                      {item.android_release ?? 'Sin dato'}
+                                      <small>{item.app_version ?? 'APK sin dato'}</small>
+                                    </td>
+                                    <td>
+                                      {item.mdm_link_state === 'VALID'
+                                        ? 'Vinculado'
+                                        : 'Sin verificar'}
+                                    </td>
+                                    <td>
+                                      {state(item.gps?.service)}
+                                      <small>
+                                        {item.flags.transmission_problem
+                                          ? 'Transmisión atrasada'
+                                          : item.flags.no_data
+                                            ? 'Sin diagnóstico'
+                                            : 'Transmisión sin falla confirmada'}
+                                      </small>
+                                      <small>
+                                        Diagnóstico: {date(item.received_at)} ·{' '}
+                                        {item.flags.no_data
+                                          ? 'Sin datos'
+                                          : item.flags.stale
+                                            ? 'Desactualizado'
+                                            : item.findings.length
+                                              ? item.findings
+                                                  .map(
+                                                    (finding) =>
+                                                      findingLabels[finding.code] ??
+                                                      'Hallazgo técnico',
+                                                  )
+                                                  .join(', ')
+                                              : 'Sin hallazgos detectados'}
+                                      </small>
+                                      <small>Último contacto: {date(item.last_contact_at)}</small>
+                                    </td>
+                                    {has('mdm.diagnostics.export') && (
+                                      <td>
+                                        <input
+                                          type="checkbox"
+                                          aria-label={`Incluir ${item.display_label} en exportación`}
+                                          checked={selection.includes(item.device_id)}
+                                          onChange={(event) =>
+                                            setSelection((current) =>
+                                              event.target.checked
+                                                ? [...current, item.device_id].slice(0, 100)
+                                                : current.filter((id) => id !== item.device_id),
+                                            )
+                                          }
+                                        />
+                                      </td>
+                                    )}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                        <div className="mdm-pages">
+                          <button
+                            type="button"
+                            disabled={page.page <= 1}
+                            onClick={() => update({ page: String(page.page - 1) })}
+                          >
+                            Anterior
+                          </button>
+                          <span>
+                            Página {page.page} de {Math.max(1, Math.ceil(page.total / page.limit))}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={page.page * page.limit >= page.total}
+                            onClick={() => update({ page: String(page.page + 1) })}
+                          >
+                            Siguiente
+                          </button>
+                        </div>
+                      </>
+                    )
+                  )}
+                  {has('mdm.diagnostics.export') && (
+                    <button type="button" onClick={() => void exportReport()}>
+                      Exportar{' '}
+                      {selection.length
+                        ? `${selection.length} seleccionados`
+                        : selectedId
+                          ? 'dispositivo seleccionado'
+                          : 'primera página filtrada'}{' '}
+                      (JSON)
+                    </button>
+                  )}
+                  {selection.length > 0 && (
+                    <button type="button" onClick={() => setSelection([])}>
+                      Limpiar selección
+                    </button>
+                  )}
+                </>
+              )}
+              {view === 'diagnostic' && !selectedId && (
+                <p className="mdm-diagnostic-empty">
+                  Selecciona un equipo arriba o usa «Abrir diagnóstico» desde la lista de equipos.
                 </p>
               )}
-              {loading ? (
-                <p role="status">Cargando dispositivos…</p>
-              ) : (
-                page && (
-                  <>
-                    <p role="status" className="mdm-source">
-                      {page.total} dispositivos · página {page.page} · observación{' '}
-                      {date(page.as_of)}
-                    </p>
-                    {page.items.length === 0 ? (
-                      <p className="empty">
-                        No hay dispositivos para estos filtros. Una ausencia de datos no es
-                        conformidad.
-                      </p>
-                    ) : (
-                      <div className="mdm-workspace-table-wrap">
-                        <table className="mdm-workspace-table">
-                          <caption>Dispositivos GEOPS visibles para tu organización</caption>
-                          <thead>
-                            <tr>
-                              <th>Seleccionar</th>
-                              <th>Dispositivo</th>
-                              <th>Agente / organización</th>
-                              <th>Android / APK</th>
-                              <th>MDM</th>
-                              <th>GPS y transmisión</th>
-                              <th>Contacto / diagnóstico</th>
-                              <th>Hallazgos</th>
-                              <th>Acción</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {page.items.map((item) => (
-                              <tr key={item.device_id}>
-                                <td>
-                                  <input
-                                    type="checkbox"
-                                    aria-label={`Seleccionar ${item.display_label}`}
-                                    checked={selection.includes(item.device_id)}
-                                    onChange={(event) =>
-                                      setSelection((current) =>
-                                        event.target.checked
-                                          ? [...current, item.device_id].slice(0, 100)
-                                          : current.filter((id) => id !== item.device_id),
-                                      )
-                                    }
-                                  />
-                                </td>
-                                <td>
-                                  <strong>{item.display_label}</strong>
-                                  <small>
-                                    {item.manufacturer ?? 'Fabricante sin dato'} {item.model ?? ''}
-                                  </small>
-                                  <small>
-                                    {state(item.ownership)} · {state(item.status)}
-                                  </small>
-                                </td>
-                                <td>
-                                  {item.agent_name ?? 'Sin agente'}
-                                  <small>{item.tenant_id}</small>
-                                </td>
-                                <td>
-                                  {item.android_release ?? 'Sin dato'}
-                                  <small>{item.app_version ?? 'APK sin dato'}</small>
-                                </td>
-                                <td>
-                                  {item.mdm_link_state === 'VALID' ? 'Vinculado' : 'Sin verificar'}
-                                </td>
-                                <td>
-                                  {state(item.gps?.service)}
-                                  <small>
-                                    {item.flags.transmission_problem
-                                      ? 'Transmisión atrasada'
-                                      : item.flags.no_data
-                                        ? 'Sin diagnóstico'
-                                        : 'Transmisión sin falla confirmada'}
-                                  </small>
-                                </td>
-                                <td>
-                                  {date(item.last_contact_at)}
-                                  <small>Diagnóstico: {date(item.received_at)}</small>
-                                </td>
-                                <td>
-                                  {item.flags.no_data
-                                    ? 'Sin datos'
-                                    : item.flags.stale
-                                      ? 'Desactualizado'
-                                      : item.findings.length
-                                        ? item.findings
-                                            .map(
-                                              (finding) =>
-                                                findingLabels[finding.code] ?? 'Hallazgo técnico',
-                                            )
-                                            .join(', ')
-                                        : 'Sin hallazgos detectados'}
-                                </td>
-                                <td>
-                                  <button
-                                    type="button"
-                                    onClick={() => update({ device: item.device_id })}
-                                  >
-                                    Ver detalle
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                    <div className="mdm-pages">
-                      <button
-                        type="button"
-                        disabled={page.page <= 1}
-                        onClick={() => update({ page: String(page.page - 1) })}
-                      >
-                        Anterior
-                      </button>
-                      <span>
-                        Página {page.page} de {Math.max(1, Math.ceil(page.total / page.limit))}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={page.page * page.limit >= page.total}
-                        onClick={() => update({ page: String(page.page + 1) })}
-                      >
-                        Siguiente
-                      </button>
-                    </div>
-                  </>
-                )
-              )}
-              {has('mdm.diagnostics.export') && (
-                <button type="button" onClick={() => void exportReport()}>
-                  Exportar{' '}
-                  {selection.length
-                    ? `${selection.length} seleccionados`
-                    : selectedId
-                      ? 'dispositivo seleccionado'
-                      : 'primera página filtrada'}{' '}
-                  (JSON)
-                </button>
-              )}
-              {selection.length > 0 && (
-                <button type="button" onClick={() => setSelection([])}>
-                  Limpiar selección
-                </button>
-              )}
-              {selectedId && (
+              {view === 'diagnostic' && selectedId && (
                 <section className="mdm-device-detail" aria-labelledby="mdm-device-title">
                   <div className="mdm-detail-heading">
-                    <h3 id="mdm-device-title">Detalle del dispositivo</h3>
+                    <h3 id="mdm-device-title">
+                      {selected?.display_label ?? 'Detalle del dispositivo'}
+                    </h3>
                     <button type="button" onClick={() => update({ device: null })}>
-                      Cerrar detalle
+                      Cambiar equipo
                     </button>
                   </div>
                   {detailError && (
@@ -837,6 +936,15 @@ export function MdmWorkspace() {
                   {!selected && !detailError && <p role="status">Consultando detalle…</p>}
                   {selected && (
                     <>
+                      <p className="mdm-evidence-status" role="status">
+                        Último diagnóstico recibido: {date(selected.received_at)} ·{' '}
+                        {selected.flags.no_data
+                          ? 'Sin diagnóstico Android'
+                          : selected.flags.stale
+                            ? 'Evidencia desactualizada'
+                            : 'Evidencia reciente'}
+                        . Actualizar diagnóstico no solicita una nueva captura al teléfono.
+                      </p>
                       <div className="mdm-detail-grid">
                         <div>
                           <h4>Información general</h4>

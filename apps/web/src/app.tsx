@@ -502,7 +502,23 @@ function Status() {
     { customer_id: string; customer_name: string }[] | null
   >(null);
   const authorized = Boolean(state.data?.authorized);
-  const callbackResult = new URLSearchParams(location.search).get('mdm_oauth');
+  const statusParams = new URLSearchParams(location.search);
+  const callbackResult = statusParams.get('mdm_oauth');
+  const mdmTab =
+    statusParams.get('mdm_tab') === 'diagnostic' ||
+    (!statusParams.has('mdm_tab') && statusParams.has('device'))
+      ? 'diagnostic'
+      : 'overview';
+  function openMdmTab(tab: 'overview' | 'diagnostic') {
+    const next = new URLSearchParams(location.search);
+    next.set('mdm_tab', tab);
+    if (tab === 'overview') {
+      next.delete('device');
+      next.delete('section');
+    }
+    if (tab === 'diagnostic') next.set('section', 'diagnostics');
+    navigate({ pathname: '/status', search: next.toString() });
+  }
   useEffect(() => {
     if (callbackResult !== 'select') return;
     let active = true;
@@ -577,158 +593,184 @@ function Status() {
       <p className="lead">
         Conexión de inventario ManageEngine y sincronización de equipos Android de prueba.
       </p>
-      <section className="panel status-panel" aria-labelledby="status-title">
-        <h2 id="status-title">Estado de la conexión</h2>
-        {state.data?.provider === 'manageengine' &&
-          !authorized &&
-          state.data.oauth_configured === false && (
-            <p role="status">
-              Servicio ManageEngine sin configurar. El responsable de la instalación debe
-              provisionar la identidad OAuth de GEOPS una sola vez.
-            </p>
-          )}
-        {callbackResult === 'failed' && (
-          <p role="alert">No se completó la autorización de ManageEngine. Vuelve a intentarlo.</p>
-        )}
-        {callbackResult === 'connected' && authorized && (
-          <p role="status">Cuenta ManageEngine conectada.</p>
-        )}
-        {callbackResult === 'select' && (
-          <div className="mdm-customer-selection">
-            <p>Selecciona la organización de ManageEngine que conectarás con GEOPS.</p>
-            {customers === null && !actionError && (
-              <p role="status">Consultando organizaciones autorizadas…</p>
-            )}
-            {customers?.map((customer) => (
-              <button
-                key={customer.customer_id}
-                type="button"
-                disabled={busy}
-                onClick={() => void chooseCustomer(customer.customer_id)}
-              >
-                {customer.customer_name}
-              </button>
-            ))}
-          </div>
-        )}
-        {notice && <p role="status">{notice}</p>}
-        {actionError && <p role="alert">{actionError}</p>}
-        {state.loading ? (
-          <p role="status">Cargando estado…</p>
-        ) : state.error ? (
-          <>
-            <ErrorText error={state.error} />
+      <nav className="mdm-primary-tabs" aria-label="Secciones de Integración MDM">
+        <button
+          type="button"
+          aria-current={mdmTab === 'overview' ? 'page' : undefined}
+          onClick={() => openMdmTab('overview')}
+        >
+          Integración y equipos
+        </button>
+        <button
+          type="button"
+          aria-current={mdmTab === 'diagnostic' ? 'page' : undefined}
+          onClick={() => openMdmTab('diagnostic')}
+        >
+          Diagnóstico
+        </button>
+      </nav>
+      {mdmTab === 'overview' && (
+        <section className="panel status-panel" aria-labelledby="status-title">
+          <div className="mdm-connection-head">
+            <h2 id="status-title">Estado de la conexión</h2>
             <button type="button" onClick={state.refresh}>
-              Reintentar
+              Actualizar estado
             </button>
-          </>
-        ) : state.data ? (
-          <dl>
-            <div>
-              <dt>Proveedor</dt>
-              <dd>
-                {state.data.provider === 'manageengine' ? 'ManageEngine MSP Cloud' : 'Simulado'}
-              </dd>
-            </div>
-            <div>
-              <dt>Conexión</dt>
-              <dd>
-                {authorized
-                  ? 'Autorizada'
-                  : state.data.oauth_configured === false
-                    ? 'Servicio sin configurar'
-                    : 'ManageEngine no conectado'}{' '}
-                ·{' '}
-                {state.data.connected ? 'Consulta real confirmada' : 'Sin consulta real confirmada'}
-              </dd>
-            </div>
-            {state.data.authorization_state === 'disconnecting' && (
-              <div>
-                <dt>Revocación</dt>
-                <dd>Pendiente de confirmar en ManageEngine</dd>
-              </div>
-            )}
-            <div>
-              <dt>Región</dt>
-              <dd>{state.data.region ?? 'Por confirmar'}</dd>
-            </div>
-            <div>
-              <dt>Cliente conectado</dt>
-              <dd>
-                {state.data.customer_name ??
-                  (state.data.customer_id
-                    ? `Cliente ${state.data.customer_id}`
-                    : 'Sin seleccionar')}
-              </dd>
-            </div>
-            <div>
-              <dt>Edición</dt>
-              <dd>
-                {state.data.edition_evidence === 'UNVERIFIED'
-                  ? 'Pendiente de verificar'
-                  : state.data.edition_evidence}
-              </dd>
-            </div>
-            <div>
-              <dt>Dispositivos sincronizados</dt>
-              <dd>{state.data.device_count ?? 0}</dd>
-            </div>
-            <div>
-              <dt>Última sincronización</dt>
-              <dd>
-                {state.data.last_sync_at
-                  ? new Date(state.data.last_sync_at).toLocaleString('es-GT')
-                  : 'Sin sincronizar'}
-              </dd>
-            </div>
-            <div>
-              <dt>Última consulta</dt>
-              <dd>
-                {state.data.last_checked_at
-                  ? new Date(state.data.last_checked_at).toLocaleString('es-GT')
-                  : 'Sin consulta'}
-              </dd>
-            </div>
-          </dl>
-        ) : null}
-        {state.data?.provider === 'manageengine' && !state.loading && !state.error && (
-          <div className="mdm-actions">
-            {state.data.authorization_state === 'disconnecting' ? (
-              <button type="button" onClick={() => void disconnect()} disabled={busy || !profile}>
-                {busy ? 'Reintentando…' : 'Reintentar desconexión'}
-              </button>
-            ) : !authorized && callbackResult !== 'select' && state.data.oauth_configured ? (
-              <button type="button" onClick={() => void connect()} disabled={busy || !profile}>
-                {busy ? 'Preparando autorización…' : 'Conectar ManageEngine'}
-              </button>
-            ) : !authorized ? null : confirmDisconnect ? (
-              <>
-                <p>Se bloqueará el acceso MDM y se solicitará revocar el grant remoto.</p>
-                <button type="button" onClick={() => void disconnect()} disabled={busy}>
-                  {busy ? 'Desconectando…' : 'Confirmar desconexión'}
-                </button>
-                <button type="button" onClick={() => setConfirmDisconnect(false)} disabled={busy}>
-                  Cancelar
-                </button>
-              </>
-            ) : (
-              <button type="button" onClick={() => setConfirmDisconnect(true)}>
-                Desconectar ManageEngine
-              </button>
-            )}
           </div>
-        )}
-      </section>
-      <MdmWorkspace />
-      {state.data?.provider === 'manageengine' && authorized ? (
-        <MdmAdminWorkspace refreshStatus={state.refresh} />
-      ) : (
-        <p className="empty">
-          {state.data?.provider === 'manageengine'
-            ? 'Conecta ManageEngine para consultar y sincronizar el inventario.'
-            : 'La integración real está desactivada. El inventario MDM sigue simulado.'}
-        </p>
+          {state.data?.provider === 'manageengine' &&
+            !authorized &&
+            state.data.oauth_configured === false && (
+              <p role="status">
+                Servicio ManageEngine sin configurar. El responsable de la instalación debe
+                provisionar la identidad OAuth de GEOPS una sola vez.
+              </p>
+            )}
+          {callbackResult === 'failed' && (
+            <p role="alert">No se completó la autorización de ManageEngine. Vuelve a intentarlo.</p>
+          )}
+          {callbackResult === 'connected' && authorized && (
+            <p role="status">Cuenta ManageEngine conectada.</p>
+          )}
+          {callbackResult === 'select' && (
+            <div className="mdm-customer-selection">
+              <p>Selecciona la organización de ManageEngine que conectarás con GEOPS.</p>
+              {customers === null && !actionError && (
+                <p role="status">Consultando organizaciones autorizadas…</p>
+              )}
+              {customers?.map((customer) => (
+                <button
+                  key={customer.customer_id}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void chooseCustomer(customer.customer_id)}
+                >
+                  {customer.customer_name}
+                </button>
+              ))}
+            </div>
+          )}
+          {notice && <p role="status">{notice}</p>}
+          {actionError && <p role="alert">{actionError}</p>}
+          {state.loading ? (
+            <p role="status">Cargando estado…</p>
+          ) : state.error ? (
+            <>
+              <ErrorText error={state.error} />
+              <button type="button" onClick={state.refresh}>
+                Reintentar
+              </button>
+            </>
+          ) : state.data ? (
+            <dl>
+              <div>
+                <dt>Proveedor</dt>
+                <dd>
+                  {state.data.provider === 'manageengine' ? 'ManageEngine MSP Cloud' : 'Simulado'}
+                </dd>
+              </div>
+              <div>
+                <dt>Conexión</dt>
+                <dd>
+                  {authorized
+                    ? 'Autorizada'
+                    : state.data.oauth_configured === false
+                      ? 'Servicio sin configurar'
+                      : 'ManageEngine no conectado'}{' '}
+                  ·{' '}
+                  {state.data.connected
+                    ? 'Consulta real confirmada'
+                    : 'Sin consulta real confirmada'}
+                </dd>
+              </div>
+              {state.data.authorization_state === 'disconnecting' && (
+                <div>
+                  <dt>Revocación</dt>
+                  <dd>Pendiente de confirmar en ManageEngine</dd>
+                </div>
+              )}
+              <div>
+                <dt>Región</dt>
+                <dd>{state.data.region ?? 'Por confirmar'}</dd>
+              </div>
+              <div>
+                <dt>Cliente conectado</dt>
+                <dd>
+                  {state.data.customer_name ??
+                    (state.data.customer_id
+                      ? `Cliente ${state.data.customer_id}`
+                      : 'Sin seleccionar')}
+                </dd>
+              </div>
+              <div>
+                <dt>Edición</dt>
+                <dd>
+                  {state.data.edition_evidence === 'UNVERIFIED'
+                    ? 'Pendiente de verificar'
+                    : state.data.edition_evidence}
+                </dd>
+              </div>
+              <div>
+                <dt>Dispositivos sincronizados</dt>
+                <dd>{state.data.device_count ?? 0}</dd>
+              </div>
+              <div>
+                <dt>Última sincronización</dt>
+                <dd>
+                  {state.data.last_sync_at
+                    ? new Date(state.data.last_sync_at).toLocaleString('es-GT')
+                    : 'Sin sincronizar'}
+                </dd>
+              </div>
+              <div>
+                <dt>Última consulta</dt>
+                <dd>
+                  {state.data.last_checked_at
+                    ? new Date(state.data.last_checked_at).toLocaleString('es-GT')
+                    : 'Sin consulta'}
+                </dd>
+              </div>
+            </dl>
+          ) : null}
+          {state.data?.provider === 'manageengine' && !state.loading && !state.error && (
+            <div className="mdm-actions">
+              {state.data.authorization_state === 'disconnecting' ? (
+                <button type="button" onClick={() => void disconnect()} disabled={busy || !profile}>
+                  {busy ? 'Reintentando…' : 'Reintentar desconexión'}
+                </button>
+              ) : !authorized && callbackResult !== 'select' && state.data.oauth_configured ? (
+                <button type="button" onClick={() => void connect()} disabled={busy || !profile}>
+                  {busy ? 'Preparando autorización…' : 'Conectar ManageEngine'}
+                </button>
+              ) : !authorized ? null : confirmDisconnect ? (
+                <>
+                  <p>Se bloqueará el acceso MDM y se solicitará revocar el grant remoto.</p>
+                  <button type="button" onClick={() => void disconnect()} disabled={busy}>
+                    {busy ? 'Desconectando…' : 'Confirmar desconexión'}
+                  </button>
+                  <button type="button" onClick={() => setConfirmDisconnect(false)} disabled={busy}>
+                    Cancelar
+                  </button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setConfirmDisconnect(true)}>
+                  Desconectar ManageEngine
+                </button>
+              )}
+            </div>
+          )}
+        </section>
       )}
+      <MdmWorkspace view={mdmTab} />
+      {mdmTab === 'overview' &&
+        (state.data?.provider === 'manageengine' && authorized ? (
+          <MdmAdminWorkspace refreshStatus={state.refresh} />
+        ) : (
+          <p className="empty">
+            {state.data?.provider === 'manageengine'
+              ? 'Conecta ManageEngine para consultar y sincronizar el inventario.'
+              : 'La integración real está desactivada. El inventario MDM sigue simulado.'}
+          </p>
+        ))}
     </Shell>
   );
 }
