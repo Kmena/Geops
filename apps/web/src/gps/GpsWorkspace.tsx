@@ -906,59 +906,99 @@ function ExecutiveView({ scenario }: { scenario: Scenario }) {
 
 export function GpsWorkspace({
   section,
-  initialMode = 'live',
+  initialMode,
 }: {
   section: GpsSection;
   initialMode?: 'live' | 'preview';
 }) {
-  const [mode, setMode] = useState<'live' | 'preview'>(initialMode);
+  const [mode, setMode] = useState<'live' | 'preview'>(() => {
+    if (initialMode) return initialMode;
+    try {
+      return window.sessionStorage.getItem('geops.gps.view') === 'preview' ? 'preview' : 'live';
+    } catch {
+      return 'live';
+    }
+  });
+  function changeMode(next: 'live' | 'preview') {
+    setMode(next);
+    try {
+      window.sessionStorage.setItem('geops.gps.view', next);
+    } catch {
+      // The view remains usable when session storage is unavailable.
+    }
+  }
   const [access, setAccess] = useState<AccessMode>('operator');
   const [scenario, setScenario] = useState<Scenario>('normal');
   const capabilities = permissions(access);
-  const titles: Record<GpsSection, [string, string]> = {
+  const titles: Record<GpsSection, [string, string, string]> = {
     policies: [
       'Políticas GPS',
+      'Consulta y administra las políticas disponibles en el servidor.',
       'Configura horarios y versiones en una vista previa local. Ningún cambio llega a dispositivos.',
     ],
-    devices: ['Dispositivos', 'Estado técnico y telemetría con fuente explícita para cada dato.'],
-    sessions: ['Sesiones', 'Distingue calendario, eventos efectivos y diagnósticos pendientes.'],
+    devices: [
+      'Dispositivos GPS',
+      'Consulta ubicaciones y estado de los dispositivos autorizados.',
+      'Estado técnico y telemetría con fuente explícita para cada dato.',
+    ],
+    sessions: [
+      'Sesiones GPS',
+      'Revisa sesiones programadas y efectivas por dispositivo.',
+      'Distingue calendario, eventos efectivos y diagnósticos pendientes.',
+    ],
     executive: [
       'Resumen ejecutivo',
+      'Estado de preparación técnica del entorno actual.',
       'Decisiones de preparación y evidencia agregada, separadas de la operación diaria.',
     ],
   };
   return (
     <div className="gps-workspace">
-      <fieldset className="gps-live-toolbar" aria-label="Fuente de datos GPS">
-        <button type="button" aria-pressed={mode === 'live'} onClick={() => setMode('live')}>
-          Backend sintético
-        </button>
-        <button type="button" aria-pressed={mode === 'preview'} onClick={() => setMode('preview')}>
-          Vista previa con fixtures
-        </button>
-      </fieldset>
+      <PageIntro
+        title={titles[section][0]}
+        description={titles[section][mode === 'live' ? 1 : 2]}
+      />
+      <div className="gps-view-bar">
+        <fieldset className="gps-view-switch">
+          <legend>Origen de la vista</legend>
+          <button type="button" aria-pressed={mode === 'live'} onClick={() => changeMode('live')}>
+            Datos del servidor
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === 'preview'}
+            onClick={() => changeMode('preview')}
+          >
+            Vista de ejemplo
+          </button>
+        </fieldset>
+        <p role="note">
+          {mode === 'live'
+            ? 'Consulta la API GEOPS del entorno actual. Las acciones disponibles se guardan en ese servidor.'
+            : 'Usa datos locales incluidos en el frontend para revisar el diseño. Sus controles no cargan ni guardan datos GPS del servidor.'}
+        </p>
+      </div>
+      <nav className="gps-tabs" aria-label="Secciones GPS">
+        {links.map((link) => (
+          <NavLink
+            key={link.path}
+            to={link.path}
+            aria-current={section === link.section ? 'page' : undefined}
+          >
+            {link.label}
+          </NavLink>
+        ))}
+      </nav>
       {mode === 'live' ? (
         <GpsLiveWorkspace section={section} />
       ) : (
         <>
           <div className="gps-banner" role="note">
-            <strong>W1-D · datos sintéticos</strong>
+            <strong>Ejemplo local · datos ficticios</strong>
             <span>
-              Interfaz de preparación. Sin GPS real, edición de servidor ni conexión a teléfonos.
+              Interfaz de preparación. No representa dispositivos ni sesiones del servidor.
             </span>
           </div>
-          <PageIntro title={titles[section][0]} description={titles[section][1]} />
-          <nav className="gps-tabs" aria-label="Administración GPS">
-            {links.map((link) => (
-              <NavLink
-                key={link.path}
-                to={link.path}
-                aria-current={section === link.section ? 'page' : undefined}
-              >
-                {link.label}
-              </NavLink>
-            ))}
-          </nav>
           <div className="gps-toolbar">
             <div>
               <strong>Escenarios de prueba</strong>

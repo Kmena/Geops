@@ -132,11 +132,31 @@ function Shell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const [exitError, setExitError] = useState(false);
   const [canManageUsers, setCanManageUsers] = useState(false);
+  const [openMenu, setOpenMenu] = useState<'devices' | 'territory' | 'gps' | null>(null);
   const main = useRef<HTMLElement>(null);
+  const navigation = useRef<HTMLElement>(null);
   useEffect(() => {
     document.title = `GEOPS · ${location.pathname.startsWith('/gps/') ? 'Administración GPS' : 'Consola administrativa'}`;
+    setOpenMenu(null);
     main.current?.focus();
   }, [location.pathname]);
+  useEffect(() => {
+    if (!openMenu) return;
+    function closeOnOutsideClick(event: PointerEvent) {
+      if (!navigation.current?.contains(event.target as Node)) setOpenMenu(null);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      navigation.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
+      setOpenMenu(null);
+    }
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [openMenu]);
   useEffect(() => {
     let active = true;
     if (profile)
@@ -167,87 +187,108 @@ function Shell({ children }: { children: React.ReactNode }) {
         Saltar al contenido
       </a>
       <div className="app-shell">
-        <header className="topbar">
-          <Link className="brand" to="/inventory" aria-label="GEOPS, ir a inventario">
-            GEOPS
-          </Link>
-          <span className="environment">Datos GEOPS sintéticos</span>
-          <button className="text-button" type="button" onClick={() => void exit()}>
-            Cerrar sesión
-          </button>
-        </header>
-        <div className="workspace">
-          <nav className="sidebar" aria-label="Principal">
-            <Link
-              aria-current={location.pathname === '/inventory' ? 'page' : undefined}
-              to="/inventory"
-            >
-              Inventario
+        <header className="shell-header">
+          <div className="topbar">
+            <Link className="brand" to="/inventory" aria-label="GEOPS, ir a inventario">
+              GEOPS
             </Link>
+            <span className="environment">Datos GEOPS sintéticos</span>
+            <button className="text-button" type="button" onClick={() => void exit()}>
+              Cerrar sesión
+            </button>
+          </div>
+          <nav className="primary-nav" aria-label="Principal" ref={navigation}>
+            {(
+              [
+                {
+                  id: 'devices',
+                  label: 'Dispositivos',
+                  links: [
+                    ['/inventory', 'Inventario'],
+                    ['/gps/devices', 'Seguimiento GPS'],
+                    ['/schedule', 'Calendario de agentes'],
+                  ],
+                },
+                {
+                  id: 'territory',
+                  label: 'Territorio',
+                  links: [
+                    ['/clients', 'Clientes y geozonas'],
+                    ['/routes', 'Rutas reutilizables'],
+                    ['/imports', 'Importaciones KMZ'],
+                    ['/compliance', 'Verificación de rutas'],
+                  ],
+                },
+                {
+                  id: 'gps',
+                  label: 'GPS',
+                  links: [
+                    ['/gps/policies', 'Políticas GPS'],
+                    ['/gps/sessions', 'Sesiones'],
+                    ['/gps/executive', 'Resumen ejecutivo'],
+                  ],
+                },
+              ] as const
+            ).map((group) => (
+              <div className="nav-group" key={group.id}>
+                <button
+                  type="button"
+                  className="nav-trigger"
+                  data-active={
+                    group.links.some(([path]) => location.pathname === path) || undefined
+                  }
+                  aria-expanded={openMenu === group.id}
+                  aria-controls={`nav-${group.id}`}
+                  onClick={() => setOpenMenu(openMenu === group.id ? null : group.id)}
+                >
+                  {group.label}
+                  <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none">
+                    <path
+                      d="m4 6 4 4 4-4"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+                <div className="nav-dropdown" id={`nav-${group.id}`} hidden={openMenu !== group.id}>
+                  {group.links.map(([path, label]) => (
+                    <Link
+                      key={path}
+                      to={path}
+                      aria-current={location.pathname === path ? 'page' : undefined}
+                      onClick={() => setOpenMenu(null)}
+                    >
+                      {label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ))}
             <MdmOnly>
               <Link
-                aria-current={location.pathname === '/status' ? 'page' : undefined}
+                className="nav-direct"
                 to="/status"
+                aria-current={location.pathname === '/status' ? 'page' : undefined}
+                onClick={() => setOpenMenu(null)}
               >
-                Integración MDM
+                Conexión MDM
               </Link>
             </MdmOnly>
-            <Link
-              aria-current={location.pathname.startsWith('/clients') ? 'page' : undefined}
-              to="/clients"
-            >
-              Clientes y geozonas
-            </Link>
-            <Link
-              aria-current={location.pathname.startsWith('/routes') ? 'page' : undefined}
-              to="/routes"
-            >
-              Rutas reutilizables
-            </Link>
-            <Link
-              aria-current={location.pathname.startsWith('/imports') ? 'page' : undefined}
-              to="/imports"
-            >
-              Importaciones KMZ
-            </Link>
-            <Link
-              aria-current={location.pathname === '/schedule' ? 'page' : undefined}
-              to="/schedule"
-            >
-              Dispositivos / agentes y calendario
-            </Link>
-            <Link
-              aria-current={location.pathname === '/compliance' ? 'page' : undefined}
-              to="/compliance"
-            >
-              Verificación de rutas
-            </Link>
             {canManageUsers && (
               <Link
-                aria-current={location.pathname === '/admin/users' ? 'page' : undefined}
+                className="nav-direct"
                 to="/admin/users"
+                aria-current={location.pathname === '/admin/users' ? 'page' : undefined}
+                onClick={() => setOpenMenu(null)}
               >
                 Usuarios y permisos
               </Link>
             )}
-            <span className="sidebar-heading">Administración GPS · W1-D</span>
-            {(
-              [
-                ['/gps/policies', 'Políticas GPS'],
-                ['/gps/devices', 'Dispositivos'],
-                ['/gps/sessions', 'Sesiones'],
-                ['/gps/executive', 'Resumen ejecutivo'],
-              ] as const
-            ).map(([path, label]) => (
-              <Link
-                key={path}
-                aria-current={location.pathname === path ? 'page' : undefined}
-                to={path}
-              >
-                {label}
-              </Link>
-            ))}
           </nav>
+        </header>
+        <div className="workspace">
           <main id="content" tabIndex={-1} ref={main}>
             {!location.pathname.startsWith('/gps/') && (
               <div className="page-head">

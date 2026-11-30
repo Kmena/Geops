@@ -789,6 +789,88 @@ export function GpsDeviceWorkspace() {
             </details>
           </aside>
           <div className="gps-device-main">
+            <section className="gps-period" aria-label="Período de ubicaciones">
+              <div className="gps-period-head">
+                <h3>Ubicaciones</h3>
+              </div>
+              <fieldset className="gps-presets" aria-label="Filtros rápidos">
+                {presets.map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={preset === key}
+                    onClick={() => changePreset(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </fieldset>
+              {!canRead && <p role="alert">No tienes permiso para consultar ubicaciones.</p>}
+              {filterError && <p role="alert">{filterError}</p>}
+              {positionLoading && (
+                <p role="status">
+                  Cargando todas las ubicaciones del período…
+                  {positionProgress > 0 ? ` ${positionProgress} cargadas` : ''}
+                </p>
+              )}
+              {positionError !== null && <p role="alert">{gpsReadErrorMessage(positionError)}</p>}
+            </section>
+            <section className="gps-map-section" aria-label="Mapa y recorrido">
+              <div className="gps-section-heading">
+                <h3>Mapa y recorrido</h3>
+                <span>
+                  {positions.length} posiciones recibidas
+                  {segments.length > 1
+                    ? ` · ${segments.length - 1} ${segments.length === 2 ? 'interrupción' : 'interrupciones'} de más de ${GAP_MS / 60_000} min o cambio de sesión`
+                    : ''}
+                </span>
+              </div>
+              <GpsMap
+                positions={positions}
+                selectedId={selectedPosition?.event_id ?? null}
+                onSelect={setSelectedPoint}
+                zone={zone}
+              />
+              {visible && !positions.length && !positionLoading && !positionError && (
+                <p>
+                  No hay ubicaciones observadas en este período. Revisa el horario, la sesión o la
+                  sincronización del teléfono.
+                </p>
+              )}
+              {selectedPosition && (
+                <div className="gps-selected-point">
+                  <strong>
+                    {selectedPosition.event_id === latest?.event_id
+                      ? preset === 'day' && !filterSession
+                        ? 'Última ubicación conocida en 24 h'
+                        : 'Última posición del período'
+                      : 'Posición seleccionada'}
+                  </strong>
+                  <span>
+                    Capturada {format(selectedPosition.captured_at, zone)} · recibida{' '}
+                    {format(selectedPosition.received_at, zone)} · retraso{' '}
+                    {delay(selectedPosition.captured_at, selectedPosition.received_at)}
+                  </span>
+                  <span>Antigüedad de la captura: {age(selectedPosition.captured_at)}</span>
+                  <span>{positionSession(selectedPosition.session_id)}</span>
+                  <span>
+                    Ruta:{' '}
+                    {selectedPosition.route_classification === 'EN_RUTA'
+                      ? 'En ruta asignada'
+                      : selectedPosition.route_classification === 'FUERA_DE_RUTA'
+                        ? 'Fuera de ruta asignada'
+                        : 'Sin clasificación disponible'}
+                  </span>
+                  <span>
+                    Precisión ±{selectedPosition.accuracy_m} m
+                    {selectedPosition.accuracy_m >= LOW_ACCURACY_M ? ' · precisión baja' : ''}
+                  </span>
+                  {Date.now() - Date.parse(selectedPosition.captured_at) > 10 * 60_000 && (
+                    <span>Dato histórico: la captura tiene más de 10 minutos.</span>
+                  )}
+                </div>
+              )}
+            </section>
             <section className="gps-continuity" aria-label="Alertas de continuidad GPS">
               <div className="gps-section-heading">
                 <h3>Continuidad GPS</h3>
@@ -940,88 +1022,6 @@ export function GpsDeviceWorkspace() {
                 </>
               )}
             </section>
-            <section className="gps-period" aria-label="Período de ubicaciones">
-              <div className="gps-period-head">
-                <h3>Ubicaciones</h3>
-              </div>
-              <fieldset className="gps-presets" aria-label="Filtros rápidos">
-                {presets.map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={preset === key}
-                    onClick={() => changePreset(key)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </fieldset>
-              {!canRead && <p role="alert">No tienes permiso para consultar ubicaciones.</p>}
-              {filterError && <p role="alert">{filterError}</p>}
-              {positionLoading && (
-                <p role="status">
-                  Cargando todas las ubicaciones del período…
-                  {positionProgress > 0 ? ` ${positionProgress} cargadas` : ''}
-                </p>
-              )}
-              {positionError !== null && <p role="alert">{gpsReadErrorMessage(positionError)}</p>}
-            </section>
-            <section className="gps-map-section" aria-label="Mapa y recorrido">
-              <div className="gps-section-heading">
-                <h3>Mapa y recorrido</h3>
-                <span>
-                  {positions.length} posiciones recibidas
-                  {segments.length > 1
-                    ? ` · ${segments.length - 1} ${segments.length === 2 ? 'interrupción' : 'interrupciones'} de más de ${GAP_MS / 60_000} min o cambio de sesión`
-                    : ''}
-                </span>
-              </div>
-              <GpsMap
-                positions={positions}
-                selectedId={selectedPosition?.event_id ?? null}
-                onSelect={setSelectedPoint}
-                zone={zone}
-              />
-              {visible && !positions.length && !positionLoading && !positionError && (
-                <p>
-                  No hay ubicaciones observadas en este período. Revisa el horario, la sesión o la
-                  sincronización del teléfono.
-                </p>
-              )}
-              {selectedPosition && (
-                <div className="gps-selected-point">
-                  <strong>
-                    {selectedPosition.event_id === latest?.event_id
-                      ? preset === 'day' && !filterSession
-                        ? 'Última ubicación conocida en 24 h'
-                        : 'Última posición del período'
-                      : 'Posición seleccionada'}
-                  </strong>
-                  <span>
-                    Capturada {format(selectedPosition.captured_at, zone)} · recibida{' '}
-                    {format(selectedPosition.received_at, zone)} · retraso{' '}
-                    {delay(selectedPosition.captured_at, selectedPosition.received_at)}
-                  </span>
-                  <span>Antigüedad de la captura: {age(selectedPosition.captured_at)}</span>
-                  <span>{positionSession(selectedPosition.session_id)}</span>
-                  <span>
-                    Ruta:{' '}
-                    {selectedPosition.route_classification === 'EN_RUTA'
-                      ? 'En ruta asignada'
-                      : selectedPosition.route_classification === 'FUERA_DE_RUTA'
-                        ? 'Fuera de ruta asignada'
-                        : 'Sin clasificación disponible'}
-                  </span>
-                  <span>
-                    Precisión ±{selectedPosition.accuracy_m} m
-                    {selectedPosition.accuracy_m >= LOW_ACCURACY_M ? ' · precisión baja' : ''}
-                  </span>
-                  {Date.now() - Date.parse(selectedPosition.captured_at) > 10 * 60_000 && (
-                    <span>Dato histórico: la captura tiene más de 10 minutos.</span>
-                  )}
-                </div>
-              )}
-            </section>
             <section className="gps-period gps-period-options" aria-label="Opciones de consulta">
               <h3>Opciones de consulta</h3>
               <div className="gps-period-actions">
@@ -1105,107 +1105,110 @@ export function GpsDeviceWorkspace() {
                 </p>
               )}
             </section>
-            <section className="gps-position-section">
-              <h3>Posiciones</h3>
-              <div className="gps-table-scroll">
-                <table>
-                  <caption>
-                    Ubicaciones autorizadas de {names.get(selected)} ordenadas por hora de captura
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Captura</th>
-                      <th scope="col">Recepción</th>
-                      <th scope="col">Retraso</th>
-                      <th scope="col">Precisión</th>
-                      <th scope="col">Sesión</th>
-                      <th scope="col">Ruta</th>
-                      <th scope="col">Coordenadas</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {positions.map((item, index) => (
-                      <tr
-                        key={item.event_id}
-                        className={
-                          item.event_id === selectedPosition?.event_id ? 'is-selected' : undefined
-                        }
-                      >
-                        <td>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedPoint(item.event_id)}
-                            aria-label={`Seleccionar posición ${index + 1}`}
-                          >
-                            {format(item.captured_at, zone)}
-                          </button>
-                        </td>
-                        <td>{format(item.received_at, zone)}</td>
-                        <td>{delay(item.captured_at, item.received_at)}</td>
-                        <td>
-                          ±{item.accuracy_m} m{item.accuracy_m >= LOW_ACCURACY_M ? ' · baja' : ''}
-                        </td>
-                        <td>{positionSession(item.session_id)}</td>
-                        <td>
-                          {item.route_classification === 'EN_RUTA'
-                            ? 'En ruta'
-                            : item.route_classification === 'FUERA_DE_RUTA'
-                              ? 'Fuera de ruta'
-                              : 'Sin dato'}
-                        </td>
-                        <td>
-                          {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
-                        </td>
+            <details className="gps-device-disclosure">
+              <summary>Posiciones y diagnóstico técnico</summary>
+              <section className="gps-position-section">
+                <h3>Posiciones</h3>
+                <div className="gps-table-scroll">
+                  <table>
+                    <caption>
+                      Ubicaciones autorizadas de {names.get(selected)} ordenadas por hora de captura
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Captura</th>
+                        <th scope="col">Recepción</th>
+                        <th scope="col">Retraso</th>
+                        <th scope="col">Precisión</th>
+                        <th scope="col">Sesión</th>
+                        <th scope="col">Ruta</th>
+                        <th scope="col">Coordenadas</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-            <section className="gps-diagnostics">
-              <h3>Sincronización y salud</h3>
-              <dl>
-                <div>
-                  <dt>Última captura recibida</dt>
-                  <dd>{format(active?.last_location_at ?? latest?.captured_at, zone)}</dd>
+                    </thead>
+                    <tbody>
+                      {positions.map((item, index) => (
+                        <tr
+                          key={item.event_id}
+                          className={
+                            item.event_id === selectedPosition?.event_id ? 'is-selected' : undefined
+                          }
+                        >
+                          <td>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedPoint(item.event_id)}
+                              aria-label={`Seleccionar posición ${index + 1}`}
+                            >
+                              {format(item.captured_at, zone)}
+                            </button>
+                          </td>
+                          <td>{format(item.received_at, zone)}</td>
+                          <td>{delay(item.captured_at, item.received_at)}</td>
+                          <td>
+                            ±{item.accuracy_m} m{item.accuracy_m >= LOW_ACCURACY_M ? ' · baja' : ''}
+                          </td>
+                          <td>{positionSession(item.session_id)}</td>
+                          <td>
+                            {item.route_classification === 'EN_RUTA'
+                              ? 'En ruta'
+                              : item.route_classification === 'FUERA_DE_RUTA'
+                                ? 'Fuera de ruta'
+                                : 'Sin dato'}
+                          </td>
+                          <td>
+                            {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-                <div>
-                  <dt>Última recepción de ubicación</dt>
-                  <dd>{format(latest?.received_at, zone)}</dd>
-                </div>
-                <div>
-                  <dt>Última sincronización confirmada</dt>
-                  <dd>{format(active?.last_ack_at, zone)}</dd>
-                </div>
-                <div>
-                  <dt>Posiciones pendientes en el teléfono</dt>
-                  <dd>No disponible</dd>
-                </div>
-                <div>
-                  <dt>Estado de sesión</dt>
-                  <dd>
-                    {sessions[0]
-                      ? `${sessions[0].state} · ${sessions[0].evidence_state}`
-                      : 'Sin datos suficientes'}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Salud observada</dt>
-                  <dd>{format(health?.observed_at, zone)}</dd>
-                </div>
-                <div>
-                  <dt>Última comunicación de salud</dt>
-                  <dd>{format(health?.latest?.received_at, zone)}</dd>
-                </div>
-              </dl>
-              {healthError !== null && (
-                <p role="alert">Salud: {gpsReadErrorMessage(healthError)}</p>
-              )}
-              <p>
-                Un intervalo sin posiciones no demuestra pérdida: Android puede no entregar una
-                lectura o el teléfono puede sincronizar después.
-              </p>
-            </section>
+              </section>
+              <section className="gps-diagnostics">
+                <h3>Sincronización y salud</h3>
+                <dl>
+                  <div>
+                    <dt>Última captura recibida</dt>
+                    <dd>{format(active?.last_location_at ?? latest?.captured_at, zone)}</dd>
+                  </div>
+                  <div>
+                    <dt>Última recepción de ubicación</dt>
+                    <dd>{format(latest?.received_at, zone)}</dd>
+                  </div>
+                  <div>
+                    <dt>Última sincronización confirmada</dt>
+                    <dd>{format(active?.last_ack_at, zone)}</dd>
+                  </div>
+                  <div>
+                    <dt>Posiciones pendientes en el teléfono</dt>
+                    <dd>No disponible</dd>
+                  </div>
+                  <div>
+                    <dt>Estado de sesión</dt>
+                    <dd>
+                      {sessions[0]
+                        ? `${sessions[0].state} · ${sessions[0].evidence_state}`
+                        : 'Sin datos suficientes'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Salud observada</dt>
+                    <dd>{format(health?.observed_at, zone)}</dd>
+                  </div>
+                  <div>
+                    <dt>Última comunicación de salud</dt>
+                    <dd>{format(health?.latest?.received_at, zone)}</dd>
+                  </div>
+                </dl>
+                {healthError !== null && (
+                  <p role="alert">Salud: {gpsReadErrorMessage(healthError)}</p>
+                )}
+                <p>
+                  Un intervalo sin posiciones no demuestra pérdida: Android puede no entregar una
+                  lectura o el teléfono puede sincronizar después.
+                </p>
+              </section>
+            </details>
           </div>
         </div>
       )}

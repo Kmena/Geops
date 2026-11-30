@@ -104,7 +104,7 @@ test('four navigation targets and synthetic warning render', () => {
   const html = screen('policies');
   for (const target of ['policies', 'devices', 'sessions', 'executive'])
     assert.match(html, new RegExp(`/gps/${target}`));
-  assert.match(html, /W1-D · datos sintéticos/);
+  assert.match(html, /Ejemplo local · datos ficticios/);
   assert.match(html, /Publicada/);
   assert.match(html, /Historial de versiones/);
   assert.doesNotMatch(html, /-90\.\d{4,}/);
