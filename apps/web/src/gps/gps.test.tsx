@@ -21,6 +21,7 @@ import {
 
 let vite: ViteDevServer;
 let Workspace: typeof import('./GpsWorkspace.js').GpsWorkspace;
+let Provider: typeof import('../auth.js').AuthProvider;
 
 before(async () => {
   vite = await createServer({
@@ -29,6 +30,7 @@ before(async () => {
     logLevel: 'error',
   });
   ({ GpsWorkspace: Workspace } = await vite.ssrLoadModule('/src/gps/GpsWorkspace.tsx'));
+  ({ AuthProvider: Provider } = await vite.ssrLoadModule('/src/auth.tsx'));
 });
 
 after(async () => {
@@ -38,9 +40,13 @@ after(async () => {
 function screen(section: 'policies' | 'devices' | 'sessions' | 'executive') {
   return renderToStaticMarkup(
     createElement(
-      MemoryRouter,
-      { initialEntries: [`/gps/${section}`] },
-      createElement(Workspace, { section, initialMode: 'preview' }),
+      Provider,
+      null,
+      createElement(
+        MemoryRouter,
+        { initialEntries: [`/gps/${section}`] },
+        createElement(Workspace, { section }),
+      ),
     ),
   );
 }
@@ -100,32 +106,16 @@ test('capabilities deny by default', () => {
   assert.equal(can(['gps.policy.read'], 'gps.policy.read'), true);
 });
 
-test('four navigation targets and synthetic warning render', () => {
-  const html = screen('policies');
-  for (const target of ['policies', 'devices', 'sessions', 'executive'])
-    assert.match(html, new RegExp(`/gps/${target}`));
-  assert.match(html, /Ejemplo local · datos ficticios/);
-  assert.match(html, /Publicada/);
-  assert.match(html, /Historial de versiones/);
-  assert.doesNotMatch(html, /-90\.\d{4,}/);
-});
-
-test('device and session screens distinguish evidence and unconfirmed starts', () => {
-  const deviceHtml = screen('devices');
-  assert.match(deviceHtml, /SYN-01/);
-  assert.match(deviceHtml, /Versión/iu);
-  const sessionHtml = screen('sessions');
-  assert.match(sessionHtml, /Inicio fallido/);
-  assert.match(sessionHtml, /No confirmado/);
-  assert.match(sessionHtml, /Sin evento de fin/);
-});
-
-test('executive screen keeps historical inference separate from readiness', () => {
-  const html = screen('executive');
-  assert.match(html, /25/);
-  assert.match(html, /0/);
-  assert.match(html, /543/);
-  assert.match(html, /81\.82%/);
-  assert.match(html, /inferidas/);
-  assert.match(html, /W1-E pendiente/);
+test('GPS pages render server workspaces without example controls or duplicate navigation', () => {
+  const titles = {
+    policies: 'Políticas GPS',
+    devices: 'Dispositivos GPS',
+    sessions: 'Sesiones GPS',
+    executive: 'Resumen ejecutivo',
+  } as const;
+  for (const section of Object.keys(titles) as Array<keyof typeof titles>) {
+    const html = screen(section);
+    assert.match(html, new RegExp(`<h1>${titles[section]}</h1>`));
+    assert.doesNotMatch(html, /Origen de la vista|Vista de ejemplo|Secciones GPS|SYN-01/);
+  }
 });
