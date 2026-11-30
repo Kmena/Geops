@@ -1,10 +1,13 @@
 package com.geops.mobile
 
 import android.app.AlertDialog
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
@@ -37,7 +40,11 @@ class DiagnosticActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var serverTab: Button
     private lateinit var technicalTab: Button
+    private lateinit var tabRow: LinearLayout
     private var showingServer = true
+    private var showingPermissionReview = false
+    private var returningFromAndroidSettings = false
+    private var pendingReviewLabel: String? = null
     private var report: LocalDiagnosticReport? = null
     private var mdm: JSONObject? = null
     private var caps: JSONObject? = null
@@ -65,11 +72,24 @@ class DiagnosticActivity : ComponentActivity() {
             status.text = if (saved) "Reporte técnico guardado." else "No se pudo guardar el reporte."
         }
     }
+    private val requestLocation = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { refreshLocal() }
+    private val requestSinglePermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { refreshLocal() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!AppVariant.corporate) { finish(); return }
         showPasswordPrompt()
+    }
+    override fun onResume() {
+        super.onResume()
+        if (returningFromAndroidSettings && ::content.isInitialized) {
+            returningFromAndroidSettings = false
+            refreshLocal()
+        }
     }
     private fun showPasswordPrompt() {
         val root = LinearLayout(this).apply {
@@ -108,12 +128,12 @@ class DiagnosticActivity : ComponentActivity() {
             setBackgroundColor(Color.rgb(247, 249, 250))
         }
         root.addView(label("Configuración y diagnóstico", 24f, ink))
-        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tabRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         serverTab = button("Estado con servidor") { selectTab(true) }
         technicalTab = button("Diagnóstico técnico") { selectTab(false) }
-        tabs.addView(serverTab, weight())
-        tabs.addView(technicalTab, weight())
-        root.addView(tabs)
+        tabRow.addView(serverTab, weight())
+        tabRow.addView(technicalTab, weight())
+        root.addView(tabRow)
         status = label("Leyendo el estado de este teléfono…", 14f, muted)
         root.addView(status)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -129,6 +149,8 @@ class DiagnosticActivity : ComponentActivity() {
         refresh()
     }
     private fun selectTab(server: Boolean) {
+        showingPermissionReview = false
+        tabRow.visibility = android.view.View.VISIBLE
         showingServer = server
         serverTab.isEnabled = !server
         technicalTab.isEnabled = server
@@ -185,6 +207,21 @@ class DiagnosticActivity : ComponentActivity() {
             render()
         }
         if (AdminApiClient.session() != null) loadRemote()
+    }
+    private fun refreshLocal() = runTask("Verificando permisos y ajustes de Android…") {
+        val local = LocalDiagnostics.collect(applicationContext)
+        onUi {
+            report = local
+            val pending = pendingReviewLabel
+            val after = pending?.let { label -> reviewItems(local).firstOrNull { it.label == label } }
+            status.text = when {
+                pending == null -> "Observado: ${local.observedAt}"
+                after?.tone == PermissionReview.Tone.OK -> "$pending: configuración verificada."
+                else -> "$pending sigue pendiente. Puede haberse rechazado o estar restringido por Android o MDM."
+            }
+            pendingReviewLabel = null
+            render()
+        }
     }
     private fun readServerSelf(): JSONObject {
         val prefs = getSharedPreferences("geops_agent_identity", Context.MODE_PRIVATE)
@@ -265,11 +302,85 @@ class DiagnosticActivity : ComponentActivity() {
         else -> "Sin conexión o datos no disponibles. Comprueba Internet y vuelve a intentar."
     }
     private fun render() {
-        val local = report ?: return
         content.removeAllViews()
+        if (showingPermissionReview) { renderPermissionReview(); return }
+        val local = report ?: return
         if (showingServer) { renderServerStatus(local); return }
+        content.addView(button("Verificar y gestionar permisos Android") {
+            showingPermissionReview = true
+            tabRow.visibility = android.view.View.GONE
+            render()
+        })
         renderDevice(local); renderPermissions(local); renderBattery(local); renderGps(local)
+        renderLifecycle()
         renderMdm(); renderGpsConfig(local); renderConnectivity(local); renderReport(local); renderAuth()
+    }
+    private fun reviewItems(local: LocalDiagnosticReport): List<PermissionReview.Item> {
+        fun value(source: JSONObject?, key: String): String? = source?.opt(key)
+            ?.takeUnless { it == JSONObject.NULL }?.toString()
+        val permissions = local.telemetry.optJSONObject("permissions")
+        val execution = local.telemetry.optJSONObject("execution")
+        return PermissionReview.evaluate(
+            mapOf("fine" to value(permissions, "fine"),
+                "coarse" to value(permissions, "coarse"),
+                "background" to value(permissions, "background"),
+                "notifications" to value(permissions, "notifications")),
+            mapOf("location_enabled" to value(execution, "location_enabled"),
+                "battery_exempt" to value(execution, "battery_exempt"),
+                "background_restricted" to value(execution, "background_restricted"),
+                "data_saver" to value(execution, "data_saver")),
+            Build.VERSION.SDK_INT
+        )
+    }
+    private fun renderPermissionReview() {
+        val local = report
+        val items = local?.let(::reviewItems).orEmpty()
+        card("Verificación de permisos y ajustes") { p ->
+            line(p, if (local == null) "Estado no verificable" else
+                "${items.count { it.tone == PermissionReview.Tone.OK }} de " +
+                    "${items.count { it.tone != PermissionReview.Tone.NOT_APPLICABLE }} " +
+                    "configuraciones aplicables correctas.", accent)
+            line(p, if (local == null) "No se pudo obtener el estado de Android. Puedes continuar."
+                else "Estado observado directamente en este teléfono: ${local.observedAt}.", muted)
+            line(p, "Puedes continuar sin conceder permisos. El GPS conserva su estado y su cola.", muted)
+        }
+        items.forEach { item ->
+            card(item.label) { p ->
+                val color = when (item.tone) {
+                    PermissionReview.Tone.OK -> Color.rgb(24, 111, 62)
+                    PermissionReview.Tone.PENDING -> Color.rgb(142, 91, 0)
+                    PermissionReview.Tone.BLOCKED -> Color.rgb(165, 39, 45)
+                    else -> muted
+                }
+                line(p, "● ${item.observed}", color)
+                line(p, "GEOPS requiere: ${item.required}")
+                line(p, item.impact, muted)
+                val action = when (item.action) {
+                    PermissionReview.Action.PRECISE -> "Solicitar ubicación precisa"
+                    PermissionReview.Action.APPROXIMATE -> "Solicitar ubicación aproximada"
+                    PermissionReview.Action.BACKGROUND -> "Solicitar ubicación en segundo plano"
+                    PermissionReview.Action.NOTIFICATIONS -> "Solicitar notificaciones"
+                    PermissionReview.Action.LOCATION_SETTINGS -> "Abrir servicios de ubicación"
+                    PermissionReview.Action.BATTERY_EXEMPTION -> "Solicitar excepción de batería"
+                    PermissionReview.Action.APP_SETTINGS -> "Abrir configuración Android"
+                    PermissionReview.Action.DATA_SETTINGS -> "Abrir ajustes de datos"
+                    PermissionReview.Action.NONE -> null
+                }
+                if (action != null && item.tone != PermissionReview.Tone.OK &&
+                    item.tone != PermissionReview.Tone.NOT_APPLICABLE)
+                    p.addView(button(action) { requestReviewAction(item) })
+            }
+        }
+        card("Acciones") { p ->
+            p.addView(button("Volver a verificar") { refreshLocal() })
+            p.addView(button("Abrir configuración Android") { openSettings() })
+            p.addView(button("Continuar a GEOPS") { finish() })
+            p.addView(button("Volver a diagnóstico técnico") {
+                showingPermissionReview = false
+                tabRow.visibility = android.view.View.VISIBLE
+                selectTab(false)
+            })
+        }
     }
     private fun renderServerStatus(local: LocalDiagnosticReport) = card("Estado con el servidor GEOPS") { p ->
         val gps = local.telemetry.optJSONObject("gps")
@@ -379,6 +490,17 @@ class DiagnosticActivity : ComponentActivity() {
         else for (i in 0 until findings.length())
             line(p, "Hallazgo: ${state(findings.optJSONObject(i)?.optString("code"))}")
         line(p, "La ausencia de posiciones no demuestra que el servicio esté detenido.", muted)
+    }
+    private fun renderLifecycle() = card("Interrupciones y recuperación") { p ->
+        val lifecycle = LifecycleDiagnostics.status(this)
+        line(p, "Última actividad del servicio: ${textOf(lifecycle, "last_service_activity_at")}")
+        line(p, "Última interrupción detectada: ${textOf(lifecycle, "last_interruption_at")}")
+        line(p, "Última recuperación: ${textOf(lifecycle, "last_recovery_at")}")
+        line(p, "Motivo de terminación: ${textOf(lifecycle, "last_exit_reason")}")
+        line(p, "Heartbeat observado: ${textOf(lifecycle, "heartbeat_at")}")
+        line(p, "Eventos pendientes de ACK: ${lifecycle.optInt("pending_events")}")
+        LifecycleDiagnostics.recent(this).forEach { line(p, it, muted) }
+        line(p, "Un heartbeat anterior no confirma la hora exacta de terminación.", muted)
     }
     private fun renderMdm() = card("5. Administración ManageEngine") { p ->
         val session = AdminApiClient.session()
@@ -527,17 +649,74 @@ class DiagnosticActivity : ComponentActivity() {
             runTask("Validando sesión y permisos…") {
                 try {
                     val logged = AdminApiClient.login(address, chars)
-                    onUi { status.text = "Sesión de ${logged.email} verificada."; render() }
-                    loadRemote()
+                    val local = runCatching { LocalDiagnostics.collect(applicationContext) }.getOrNull()
+                    onUi {
+                        report = local
+                        if (local == null || PermissionReview.needsReview(reviewItems(local))) {
+                            showingPermissionReview = true
+                            tabRow.visibility = android.view.View.GONE
+                            status.text = "Sesión de ${logged.email} verificada. Revisa los ajustes Android."
+                            render()
+                        } else finish()
+                    }
                 } finally { chars.fill('\u0000') }
             }
         })
     }
-    private fun openSettings() {
-        runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.parse("package:$packageName"))) }.onFailure {
-            status.text = "Android no abrió ajustes. Solicita revisión administrativa."
+    private fun requestReviewAction(item: PermissionReview.Item) {
+        pendingReviewLabel = item.label
+        when (item.action) {
+            PermissionReview.Action.PRECISE -> requestLocation.launch(arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            PermissionReview.Action.APPROXIMATE ->
+                requestSinglePermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+            PermissionReview.Action.BACKGROUND -> {
+                val foreground = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED ||
+                    checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED
+                when {
+                    !foreground -> {
+                        status.text = "Primero concede ubicación precisa o aproximada."
+                        requestLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION))
+                    }
+                    Build.VERSION.SDK_INT == 29 ->
+                        requestSinglePermission.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                    else -> openAndroidSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName")))
+                }
+            }
+            PermissionReview.Action.NOTIFICATIONS ->
+                if (Build.VERSION.SDK_INT >= 33)
+                    requestSinglePermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            PermissionReview.Action.LOCATION_SETTINGS ->
+                openAndroidSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            PermissionReview.Action.BATTERY_EXEMPTION -> {
+                val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:$packageName"))
+                if (!openAndroidSettings(direct, false))
+                    openAndroidSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+            PermissionReview.Action.APP_SETTINGS -> openSettings()
+            PermissionReview.Action.DATA_SETTINGS ->
+                if (!openAndroidSettings(Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS), false))
+                    openSettings()
+            PermissionReview.Action.NONE -> Unit
         }
+    }
+    private fun openAndroidSettings(intent: Intent, showError: Boolean = true): Boolean {
+        returningFromAndroidSettings = true
+        return runCatching { startActivity(intent); true }.getOrElse {
+            returningFromAndroidSettings = false
+            if (showError) status.text =
+                "Android o la administración del dispositivo no permite abrir este ajuste."
+            false
+        }
+    }
+    private fun openSettings() {
+        openAndroidSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:$packageName")))
     }
     private fun sanitizedExport(local: LocalDiagnosticReport): String = buildString {
         append(local.sanitizedText())

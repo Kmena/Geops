@@ -22,25 +22,35 @@ export function registerMdmPolicyRoutes(
     const admin = await requireAdmin(request, auth);
     return service.workspace.report(admin.id, request.query, request.id);
   });
-  app.get<{ Params: { id: string }; Querystring: { from?: string; to?: string; kind?: string } }>(
-    '/v1/admin/mdm/workspace/devices/:id/timeline',
-    async (request) => {
-      const admin = await requireAdmin(request, auth);
-      if (
-        Object.keys(request.query).some((key) => !['from', 'to', 'kind'].includes(key)) ||
-        Object.values(request.query).some((value) => typeof value !== 'string')
-      )
-        throw new ApiError(422, 'invalid_timeline_query', 'Invalid request');
-      return service.workspace.timeline(
-        admin.id,
-        request.params.id,
-        request.id,
-        request.query.from,
-        request.query.to,
-        request.query.kind,
-      );
-    },
-  );
+  app.get<{
+    Params: { id: string };
+    Querystring: {
+      from?: string;
+      to?: string;
+      kind?: string;
+      event_type?: string;
+      severity?: string;
+    };
+  }>('/v1/admin/mdm/workspace/devices/:id/timeline', async (request) => {
+    const admin = await requireAdmin(request, auth);
+    if (
+      Object.keys(request.query).some(
+        (key) => !['from', 'to', 'kind', 'event_type', 'severity'].includes(key),
+      ) ||
+      Object.values(request.query).some((value) => typeof value !== 'string')
+    )
+      throw new ApiError(422, 'invalid_timeline_query', 'Invalid request');
+    return service.workspace.timeline(
+      admin.id,
+      request.params.id,
+      request.id,
+      request.query.from,
+      request.query.to,
+      request.query.kind,
+      request.query.event_type,
+      request.query.severity,
+    );
+  });
   app.get('/v1/admin/mdm/capabilities', async (request) => {
     const admin = await requireAdmin(request, auth);
     return service.capabilities(admin.id, request.id);

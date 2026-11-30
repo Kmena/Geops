@@ -59,6 +59,12 @@ test('telemetry arriving without captures is capture stale, not communication mi
   });
 });
 
+test('diagnostic receipt proves communication but cannot prove GPS capture', () => {
+  const evidence = { ...empty(), last_diagnostic_received_at: at(10) };
+  assert.equal(inferContinuity(at(11), window(), evidence)?.reason_code, 'CAPTURE_STALE');
+  assert.equal(inferContinuity(at(20), window(), evidence)?.reason_code, 'COMMUNICATION_MISSING');
+});
+
 test('late upload proves communication, not current capture', () => {
   const evidence = {
     ...empty(),

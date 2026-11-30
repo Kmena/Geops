@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { appendAudit } from './audit/index.js';
-import { diagnosticDigest, type DiagnosticSnapshot } from './device-diagnostics-contract.js';
+import {
+  diagnosticDigest,
+  type DiagnosticSnapshot,
+  type LifecycleEvent,
+} from './device-diagnostics-contract.js';
 import { evaluateDiagnostic } from './device-diagnostics-rules.js';
 import type { DevicePrincipal } from './device-identity/session.js';
 import { transaction } from './device-identity/repository.js';
@@ -39,6 +43,13 @@ export class DeviceDiagnosticsService {
     const observed = Date.parse(snapshot.observed_at);
     if (observed > now.getTime() + 5 * 60_000 || observed < now.getTime() - 30 * 86_400_000)
       throw new ApiError(422, 'diagnostic_time_out_of_range', 'Invalid request', true);
+    if (
+      snapshot.lifecycle_events?.some((event) => {
+        const at = Date.parse(event.occurred_at);
+        return at > now.getTime() + 5 * 60_000 || at < now.getTime() - 90 * 86_400_000;
+      })
+    )
+      throw new ApiError(422, 'diagnostic_event_time_out_of_range', 'Invalid request', true);
     return transaction(this.pool, async (db) => {
       const scope = await resolveGpsDeviceScope(db, principal.deviceId, snapshot.installation_id);
       await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [scope.installationId]);
@@ -48,7 +59,7 @@ export class DeviceDiagnosticsService {
          WHERE installation_id=$1 AND boot_id=$2 AND sequence=$3 FOR SHARE`,
         [scope.installationId, snapshot.boot_id, snapshot.sequence],
       );
-      if (previous.rows[0]) return this.duplicate(previous.rows[0], digest);
+      if (previous.rows[0]) return this.duplicate(previous.rows[0], digest, snapshot);
       const quota = await db.query<{ count: string }>(
         `SELECT count(*)::text AS count FROM device_diagnostic_snapshot
          WHERE installation_id=$1 AND received_at>$2`,
@@ -91,7 +102,7 @@ export class DeviceDiagnosticsService {
         );
         const row = concurrent.rows[0];
         if (!row) throw new Error('diagnostic_conflict_not_visible');
-        return this.duplicate(row, digest);
+        return this.duplicate(row, digest, snapshot);
       }
       await appendAudit(db, {
         actorType: 'DEVICE',
@@ -102,15 +113,29 @@ export class DeviceDiagnosticsService {
         metadata: { schema_version: 1 },
       });
       incrementDiagnosticMetric('received');
-      return { snapshot_id: id, accepted_at: now.toISOString(), duplicate: false };
+      return {
+        snapshot_id: id,
+        accepted_at: now.toISOString(),
+        duplicate: false,
+        accepted_event_ids: snapshot.lifecycle_events?.map((event) => event.event_id) ?? [],
+      };
     });
   }
 
-  private duplicate(row: { id: string; payload_digest: string }, digest: string) {
+  private duplicate(
+    row: { id: string; payload_digest: string },
+    digest: string,
+    snapshot: DiagnosticSnapshot,
+  ) {
     if (row.payload_digest !== digest)
       throw new ApiError(409, 'diagnostic_sequence_conflict', 'Conflict', true);
     incrementDiagnosticMetric('duplicate');
-    return { snapshot_id: row.id, accepted_at: null, duplicate: true };
+    return {
+      snapshot_id: row.id,
+      accepted_at: null,
+      duplicate: true,
+      accepted_event_ids: snapshot.lifecycle_events?.map((event) => event.event_id) ?? [],
+    };
   }
 
   private async adminTenant(adminId: string, deviceId: string, requestId: string): Promise<string> {
@@ -212,6 +237,57 @@ export class DeviceDiagnosticsService {
       correlationId: requestId,
     });
     return { items: result.rows.map((row) => this.view(row)) };
+  }
+
+  async lifecycleHistory(
+    adminId: string,
+    deviceId: string,
+    requestId: string,
+    from: Date,
+    to: Date,
+    eventType?: string,
+    severity?: string,
+  ) {
+    const tenant = await this.adminTenant(adminId, deviceId, requestId);
+    const rows = await this.pool.query<{
+      event: LifecycleEvent;
+      installation_id: string;
+      received_at: Date;
+      snapshot_id: string;
+    }>(
+      `WITH distinct_events AS (
+         SELECT DISTINCT ON (event.value->>'event_id') event.value AS event,
+           s.installation_id,s.received_at,s.id AS snapshot_id
+         FROM device_diagnostic_snapshot s
+         CROSS JOIN LATERAL jsonb_array_elements(
+           COALESCE(s.payload->'lifecycle_events','[]'::jsonb)) event(value)
+         WHERE s.tenant_id=$1 AND s.device_id=$2
+           AND (event.value->>'occurred_at')::timestamptz >= $3
+           AND (event.value->>'occurred_at')::timestamptz <= $4
+           AND ($5::text IS NULL OR event.value->>'type'=$5)
+           AND ($6::text IS NULL OR event.value->>'severity'=$6)
+         ORDER BY event.value->>'event_id',s.received_at,s.id
+       ) SELECT * FROM distinct_events
+       ORDER BY (event->>'occurred_at')::timestamptz DESC,event->>'event_id' DESC LIMIT 301`,
+      [tenant, deviceId, from, to, eventType ?? null, severity ?? null],
+    );
+    await appendAudit(this.pool, {
+      actorType: 'ADMIN',
+      actorId: adminId,
+      deviceId,
+      action: 'mdm.diagnostic.lifecycle_history',
+      outcome: 'success',
+      correlationId: requestId,
+    });
+    return {
+      items: rows.rows.slice(0, 300).map((row) => ({
+        ...row.event,
+        installation_id: row.installation_id,
+        received_at: row.received_at.toISOString(),
+        snapshot_id: row.snapshot_id,
+      })),
+      truncated: rows.rows.length > 300,
+    };
   }
 
   async self(principal: DevicePrincipal) {

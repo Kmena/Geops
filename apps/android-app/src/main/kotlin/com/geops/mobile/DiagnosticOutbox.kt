@@ -63,13 +63,28 @@ internal object DiagnosticOutbox {
         val now = System.currentTimeMillis()
         if (!stopped() && queue.length() < MAX_PENDING) {
             val report = LocalDiagnostics.collect(context)
+            if (AppVariant.corporate) LifecycleDiagnostics.heartbeat(context, report)
+            val alreadyQueued = mutableSetOf<String>()
+            for (index in 0 until queue.length()) {
+                val events = JSONObject(queue.getString(index)).optJSONArray("lifecycle_events") ?: continue
+                for (item in 0 until events.length())
+                    alreadyQueued += events.getJSONObject(item).getString("event_id")
+            }
+            val freshEvents = JSONArray()
+            if (AppVariant.corporate) {
+                val pending = LifecycleDiagnostics.pending(context)
+                for (index in 0 until pending.length()) {
+                    val event = pending.getJSONObject(index)
+                    if (event.getString("event_id") !in alreadyQueued) freshEvents.put(event)
+                }
+            }
             val state = JSONObject(report.telemetry.toString()).apply { remove("observed_at") }
             val fingerprint = MessageDigest.getInstance("SHA-256")
                 .digest(state.toString().toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it.toInt() and 0xff) }
             val lastAt = sync.getLong("last_queued_at", 0L)
             val installationChanged = sync.getString("installation_id", null) != installationId
-            if (installationChanged || (now - lastAt >= MIN_CHANGE_MS &&
+            if (installationChanged || freshEvents.length() > 0 || (now - lastAt >= MIN_CHANGE_MS &&
                 (fingerprint != sync.getString("last_fingerprint", null) || now - lastAt >= REFRESH_MS))) {
                 val sequence = sync.getLong("sequence", 0L) + 1
                 check(sync.edit().putLong("sequence", sequence).commit())
@@ -77,6 +92,9 @@ internal object DiagnosticOutbox {
                     .put("installation_id", installationId)
                     .put("boot_id", AgentRuntime.currentBootId(context))
                     .put("sequence", sequence)
+                if (AppVariant.corporate) payload
+                    .put("lifecycle_events", freshEvents)
+                    .put("lifecycle", LifecycleDiagnostics.status(context, report.lastSyncAttemptAtMs))
                 queue.put(payload.toString())
                 write(file, key, queue)
                 check(sync.edit().putLong("last_queued_at", now)
@@ -94,9 +112,18 @@ internal object DiagnosticOutbox {
         while (queue.length() > 0 && !stopped()) {
             val response = http.request("POST", PATH, queue.getString(0))
             if (response.status !in 200..299) return response.status == 429 || response.status >= 500
+            val sent = JSONObject(queue.getString(0)).optJSONArray("lifecycle_events") ?: JSONArray()
+            val ids = (0 until sent.length()).map { sent.getJSONObject(it).getString("event_id") }.toSet()
+            val ack = JSONObject(response.body)
+            val accepted = ack.optJSONArray("accepted_event_ids") ?: error("diagnostic_ack_missing")
+            require(LifecycleEventRules.validAck(ack.optString("snapshot_id"), ids,
+                (0 until accepted.length()).map { accepted.getString(it) })) {
+                "diagnostic_ack_invalid"
+            }
             val remaining = JSONArray()
             for (index in 1 until queue.length()) remaining.put(queue.getString(index))
             write(file, key, remaining)
+            if (AppVariant.corporate) LifecycleDiagnostics.acknowledge(context, ids)
             for (index in queue.length() - 1 downTo 0) queue.remove(index)
             for (index in 0 until remaining.length()) queue.put(remaining.getString(index))
         }

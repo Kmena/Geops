@@ -8,6 +8,46 @@ export type PermissionState =
   | 'NOT_APPLICABLE'
   | 'UNKNOWN';
 export type ServiceState = 'RUNNING_OBSERVED' | 'STOPPED_OBSERVED' | 'UNKNOWN';
+export const lifecycleTypes = [
+  'APPLICATION_FOREGROUND',
+  'APPLICATION_BACKGROUND',
+  'TASK_REMOVED',
+  'PROCESS_STARTED',
+  'PROCESS_EXIT_DETECTED',
+  'GPS_SERVICE_STARTED',
+  'GPS_SERVICE_STOPPED',
+  'GPS_PROVIDER_INTERRUPTED',
+  'GPS_PROVIDER_RECOVERED',
+  'DOZE_ENTERED',
+  'DOZE_EXITED',
+  'NETWORK_LOST',
+  'NETWORK_RECOVERED',
+  'DEVICE_SHUTDOWN',
+  'DEVICE_BOOT_COMPLETED',
+  'PERMISSION_REVOKED',
+  'BATTERY_OPTIMIZATION_CHANGED',
+  'BATTERY_LOW',
+  'APPLICATION_CRASH',
+  'APPLICATION_UPDATED',
+] as const;
+export type LifecycleType = (typeof lifecycleTypes)[number];
+export interface LifecycleEvent {
+  event_id: string;
+  type: LifecycleType;
+  occurred_at: string;
+  source: 'ANDROID_CALLBACK' | 'PROCESS_EXIT_HISTORY' | 'LOCAL_OBSERVATION';
+  severity: 'INFO' | 'WARNING' | 'CRITICAL';
+  reason_code: string | null;
+}
+export interface LifecycleStatus {
+  heartbeat_at: string | null;
+  last_service_activity_at: string | null;
+  last_interruption_at: string | null;
+  last_recovery_at: string | null;
+  last_exit_reason: string | null;
+  last_sync_attempt_at: string | null;
+  pending_events: number;
+}
 export interface DiagnosticSnapshot {
   schema_version: 1;
   installation_id: string;
@@ -42,6 +82,8 @@ export interface DiagnosticSnapshot {
     tracking_mode: 'CONTINUOUS' | 'WORK_WINDOW' | 'UNKNOWN';
   };
   errors: { code: string; observed_at: string }[];
+  lifecycle_events?: LifecycleEvent[];
+  lifecycle?: LifecycleStatus;
 }
 
 export class DiagnosticValidationError extends Error {}
@@ -92,7 +134,7 @@ const permissionStates = [
 export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapshot {
   if (bytes > 16_384) fail();
   const root = record(value);
-  fields(root, [
+  const baseFields = [
     'schema_version',
     'installation_id',
     'boot_id',
@@ -107,6 +149,11 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
     'execution',
     'gps',
     'errors',
+  ];
+  fields(root, [
+    ...baseFields,
+    ...('lifecycle_events' in root ? ['lifecycle_events'] : []),
+    ...('lifecycle' in root ? ['lifecycle'] : []),
   ]);
   if (root.schema_version !== 1) fail();
   const permissions = record(root.permissions);
@@ -144,6 +191,53 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
       observed_at: time(row.observed_at),
     };
   });
+  const rawLifecycle = root.lifecycle_events;
+  if (rawLifecycle !== undefined && (!Array.isArray(rawLifecycle) || rawLifecycle.length > 16))
+    fail();
+  const eventIds = new Set<string>();
+  const lifecycleEvents = (rawLifecycle as unknown[] | undefined)?.map((item) => {
+    const row = record(item);
+    fields(row, ['event_id', 'type', 'occurred_at', 'source', 'severity', 'reason_code']);
+    const eventId = uuid(row.event_id);
+    if (eventIds.has(eventId)) fail();
+    eventIds.add(eventId);
+    return {
+      event_id: eventId,
+      type: oneOf(row.type, lifecycleTypes),
+      occurred_at: time(row.occurred_at),
+      source: oneOf(row.source, [
+        'ANDROID_CALLBACK',
+        'PROCESS_EXIT_HISTORY',
+        'LOCAL_OBSERVATION',
+      ] as const),
+      severity: oneOf(row.severity, ['INFO', 'WARNING', 'CRITICAL'] as const),
+      reason_code: nullable(row.reason_code, (v) => string(v, 64, /^[A-Z][A-Z0-9_]{2,63}$/)),
+    };
+  });
+  let lifecycle: LifecycleStatus | undefined;
+  if (root.lifecycle !== undefined) {
+    const row = record(root.lifecycle);
+    fields(row, [
+      'heartbeat_at',
+      'last_service_activity_at',
+      'last_interruption_at',
+      'last_recovery_at',
+      'last_exit_reason',
+      'last_sync_attempt_at',
+      'pending_events',
+    ]);
+    lifecycle = {
+      heartbeat_at: nullable(row.heartbeat_at, time),
+      last_service_activity_at: nullable(row.last_service_activity_at, time),
+      last_interruption_at: nullable(row.last_interruption_at, time),
+      last_recovery_at: nullable(row.last_recovery_at, time),
+      last_exit_reason: nullable(row.last_exit_reason, (v) =>
+        string(v, 64, /^[A-Z][A-Z0-9_]{2,63}$/),
+      ),
+      last_sync_attempt_at: nullable(row.last_sync_attempt_at, time),
+      pending_events: integer(row.pending_events, 0, 10_000),
+    };
+  }
   return {
     schema_version: 1,
     installation_id: uuid(root.installation_id),
@@ -183,6 +277,8 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
       tracking_mode: oneOf(gps.tracking_mode, ['CONTINUOUS', 'WORK_WINDOW', 'UNKNOWN']),
     },
     errors,
+    ...(lifecycleEvents !== undefined ? { lifecycle_events: lifecycleEvents } : {}),
+    ...(lifecycle !== undefined ? { lifecycle } : {}),
   };
 }
 

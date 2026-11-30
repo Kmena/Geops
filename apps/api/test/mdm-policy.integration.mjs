@@ -118,29 +118,97 @@ try {
   assert.equal(me.statusCode, 200);
   assert.ok(me.json().permissions.includes('mdm.permissions.remediate'));
   const unreported = randomUUID();
-  await pool.query("INSERT INTO geops_device(id,status,display_label) VALUES($1,'ACTIVE','Synthetic no report')", [unreported]);
-  await pool.query("INSERT INTO mdm_binding(id,geops_device_id,provider,customer_id,mdm_device_id,state) VALUES($1,$2,'fake','tenant-a',$3,'ACTIVE')",
-    [randomUUID(), unreported, `fake-${unreported}`]);
+  await pool.query(
+    "INSERT INTO geops_device(id,status,display_label) VALUES($1,'ACTIVE','Synthetic no report')",
+    [unreported],
+  );
+  await pool.query(
+    "INSERT INTO mdm_binding(id,geops_device_id,provider,customer_id,mdm_device_id,state) VALUES($1,$2,'fake','tenant-a',$3,'ACTIVE')",
+    [randomUUID(), unreported, `fake-${unreported}`],
+  );
   const observed = new Date().toISOString();
+  const exitId = randomUUID();
+  const exitedAt = new Date(Date.now() - 60_000).toISOString();
   const snapshot = {
-    schema_version: 1, installation_id: randomUUID(), boot_id: 'synthetic-wave5-boot',
-    sequence: 1, observed_at: observed, app_version: '1.0.3-spec05-wave4',
-    manufacturer: 'Motorola', model: 'moto g06', android_release: '15', android_api: 35,
-    permissions: { fine: 'GRANTED', coarse: 'GRANTED', background: 'DENIED', notifications: 'GRANTED' },
-    execution: { location_enabled: true, gps_provider_enabled: true, battery_exempt: false,
-      power_save: false, background_restricted: true, data_saver: 'DISABLED', internet: 'VALIDATED' },
-    gps: { service: 'RUNNING_OBSERVED', last_callback_at: observed, last_capture_at: observed,
-      last_ack_at: null, pending_positions: 11, upload_auth_blocked: false,
-      capture_interval_s: 60, sync_interval_s: 60, policy_revision: 1, tracking_mode: 'CONTINUOUS' },
+    schema_version: 1,
+    installation_id: randomUUID(),
+    boot_id: 'synthetic-wave5-boot',
+    sequence: 1,
+    observed_at: observed,
+    app_version: '1.0.3-spec05-wave4',
+    manufacturer: 'Motorola',
+    model: 'moto g06',
+    android_release: '15',
+    android_api: 35,
+    permissions: {
+      fine: 'GRANTED',
+      coarse: 'GRANTED',
+      background: 'DENIED',
+      notifications: 'GRANTED',
+    },
+    execution: {
+      location_enabled: true,
+      gps_provider_enabled: true,
+      battery_exempt: false,
+      power_save: false,
+      background_restricted: true,
+      data_saver: 'DISABLED',
+      internet: 'VALIDATED',
+    },
+    gps: {
+      service: 'RUNNING_OBSERVED',
+      last_callback_at: observed,
+      last_capture_at: observed,
+      last_ack_at: null,
+      pending_positions: 11,
+      upload_auth_blocked: false,
+      capture_interval_s: 60,
+      sync_interval_s: 60,
+      policy_revision: 1,
+      tracking_mode: 'CONTINUOUS',
+    },
     errors: [],
+    lifecycle_events: [
+      {
+        event_id: exitId,
+        type: 'PROCESS_EXIT_DETECTED',
+        occurred_at: exitedAt,
+        source: 'PROCESS_EXIT_HISTORY',
+        severity: 'WARNING',
+        reason_code: 'LOW_MEMORY',
+      },
+      {
+        event_id: randomUUID(),
+        type: 'PROCESS_STARTED',
+        occurred_at: observed,
+        source: 'ANDROID_CALLBACK',
+        severity: 'INFO',
+        reason_code: null,
+      },
+    ],
   };
-  await pool.query(`INSERT INTO device_diagnostic_snapshot
+  await pool.query(
+    `INSERT INTO device_diagnostic_snapshot
     (id,device_id,installation_id,tenant_id,boot_id,sequence,schema_version,observed_at,
      app_version,manufacturer,model,android_release,android_api,payload_digest,payload,findings)
     VALUES($1,$2,$3,'tenant-a',$4,1,1,$5,$6,$7,$8,$9,35,$10,$11,$12)`,
-    [randomUUID(), a, snapshot.installation_id, snapshot.boot_id, observed, snapshot.app_version,
-      snapshot.manufacturer, snapshot.model, snapshot.android_release, 'a'.repeat(64), JSON.stringify(snapshot),
-      JSON.stringify([{ code: 'GPS_TRANSMISSION_STALE', classification: 'CONFIRMED', source: 'GPS_V2_LOCAL' }])]);
+    [
+      randomUUID(),
+      a,
+      snapshot.installation_id,
+      snapshot.boot_id,
+      observed,
+      snapshot.app_version,
+      snapshot.manufacturer,
+      snapshot.model,
+      snapshot.android_release,
+      'a'.repeat(64),
+      JSON.stringify(snapshot),
+      JSON.stringify([
+        { code: 'GPS_TRANSMISSION_STALE', classification: 'CONFIRMED', source: 'GPS_V2_LOCAL' },
+      ]),
+    ],
+  );
   const workspaceSummary = await get('/v1/admin/mdm/workspace/summary');
   assert.equal(workspaceSummary.statusCode, 200, workspaceSummary.body);
   assert.equal(workspaceSummary.json().registered, 2);
@@ -154,28 +222,63 @@ try {
   assert.equal(workspaceList.statusCode, 200, workspaceList.body);
   assert.equal(workspaceList.json().total, 2);
   assert.equal(workspaceList.json().items.length, 1);
-  assert.equal((await get('/v1/admin/mdm/workspace/devices?limit=1&page=2')).json().items.length, 1);
+  assert.equal(
+    (await get('/v1/admin/mdm/workspace/devices?limit=1&page=2')).json().items.length,
+    1,
+  );
   const beyond = await get('/v1/admin/mdm/workspace/devices?limit=1&page=3');
   assert.equal(beyond.json().total, 2);
   assert.equal(beyond.json().items.length, 0);
   const missing = await get('/v1/admin/mdm/workspace/devices?issue=permission');
   assert.equal(missing.statusCode, 200, missing.body);
-  assert.deepEqual(missing.json().items.map((item) => item.device_id), [a]);
+  assert.deepEqual(
+    missing.json().items.map((item) => item.device_id),
+    [a],
+  );
   assert.equal((await get('/v1/admin/mdm/workspace/devices?age=none')).json().total, 1);
-  assert.equal((await get('/v1/admin/mdm/workspace/devices?android=15&issue=battery')).json().total, 1);
+  assert.equal(
+    (await get('/v1/admin/mdm/workspace/devices?android=15&issue=battery')).json().total,
+    1,
+  );
   assert.equal((await get('/v1/admin/mdm/workspace/devices?ids=' + b)).json().total, 0);
   assert.equal((await get('/v1/admin/mdm/workspace/devices?sort=malicious')).statusCode, 422);
   assert.equal((await get('/v1/admin/mdm/workspace/devices?q=one&q=two')).statusCode, 422);
   const timeline = await get(`/v1/admin/mdm/workspace/devices/${a}/timeline`);
   assert.equal(timeline.statusCode, 200, timeline.body);
   assert.ok(timeline.json().items.some((item) => item.type === 'DIAGNOSTIC'));
+  const filteredTimeline = await get(
+    `/v1/admin/mdm/workspace/devices/${a}/timeline?` +
+      new URLSearchParams({
+        from: new Date(Date.now() - 120_000).toISOString(),
+        to: new Date(Date.now() + 1_000).toISOString(),
+        kind: 'LIFECYCLE',
+        event_type: 'PROCESS_EXIT_DETECTED',
+        severity: 'WARNING',
+      }),
+  );
+  assert.equal(filteredTimeline.statusCode, 200, filteredTimeline.body);
+  assert.equal(filteredTimeline.json().items.length, 1);
+  assert.equal(filteredTimeline.json().items[0].evidence_ref, exitId);
+  assert.equal(filteredTimeline.json().items[0].installation_id, snapshot.installation_id);
+  assert.ok(
+    filteredTimeline.json().items[0].duration_s >= 59 &&
+      filteredTimeline.json().items[0].duration_s <= 61,
+  );
+  assert.equal(filteredTimeline.json().alerts_available, false);
   assert.equal((await get(`/v1/admin/mdm/workspace/devices/${b}/timeline`)).statusCode, 403);
   const report = await get('/v1/admin/mdm/workspace/report?issue=permission');
   assert.equal(report.statusCode, 200, report.body);
   assert.equal(report.json().items.length, 1);
   assert.ok(!report.body.includes('token_hash'));
   assert.ok(!report.body.includes('coordinates'));
-  assert.ok((await pool.query("SELECT count(*)::int AS n FROM audit_event WHERE action LIKE 'mdm.workspace.%' AND actor_id=$1", [adminId])).rows[0].n >= 4);
+  assert.ok(
+    (
+      await pool.query(
+        "SELECT count(*)::int AS n FROM audit_event WHERE action LIKE 'mdm.workspace.%' AND actor_id=$1",
+        [adminId],
+      )
+    ).rows[0].n >= 4,
+  );
   await pool.query(
     "UPDATE admin_session SET issued_at=now()-interval '6 minutes' WHERE admin_id=$1",
     [adminId],
@@ -226,9 +329,15 @@ try {
   assert.equal(reportWithCorrection.statusCode, 200, reportWithCorrection.body);
   assert.equal(reportWithCorrection.json().corrections[0].state, 'AWAITING_APPROVAL');
   assert.equal(reportWithCorrection.json().corrections_truncated, false);
-  await pool.query("UPDATE admin_permission SET revoked_at=now() WHERE admin_id=$1 AND permission='mdm.audit.view'", [adminId]);
+  await pool.query(
+    "UPDATE admin_permission SET revoked_at=now() WHERE admin_id=$1 AND permission='mdm.audit.view'",
+    [adminId],
+  );
   assert.equal((await get(`/v1/admin/mdm/workspace/report?ids=${a}`)).json().corrections, null);
-  await pool.query("UPDATE admin_permission SET revoked_at=NULL WHERE admin_id=$1 AND permission='mdm.audit.view'", [adminId]);
+  await pool.query(
+    "UPDATE admin_permission SET revoked_at=NULL WHERE admin_id=$1 AND permission='mdm.audit.view'",
+    [adminId],
+  );
   assert.equal((await post('/v1/admin/mdm/remediations/requests', body)).json().duplicate, true);
   assert.equal(
     (await post('/v1/admin/mdm/remediations/requests', { ...body, preview_digest: 'a'.repeat(64) }))
@@ -259,7 +368,10 @@ try {
     ).rows[0].n,
     1,
   );
-  await pool.query("UPDATE admin_permission SET revoked_at=now() WHERE admin_id=$1 AND permission='mdm.diagnostics.export'", [adminId]);
+  await pool.query(
+    "UPDATE admin_permission SET revoked_at=now() WHERE admin_id=$1 AND permission='mdm.diagnostics.export'",
+    [adminId],
+  );
   assert.equal((await get('/v1/admin/mdm/workspace/report')).statusCode, 403);
   await pool.query(
     "UPDATE gps_health_tenant_access SET revoked_at=now() WHERE admin_id=$1 AND tenant_id='tenant-a'",

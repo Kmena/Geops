@@ -167,7 +167,11 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
   const [remediations, setRemediations] = useState<Record<string, unknown>[]>([]);
   const [detailError, setDetailError] = useState('');
   const [kind, setKind] = useState('ALL');
+  const [eventType, setEventType] = useState('');
+  const [eventSeverity, setEventSeverity] = useState('');
   const [days, setDays] = useState('7');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [profileId, setProfileId] = useState('');
   const [reason, setReason] = useState('');
   const [preview, setPreview] = useState<Awaited<
@@ -367,12 +371,25 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
   }, [selectedId, section, has, refreshKey]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh repeats the selected timeline.
   useEffect(() => {
-    if (!selectedId || !has('mdm.diagnostics.view') || section !== 'history') return;
+    if (
+      !selectedId ||
+      !has('mdm.diagnostics.view') ||
+      (section !== 'history' && section !== 'diagnostics')
+    )
+      return;
     let live = true;
-    const to = new Date();
-    const from = new Date(to.getTime() - Number(days) * 86_400_000);
+    const to = dateTo ? new Date(`${dateTo}T23:59:59`) : new Date();
+    const from = dateFrom
+      ? new Date(`${dateFrom}T00:00:00`)
+      : new Date(to.getTime() - Number(days) * 86_400_000);
     api
-      .mdmWorkspaceTimeline(selectedId, { from: from.toISOString(), to: to.toISOString(), kind })
+      .mdmWorkspaceTimeline(selectedId, {
+        from: from.toISOString(),
+        to: to.toISOString(),
+        kind,
+        ...(eventType ? { event_type: eventType } : {}),
+        ...(eventSeverity ? { severity: eventSeverity } : {}),
+      })
       .then((result) => {
         if (live) setTimeline(result);
       })
@@ -382,7 +399,18 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
     return () => {
       live = false;
     };
-  }, [selectedId, section, days, kind, has, refreshKey]);
+  }, [
+    selectedId,
+    section,
+    days,
+    dateFrom,
+    dateTo,
+    kind,
+    eventType,
+    eventSeverity,
+    has,
+    refreshKey,
+  ]);
 
   async function previewCorrection(event: FormEvent) {
     event.preventDefault();
@@ -489,7 +517,18 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
       { key: 'pending', label: 'Correcciones pendientes', issue: 'pending' },
     ];
   const payload = diagnosis?.payload as
-    | { errors?: { code: string; observed_at: string }[] }
+    | {
+        errors?: { code: string; observed_at: string }[];
+        lifecycle?: {
+          heartbeat_at: string | null;
+          last_service_activity_at: string | null;
+          last_interruption_at: string | null;
+          last_recovery_at: string | null;
+          last_exit_reason: string | null;
+          last_sync_attempt_at: string | null;
+          pending_events: number;
+        };
+      }
     | undefined;
   const diagnosticErrors = payload?.errors ?? [];
   const lastError = (pattern: RegExp) => diagnosticErrors.find((entry) => pattern.test(entry.code));
@@ -1254,6 +1293,71 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
                             cada evento FGS. La ausencia de posiciones no demuestra servicio
                             detenido.
                           </p>
+                          <h4>Actividad e interrupciones</h4>
+                          <dl className="mdm-gps-dl">
+                            <div>
+                              <dt>Última actividad del servicio</dt>
+                              <dd>{date(payload?.lifecycle?.last_service_activity_at)}</dd>
+                            </div>
+                            <div>
+                              <dt>Última comunicación</dt>
+                              <dd>{date(diagnosis?.last_communication_at as string | null)}</dd>
+                            </div>
+                            <div>
+                              <dt>Última captura</dt>
+                              <dd>{date(String(selected.gps?.last_capture_at ?? ''))}</dd>
+                            </div>
+                            <div>
+                              <dt>Último ACK</dt>
+                              <dd>{date(String(selected.gps?.last_ack_at ?? ''))}</dd>
+                            </div>
+                            <div>
+                              <dt>Última interrupción observada</dt>
+                              <dd>{date(payload?.lifecycle?.last_interruption_at)}</dd>
+                            </div>
+                            <div>
+                              <dt>Motivo de terminación</dt>
+                              <dd>
+                                {payload?.lifecycle?.last_exit_reason ?? 'Sin evidencia de Android'}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt>Última recuperación</dt>
+                              <dd>{date(payload?.lifecycle?.last_recovery_at)}</dd>
+                            </div>
+                            <div>
+                              <dt>Última señal persistente</dt>
+                              <dd>{date(payload?.lifecycle?.heartbeat_at)}</dd>
+                            </div>
+                            <div>
+                              <dt>Eventos pendientes en el teléfono</dt>
+                              <dd>{payload?.lifecycle?.pending_events ?? 'Sin dato'}</dd>
+                            </div>
+                          </dl>
+                          <p className="mdm-source">
+                            La última señal no determina la hora exacta en que Android terminó el
+                            proceso. La falta de comunicación no demuestra falta de captura.
+                          </p>
+                          <h4>Alertas de continuidad</h4>
+                          {timeline?.alerts_available === false ? (
+                            <p>
+                              Requiere permisos de sesiones y ubicaciones GPS para consultar
+                              alertas.
+                            </p>
+                          ) : timeline?.alerts?.length ? (
+                            <ul>
+                              {timeline.alerts.map((alert) => (
+                                <li key={alert.id}>
+                                  {alert.severity} · {alert.reason_code} ·{' '}
+                                  {alert.resolved_at ? 'Resuelta' : 'Activa'} ·{' '}
+                                  {date(alert.opened_at)} · duración{' '}
+                                  {Math.round(alert.duration_s / 60)} min
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p>Sin alertas de continuidad en el rango consultado.</p>
+                          )}
                           <h4>Hallazgos del backend</h4>
                           {selected.findings.length ? (
                             <ul>
@@ -1363,7 +1467,7 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
                           <div className="mdm-timeline-head">
                             <h4>Línea temporal de evidencia</h4>
                             <label>
-                              Rango
+                              Rango rápido
                               <select
                                 value={days}
                                 onChange={(event) => setDays(event.target.value)}
@@ -1372,6 +1476,22 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
                                 <option value="7">7 días</option>
                                 <option value="30">30 días</option>
                               </select>
+                            </label>
+                            <label>
+                              Desde
+                              <input
+                                type="date"
+                                value={dateFrom}
+                                onChange={(event) => setDateFrom(event.target.value)}
+                              />
+                            </label>
+                            <label>
+                              Hasta
+                              <input
+                                type="date"
+                                value={dateTo}
+                                onChange={(event) => setDateTo(event.target.value)}
+                              />
                             </label>
                             <label>
                               Tipo
@@ -1386,6 +1506,48 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
                                 <option value="CONFIGURATION">Configuración</option>
                                 <option value="REMEDIATION">Correcciones</option>
                                 <option value="ADMIN">Administración</option>
+                                <option value="LIFECYCLE">Ciclo de vida de la APK</option>
+                              </select>
+                            </label>
+                            <label>
+                              Evento
+                              <select
+                                value={eventType}
+                                onChange={(event) => setEventType(event.target.value)}
+                              >
+                                <option value="">Todos</option>
+                                {[
+                                  'PROCESS_STARTED',
+                                  'PROCESS_EXIT_DETECTED',
+                                  'APPLICATION_CRASH',
+                                  'GPS_SERVICE_STARTED',
+                                  'GPS_SERVICE_STOPPED',
+                                  'TASK_REMOVED',
+                                  'DOZE_ENTERED',
+                                  'DOZE_EXITED',
+                                  'NETWORK_LOST',
+                                  'NETWORK_RECOVERED',
+                                  'DEVICE_BOOT_COMPLETED',
+                                  'DEVICE_SHUTDOWN',
+                                  'PERMISSION_REVOKED',
+                                  'BATTERY_OPTIMIZATION_CHANGED',
+                                ].map((type) => (
+                                  <option key={type} value={type}>
+                                    {type}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <label>
+                              Severidad
+                              <select
+                                value={eventSeverity}
+                                onChange={(event) => setEventSeverity(event.target.value)}
+                              >
+                                <option value="">Todas</option>
+                                <option value="INFO">Informativa</option>
+                                <option value="WARNING">Advertencia</option>
+                                <option value="CRITICAL">Crítica</option>
                               </select>
                             </label>
                           </div>
@@ -1398,6 +1560,28 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
                                   Historial limitado a 100 diagnósticos recientes.
                                 </p>
                               )}
+                              {timeline.lifecycle_truncated && (
+                                <p className="notice">
+                                  Historial de eventos limitado a 300 registros en este rango.
+                                </p>
+                              )}
+                              <h4>Alertas activas y resueltas</h4>
+                              {timeline.alerts_available === false ? (
+                                <p>Sin permiso de lectura de alertas GPS.</p>
+                              ) : timeline.alerts?.length ? (
+                                <ul>
+                                  {timeline.alerts.map((alert) => (
+                                    <li key={alert.id}>
+                                      {alert.severity} · {alert.reason_code} ·{' '}
+                                      {alert.resolved_at ? 'Resuelta' : 'Activa'} ·{' '}
+                                      {date(alert.opened_at)} · {Math.round(alert.duration_s / 60)}{' '}
+                                      min
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <p>Sin alertas en este rango.</p>
+                              )}
                               {timeline.items.length ? (
                                 <ol className="mdm-timeline">
                                   {timeline.items.map((event) => (
@@ -1407,6 +1591,19 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
                                       <time dateTime={event.at}>{date(event.at)}</time>
                                       <strong>{event.label}</strong>
                                       <small>Fuente: {event.source}</small>
+                                      {event.severity && <small>Severidad: {event.severity}</small>}
+                                      {event.reason_code && (
+                                        <small>Motivo: {event.reason_code}</small>
+                                      )}
+                                      {event.duration_s !== undefined && (
+                                        <small>
+                                          Duración hasta recuperación:{' '}
+                                          {Math.round(event.duration_s / 60)} min
+                                        </small>
+                                      )}
+                                      {event.received_at && (
+                                        <small>Recibido: {date(event.received_at)}</small>
+                                      )}
                                       <details>
                                         <summary>Referencia técnica</summary>
                                         {event.evidence_ref}

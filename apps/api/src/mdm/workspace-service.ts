@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { appendAudit } from '../audit/index.js';
 import type { DeviceDiagnosticsService } from '../device-diagnostics-service.js';
+import { lifecycleTypes } from '../device-diagnostics-contract.js';
 import { ApiError } from '../errors.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -407,6 +408,8 @@ export class MdmWorkspaceService {
     from?: string,
     to?: string,
     kind?: string,
+    eventType?: string,
+    severity?: string,
   ) {
     await this.permission(adminId);
     if (
@@ -420,7 +423,10 @@ export class MdmWorkspaceService {
           'CONFIGURATION',
           'REMEDIATION',
           'ADMIN',
-        ].includes(kind))
+          'LIFECYCLE',
+        ].includes(kind)) ||
+      (eventType && !lifecycleTypes.includes(eventType as (typeof lifecycleTypes)[number])) ||
+      (severity && !['INFO', 'WARNING', 'CRITICAL'].includes(severity))
     )
       throw new ApiError(422, 'invalid_timeline_query', 'Invalid request');
     const start = from ? Date.parse(from) : Date.now() - 7 * 86_400_000;
@@ -433,7 +439,19 @@ export class MdmWorkspaceService {
     )
       throw new ApiError(422, 'invalid_timeline_query', 'Invalid request');
     const history = await this.diagnostics.history(adminId, deviceId, requestId, 100);
-    type Event = { at: string; type: string; label: string; source: string; evidence_ref: string };
+    type Event = {
+      at: string;
+      type: string;
+      label: string;
+      source: string;
+      evidence_ref: string;
+      event_type?: string;
+      severity?: string;
+      reason_code?: string | null;
+      received_at?: string;
+      installation_id?: string;
+      duration_s?: number;
+    };
     const events: Event[] = [];
     const snapshots = history.items.filter(
       (item): item is typeof item & { payload: NonNullable<typeof item.payload> } =>
@@ -521,6 +539,48 @@ export class MdmWorkspaceService {
       }
     }
     const scope = await this.diagnostics.latest(adminId, deviceId, requestId);
+    const lifecycle = await this.diagnostics.lifecycleHistory(
+      adminId,
+      deviceId,
+      requestId,
+      new Date(start),
+      new Date(end),
+    );
+    for (const event of lifecycle.items)
+      events.push({
+        at: event.occurred_at,
+        type: 'LIFECYCLE',
+        label: event.type,
+        source: event.source,
+        evidence_ref: event.event_id,
+        event_type: event.type,
+        severity: event.severity,
+        reason_code: event.reason_code,
+        received_at: event.received_at,
+        installation_id: event.installation_id,
+      });
+    const alertPermission = await this.pool.query<{ permission: string }>(
+      `SELECT permission FROM admin_permission WHERE admin_id=$1 AND revoked_at IS NULL
+       AND permission IN ('gps.session.read','gps.location.read')`,
+      [adminId],
+    );
+    const canReadAlerts = new Set(alertPermission.rows.map((row) => row.permission)).size === 2;
+    const alertRows = canReadAlerts
+      ? await this.pool.query<{
+          id: string;
+          reason_code: string;
+          severity: string;
+          opened_at: Date;
+          resolved_at: Date | null;
+          resolution_reason: string | null;
+        }>(
+          `SELECT id,reason_code,severity,opened_at,resolved_at,resolution_reason
+       FROM gps_continuity_alert WHERE tenant_id=$1 AND device_id=$2
+         AND opened_at <= $4 AND (resolved_at IS NULL OR resolved_at >= $3)
+       ORDER BY opened_at DESC,id DESC LIMIT 101`,
+          [scope.tenant_id, deviceId, new Date(start), new Date(end)],
+        )
+      : null;
     const auditPermission = await this.pool.query(
       `SELECT 1 FROM admin_permission WHERE admin_id=$1 AND permission='mdm.audit.view'
        AND revoked_at IS NULL`,
@@ -560,23 +620,74 @@ export class MdmWorkspaceService {
           evidence_ref: item.id,
         });
     }
+    const ordered = events.sort((a, b) => a.at.localeCompare(b.at));
+    const interruptions = new Map<string, Event>();
+    const startFor: Record<string, string> = {
+      PROCESS_EXIT_DETECTED: 'PROCESS',
+      APPLICATION_CRASH: 'PROCESS',
+      GPS_SERVICE_STOPPED: 'GPS_SERVICE',
+      GPS_PROVIDER_INTERRUPTED: 'GPS_PROVIDER',
+      NETWORK_LOST: 'NETWORK',
+      DOZE_ENTERED: 'DOZE',
+    };
+    const recoveryFor: Record<string, string> = {
+      PROCESS_STARTED: 'PROCESS',
+      GPS_SERVICE_STARTED: 'GPS_SERVICE',
+      GPS_PROVIDER_RECOVERED: 'GPS_PROVIDER',
+      NETWORK_RECOVERED: 'NETWORK',
+      DOZE_EXITED: 'DOZE',
+    };
+    for (const event of ordered) {
+      if (event.type !== 'LIFECYCLE' || !event.event_type) continue;
+      const startKey = startFor[event.event_type];
+      if (startKey) interruptions.set(startKey, event);
+      const recoveryKey = recoveryFor[event.event_type];
+      const interruption = recoveryKey ? interruptions.get(recoveryKey) : undefined;
+      if (interruption && recoveryKey) {
+        interruption.duration_s = Math.max(
+          0,
+          Math.floor((Date.parse(event.at) - Date.parse(interruption.at)) / 1000),
+        );
+        interruptions.delete(recoveryKey);
+      }
+    }
     return {
       device_id: deviceId,
       from: new Date(start).toISOString(),
       to: new Date(end).toISOString(),
       truncated: history.items.length === 100,
       unavailable: [
-        'Hora exacta de inicio o interrupción FGS',
+        'Interrupciones anteriores a la APK v7.1 sin evidencia Android',
         'Cambios históricos de perfil ManageEngine',
       ],
-      items: events
+      lifecycle_truncated: lifecycle.truncated,
+      alerts_available: canReadAlerts,
+      alerts_truncated: (alertRows?.rows.length ?? 0) > 100,
+      alerts:
+        alertRows?.rows.slice(0, 100).map((row) => ({
+          id: row.id,
+          reason_code: row.reason_code,
+          severity: row.severity,
+          source: 'SERVER_INFERENCE',
+          opened_at: row.opened_at.toISOString(),
+          resolved_at: row.resolved_at?.toISOString() ?? null,
+          resolution_reason: row.resolution_reason,
+          duration_s: Math.max(
+            0,
+            Math.floor(
+              ((row.resolved_at ?? new Date()).getTime() - row.opened_at.getTime()) / 1000,
+            ),
+          ),
+        })) ?? null,
+      items: ordered
         .filter(
           (item) =>
             (!kind || kind === 'ALL' || item.type === kind) &&
+            (!severity || item.severity === severity) &&
+            (!eventType || item.event_type === eventType) &&
             Date.parse(item.at) >= start &&
             Date.parse(item.at) <= end,
         )
-        .sort((a, b) => a.at.localeCompare(b.at))
         .slice(-300),
     };
   }

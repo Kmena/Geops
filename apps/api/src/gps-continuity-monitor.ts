@@ -27,6 +27,7 @@ interface EvidenceRow {
   last_position_received_at: Date | null;
   last_health_observed_at: Date | null;
   last_health_received_at: Date | null;
+  last_diagnostic_received_at?: Date | null;
   observed_tracking_state: 'RUNNING' | 'STOPPED' | null;
   last_session_received_at: Date | null;
   last_config_fetched_at: Date | null;
@@ -143,6 +144,7 @@ export function inferContinuity(
   const communication = latest(
     evidence.last_position_received_at,
     evidence.last_health_received_at,
+    evidence.last_diagnostic_received_at ?? null,
     evidence.last_session_received_at,
     evidence.last_config_fetched_at,
   );
@@ -459,6 +461,10 @@ export class GpsContinuityMonitor {
             AND d.health_mdm_binding_id IS NOT DISTINCT FROM $6
             AND d.fetched_at >= $3 AND d.fetched_at <= $4)
            AS last_config_fetched_at,
+         (SELECT max(s.received_at) FROM device_diagnostic_snapshot s
+          WHERE s.device_id=$5 AND s.tenant_id=$2 AND s.installation_id=$7
+            AND s.received_at >= $3 AND s.received_at <= $4)
+           AS last_diagnostic_received_at,
          NULL::timestamptz AS last_batch_persisted_at`,
       [
         window.id,

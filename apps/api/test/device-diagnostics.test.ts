@@ -58,6 +58,42 @@ test('strict contract preserves typed Android evidence and stable digest', () =>
   assert.deepEqual(evaluateDiagnostic(sample, now, now), []);
 });
 
+test('corporate lifecycle events preserve original event time and a bounded, sanitized reason', () => {
+  const event = {
+    event_id: randomUUID(),
+    type: 'PROCESS_EXIT_DETECTED',
+    occurred_at: new Date(now.getTime() - 3_600_000).toISOString(),
+    source: 'PROCESS_EXIT_HISTORY',
+    severity: 'WARNING',
+    reason_code: 'LOW_MEMORY',
+  };
+  const sample = fixture();
+  const lifecycle = {
+    heartbeat_at: now.toISOString(),
+    last_service_activity_at: now.toISOString(),
+    last_interruption_at: event.occurred_at,
+    last_recovery_at: now.toISOString(),
+    last_exit_reason: 'LOW_MEMORY',
+    last_sync_attempt_at: null,
+    pending_events: 1,
+  };
+  const parsed = parse({ ...sample, lifecycle_events: [event], lifecycle });
+  assert.equal(parsed.lifecycle_events?.[0]?.event_id, event.event_id);
+  assert.equal(parsed.lifecycle_events?.[0]?.occurred_at, event.occurred_at);
+  assert.throws(
+    () => parse({ ...sample, lifecycle_events: [event, event] }),
+    DiagnosticValidationError,
+  );
+  assert.throws(
+    () => parse({ ...sample, lifecycle_events: [{ ...event, reason_code: 'TOKEN=secret' }] }),
+    DiagnosticValidationError,
+  );
+  assert.throws(
+    () => parse({ ...sample, lifecycle_events: [{ ...event, coordinates: [1, 2] }] }),
+    DiagnosticValidationError,
+  );
+});
+
 test('rejects unknown keys, identity injection, oversized and free-form errors', () => {
   const sample = fixture();
   assert.throws(() => parse({ ...sample, device_id: randomUUID() }), DiagnosticValidationError);

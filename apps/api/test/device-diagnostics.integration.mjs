@@ -178,9 +178,34 @@ try {
     (await a.send({ ...base(a.installationId), secret: 'forbidden' })).statusCode === 422,
     'unknown field rejected',
   );
-  const first = await a.send(base(a.installationId));
+  const interruption = {
+    event_id: randomUUID(),
+    type: 'PROCESS_EXIT_DETECTED',
+    occurred_at: new Date(clock.getTime() - 60_000).toISOString(),
+    source: 'PROCESS_EXIT_HISTORY',
+    severity: 'WARNING',
+    reason_code: 'LOW_MEMORY',
+  };
+  const firstPayload = {
+    ...base(a.installationId),
+    lifecycle_events: [interruption],
+    lifecycle: {
+      heartbeat_at: clock.toISOString(),
+      last_service_activity_at: null,
+      last_interruption_at: interruption.occurred_at,
+      last_recovery_at: null,
+      last_exit_reason: 'LOW_MEMORY',
+      last_sync_attempt_at: null,
+      pending_events: 1,
+    },
+  };
+  const first = await a.send(firstPayload);
   check(first.statusCode === 201 && !first.json().duplicate, 'PoP diagnostic stored');
-  const retry = await a.send(base(a.installationId));
+  check(
+    first.json().accepted_event_ids?.[0] === interruption.event_id,
+    'persisted lifecycle event acknowledged by original ID',
+  );
+  const retry = await a.send(firstPayload);
   check(
     retry.statusCode === 200 &&
       retry.json().duplicate &&
@@ -218,6 +243,20 @@ try {
       `INSERT INTO ${table}(admin_id,tenant_id,granted_by,reason) VALUES($1,'tenant-a',$1,$2)`,
       [adminId, 'Synthetic diagnostic tenant'],
     );
+  const lifecycle = await service.lifecycleHistory(
+    adminId,
+    a.deviceId,
+    randomUUID(),
+    new Date(clock.getTime() - 120_000),
+    new Date(clock.getTime() + 1_000),
+  );
+  check(
+    lifecycle.items.length === 1 &&
+      lifecycle.items[0].event_id === interruption.event_id &&
+      lifecycle.items[0].installation_id === a.installationId &&
+      lifecycle.items[0].received_at !== interruption.occurred_at,
+    'history associates device and installation and preserves capture versus receipt time',
+  );
   const latest = await admin(`/v1/admin/mdm/devices/${a.deviceId}/diagnostics`);
   check(
     latest.statusCode === 200 && latest.json().payload.sequence === 4,

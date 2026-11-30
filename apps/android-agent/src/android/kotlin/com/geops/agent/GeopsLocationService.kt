@@ -32,6 +32,8 @@ class GeopsLocationService : Service() {
         /** Installed by the application process before any service component is created. */
         @Volatile var onSystemRedelivery: ((GeopsLocationService) -> Unit)? = null
         @Volatile var onDestroyed: ((GeopsLocationService) -> Unit)? = null
+        @Volatile var onStarted: ((GeopsLocationService) -> Unit)? = null
+        @Volatile var onTaskRemovedObserved: ((GeopsLocationService) -> Unit)? = null
         @Volatile var onAutonomousStart: ((GeopsLocationService) -> Unit)? = null
         const val ACTION_AUTONOMOUS_START = "com.geops.mobile.AUTONOMOUS_START"
     }
@@ -90,6 +92,7 @@ class GeopsLocationService : Service() {
             stopSelf()
         }
         if (!promoted) return START_NOT_STICKY
+        onStarted?.invoke(this)
         if (intent?.action == ACTION_AUTONOMOUS_START) {
             val handler = onAutonomousStart
             if (handler == null) stopSelf() else handler(this)
@@ -204,5 +207,9 @@ class GeopsLocationService : Service() {
         unregister(); promoted = false; observe(DiagnosticKind.FGS_DESTROYED)
         onDestroyed?.invoke(this)
         super.onDestroy()
+    }
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        onTaskRemovedObserved?.invoke(this)
+        super.onTaskRemoved(rootIntent)
     }
 }

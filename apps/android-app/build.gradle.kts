@@ -21,8 +21,8 @@ android {
         create("corporate") {
             dimension = "ownership"
             applicationId = "com.geops.corporate"
-            versionCode = 6
-            versionName = "1.0.5-gps-session-recovery"
+            versionCode = 8
+            versionName = "1.0.7.1"
             buildConfigField("String", "GEOPS_VARIANT", "\"CORPORATE_MANAGED\"")
         }
         create("personal") {
@@ -73,4 +73,5 @@ dependencies {
     implementation("androidx.fragment:fragment:1.9.1")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("com.google.android.gms:play-services-location:21.4.0")
+    testImplementation("junit:junit:4.13.2")
 }

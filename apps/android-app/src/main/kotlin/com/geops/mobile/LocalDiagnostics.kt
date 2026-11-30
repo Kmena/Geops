@@ -233,7 +233,20 @@ internal object LocalDiagnostics {
             "Último error de transmisión: ${runtime?.lastTransmissionError ?: "UNKNOWN"}",
             "Errores recientes: ${runtime?.recentErrors?.takeIf { it.isNotEmpty() }?.joinToString("; ") ?: "UNKNOWN"}"
         ))
-        val sections = listOf(device, DiagnosticSection("Permisos de la APK", permissionLines), execution, gps)
+        val lifecycleSection = if (AppVariant.corporate) {
+            val lifecycle = LifecycleDiagnostics.status(app, runtime?.lastSyncAttemptAtMs)
+            fun value(key: String) = lifecycle.optString(key).takeUnless { it == "null" || it.isBlank() }
+                ?: "Sin dato"
+            DiagnosticSection("Interrupciones y recuperación", listOf(
+                "Última actividad del servicio: ${value("last_service_activity_at")}",
+                "Última interrupción: ${value("last_interruption_at")}",
+                "Última recuperación: ${value("last_recovery_at")}",
+                "Motivo de terminación: ${value("last_exit_reason")}",
+                "Eventos pendientes de ACK: ${lifecycle.optInt("pending_events")}") +
+                LifecycleDiagnostics.recent(app))
+        } else null
+        val sections = listOf(device, DiagnosticSection("Permisos de la APK", permissionLines),
+            execution, gps) + listOfNotNull(lifecycleSection)
         fun nullable(value: Any?): Any = value ?: JSONObject.NULL
         fun epoch(value: Long?): Any = nullable(value?.let { Instant.ofEpochMilli(it).toString() })
         fun plain(value: String): String = value.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_")

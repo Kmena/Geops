@@ -213,8 +213,34 @@ export interface MdmTimeline {
   from: string;
   to: string;
   truncated: boolean;
+  lifecycle_truncated?: boolean;
+  alerts_available?: boolean;
+  alerts_truncated?: boolean;
+  alerts?:
+    | {
+        id: string;
+        reason_code: string;
+        severity: string;
+        opened_at: string;
+        resolved_at: string | null;
+        duration_s: number;
+        resolution_reason: string | null;
+      }[]
+    | null;
   unavailable: string[];
-  items: { at: string; type: string; label: string; source: string; evidence_ref: string }[];
+  items: {
+    at: string;
+    type: string;
+    label: string;
+    source: string;
+    evidence_ref: string;
+    event_type?: string;
+    severity?: string;
+    reason_code?: string | null;
+    received_at?: string;
+    installation_id?: string;
+    duration_s?: number;
+  }[];
 }
 
 export interface CatalogClient {

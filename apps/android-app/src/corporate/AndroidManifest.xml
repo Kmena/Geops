@@ -2,7 +2,11 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
     <uses-feature android:name="android.hardware.camera" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <application>
+        <receiver android:name="com.geops.mobile.AutonomousBootReceiver" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.ACTION_SHUTDOWN" /></intent-filter>
+        </receiver>
         <activity android:name="com.geops.mobile.DiagnosticActivity"
             android:exported="false" android:label="Configuración y diagnóstico" />
         <meta-data android:name="android.content.APP_RESTRICTIONS"
