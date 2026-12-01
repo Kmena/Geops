@@ -121,60 +121,92 @@ function GpsOtherWorkspace({ section }: { section: Exclude<Section, 'devices'> }
   }
 
   return (
-    <section className="gps-live" aria-label="Administración GPS">
-      <div className="gps-live-toolbar">
+    <section className="gps-live gps-live-overview" aria-label="Datos GPS del servidor">
+      <div className="gps-live-actions">
         <button type="button" onClick={refresh} disabled={loading}>
           Actualizar datos
         </button>
       </div>
-      {loading && <p role="status">Cargando datos autorizados…</p>}
-      {error !== null && <p role="alert">{gpsReadErrorMessage(error)}</p>}
+      {loading && (
+        <p role="status" className="gps-live-state">
+          Cargando datos autorizados…
+        </p>
+      )}
+      {error !== null && (
+        <p role="alert" className="gps-live-state gps-live-state--error">
+          {gpsReadErrorMessage(error)}
+        </p>
+      )}
       {!loading && error === null && capabilities?.length === 0 && (
-        <p>Esta cuenta no tiene capacidades GPS concedidas.</p>
+        <p className="gps-live-state">Esta cuenta no tiene capacidades GPS concedidas.</p>
       )}
       {!loading && error === null && section === 'policies' && (
-        <div>
-          <h2>Políticas publicadas y borradores</h2>
-          {!capabilities?.includes('gps.policy.read') ? (
-            <p>Sin permiso de lectura de políticas.</p>
-          ) : policies.length === 0 ? (
-            <p>No hay políticas visibles.</p>
-          ) : (
-            <ul>
-              {policies.map((item) => (
-                <li key={item.id}>
-                  <strong>{item.policy.name}</strong> · {item.state} · revisión {item.revision}
-                </li>
-              ))}
-            </ul>
+        <>
+          <section className="gps-live-panel" aria-labelledby="live-policies-title">
+            <div className="gps-live-panel-head">
+              <h2 id="live-policies-title">Políticas disponibles</h2>
+              {capabilities?.includes('gps.policy.read') && <span>{policies.length} visibles</span>}
+            </div>
+            {!capabilities?.includes('gps.policy.read') ? (
+              <p>Sin permiso de lectura de políticas.</p>
+            ) : policies.length === 0 ? (
+              <p>No hay políticas visibles. Usa «Crear o editar una política» si tienes permiso.</p>
+            ) : (
+              <ul className="gps-live-policy-list">
+                {policies.map((item) => (
+                  <li key={item.id}>
+                    <strong>{item.policy.name}</strong>
+                    <span>{item.state}</span>
+                    <small>Revisión {item.revision}</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          {capabilities?.some((capability) =>
+            ['gps.policy.write', 'gps.policy.assign', 'gps.policy.activate'].includes(capability),
+          ) && (
+            <details className="gps-live-editor">
+              <summary>Crear o editar una política</summary>
+              <GpsPolicyEditor
+                policies={policies}
+                devices={devices}
+                capabilities={capabilities ?? []}
+                refresh={refresh}
+              />
+            </details>
           )}
-          <GpsPolicyEditor
-            policies={policies}
-            devices={devices}
-            capabilities={capabilities ?? []}
-            refresh={refresh}
-          />
-        </div>
+        </>
       )}
       {!loading && error === null && section === 'executive' && (
-        <div>
-          <h2>Preparación técnica</h2>
-          <p>
-            {policies.length} políticas visibles · {devices.length} dispositivos autorizados.
-          </p>
-          {devices.length > 0 && (
-            <ul aria-label="Dispositivos autorizados">
-              {devices.map((item) => (
-                <li key={item.device_id}>{names.get(item.device_id)}</li>
-              ))}
-            </ul>
-          )}
+        <section className="gps-live-panel" aria-labelledby="live-executive-title">
+          <h2 id="live-executive-title">Preparación técnica</h2>
+          <dl className="gps-live-summary">
+            <div>
+              <dt>Políticas visibles</dt>
+              <dd>{policies.length}</dd>
+            </div>
+            <div>
+              <dt>Dispositivos autorizados</dt>
+              <dd>{devices.length}</dd>
+            </div>
+          </dl>
           <p>Estas cifras describen configuración técnica; no son métricas de productividad.</p>
-        </div>
+          {devices.length > 0 && (
+            <details className="gps-live-disclosure">
+              <summary>Ver dispositivos autorizados</summary>
+              <ul>
+                {devices.map((item) => (
+                  <li key={item.device_id}>{names.get(item.device_id)}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
       )}
       {!loading && error === null && section === 'sessions' && (
-        <div>
-          <h2>Sesiones GPS</h2>
+        <section className="gps-live-panel" aria-labelledby="live-sessions-title">
+          <h2 id="live-sessions-title">Sesiones del dispositivo</h2>
           {devices.length === 0 ? (
             <p>
               No hay dispositivos GPS activos visibles. Consulta los suspendidos y retirados en{' '}
@@ -192,19 +224,41 @@ function GpsOtherWorkspace({ section }: { section: Exclude<Section, 'devices'> }
                   ))}
                 </select>
               </label>
-              <p>Sesiones de {names.get(selected)}</p>
               {sessionLoading && <p role="status">Cargando sesiones…</p>}
               {sessionError !== null && <p role="alert">{gpsReadErrorMessage(sessionError)}</p>}
               {!sessionLoading && sessions.length === 0 && sessionError === null && (
                 <p>No hay sesiones programadas o efectivas.</p>
               )}
-              <ul>
+              <ul
+                className="gps-live-session-list"
+                aria-label={`Sesiones de ${names.get(selected)}`}
+              >
                 {sessions.map((item) => (
                   <li key={`${item.scheduled_session_id}:${item.session_id ?? ''}`}>
-                    <strong>{item.state}</strong> · {item.evidence_state} · ventana{' '}
-                    {format(item.scheduled_start_at)}–{format(item.scheduled_end_at)} · inicio
-                    efectivo {format(item.started_at)} · fin efectivo {format(item.stopped_at)} ·
-                    interrupciones {item.interruption_count}
+                    <div className="gps-live-session-head">
+                      <strong>{item.state}</strong>
+                      <span>{item.evidence_state}</span>
+                    </div>
+                    <dl>
+                      <div>
+                        <dt>Ventana programada</dt>
+                        <dd>
+                          {format(item.scheduled_start_at)} – {format(item.scheduled_end_at)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Inicio efectivo</dt>
+                        <dd>{format(item.started_at)}</dd>
+                      </div>
+                      <div>
+                        <dt>Fin efectivo</dt>
+                        <dd>{format(item.stopped_at)}</dd>
+                      </div>
+                      <div>
+                        <dt>Interrupciones</dt>
+                        <dd>{item.interruption_count}</dd>
+                      </div>
+                    </dl>
                   </li>
                 ))}
               </ul>
@@ -215,9 +269,9 @@ function GpsOtherWorkspace({ section }: { section: Exclude<Section, 'devices'> }
               )}
             </>
           )}
-        </div>
+        </section>
       )}
-      <details className="gps-device-technical">
+      <details className="gps-device-technical gps-live-permissions">
         <summary>Permisos y empresas de esta cuenta</summary>
         <p>{capabilities?.join(' · ') || 'Sin capacidades GPS'}</p>
         <p>{tenantIds.join(', ') || 'Sin empresas concedidas'}</p>
