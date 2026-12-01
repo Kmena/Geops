@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  SOURCE_SHA: ff192a98b13239a7dbf67d0fbd19429537e9d150
+  SOURCE_SHA: 2af1d9a04dd5ed5bd945ab0f65f3c8adb5025fcf
 
 jobs:
   validate:
@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/checkout@v4
         with:
-          ref: ff192a98b13239a7dbf67d0fbd19429537e9d150
+          ref: 2af1d9a04dd5ed5bd945ab0f65f3c8adb5025fcf
           path: target
           persist-credentials: false
       - name: Verify exact source and isolated promotion
@@ -78,7 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ff192a98b13239a7dbf67d0fbd19429537e9d150
+          ref: 2af1d9a04dd5ed5bd945ab0f65f3c8adb5025fcf
           path: target
           persist-credentials: false
       - uses: docker/setup-buildx-action@v3
@@ -94,10 +94,10 @@ jobs:
           file: target/infrastructure/docker/api.Dockerfile
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/kmena/geops-api:ff192a98b13239a7dbf67d0fbd19429537e9d150-diagnostics
+          tags: ghcr.io/kmena/geops-api:2af1d9a04dd5ed5bd945ab0f65f3c8adb5025fcf-diagnostics
           build-args: GEOPS_API_VARIANT=SPEC05-DIAGNOSTIC-COMPAT
           labels: |
-            org.opencontainers.image.revision=ff192a98b13239a7dbf67d0fbd19429537e9d150
+            org.opencontainers.image.revision=2af1d9a04dd5ed5bd945ab0f65f3c8adb5025fcf
             org.geops.promotion.commit=${{ github.sha }}
             org.geops.schema.target=42
             org.geops.api.variant=SPEC05-DIAGNOSTIC-COMPAT
@@ -108,14 +108,14 @@ jobs:
           file: target/infrastructure/docker/web.Dockerfile
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/kmena/geops-web:ff192a98b13239a7dbf67d0fbd19429537e9d150-diagnostics
+          tags: ghcr.io/kmena/geops-web:2af1d9a04dd5ed5bd945ab0f65f3c8adb5025fcf-diagnostics
           build-args: |
             GEOPS_WEB_BASE=/
             MDM_ENABLED=true
             VITE_GPS_TIME_ZONE=America/Costa_Rica
             VITE_GPS_TILE_URL=
           labels: |
-            org.opencontainers.image.revision=ff192a98b13239a7dbf67d0fbd19429537e9d150
+            org.opencontainers.image.revision=2af1d9a04dd5ed5bd945ab0f65f3c8adb5025fcf
             org.geops.promotion.commit=${{ github.sha }}
             org.geops.schema.target=42
             org.geops.web.variant=SPEC05-DIAGNOSTIC-COMPAT
