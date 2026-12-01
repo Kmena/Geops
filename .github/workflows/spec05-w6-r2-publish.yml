@@ -1,4 +1,4 @@
-name: Publish GEOPS Corporate v7.1 images
+name: Publish GEOPS API diagnostics compatibility
 
 # One reviewed branch-push release. Publishes GHCR images only; no staging or production access.
 on:
@@ -9,11 +9,11 @@ permissions:
   contents: read
 
 env:
-  SOURCE_SHA: cb18496ddab778dae0920fdeea3956b97c3d757e
+  SOURCE_SHA: ff192a98b13239a7dbf67d0fbd19429537e9d150
 
 jobs:
   validate:
-    if: "github.repository == 'Kmena/Geops' && github.event.head_commit.message == 'ci(corporate-v7.1): publish reviewed images'"
+    if: "github.repository == 'Kmena/Geops' && github.event.head_commit.message == 'ci(api-diagnostics): publish reviewed images'"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/checkout@v4
         with:
-          ref: cb18496ddab778dae0920fdeea3956b97c3d757e
+          ref: ff192a98b13239a7dbf67d0fbd19429537e9d150
           path: target
           persist-credentials: false
       - name: Verify exact source and isolated promotion
@@ -50,6 +50,7 @@ jobs:
           npm run contracts:check
           npm run security:scan
           npm run test --workspace @geops/api
+          node --import tsx --test --test-isolation=none apps/api/test/device-diagnostics.test.ts
           npm run test --workspace @geops/web
       - name: Build API and Web
         working-directory: target
@@ -60,11 +61,11 @@ jobs:
       - name: Record CI source evidence
         run: |
           printf '{"source_sha":"%s","promotion_sha":"%s","run_url":"%s/%s/actions/runs/%s","source_checks":"PASS","staging_deploy":"NOT_RUN"}\n' \
-            "$SOURCE_SHA" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > spec05-corporate-v71-ci.json
+            "$SOURCE_SHA" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > spec05-api-diagnostics-ci.json
       - uses: actions/upload-artifact@v4
         with:
-          name: spec05-corporate-v71-ci-${{ github.sha }}
-          path: spec05-corporate-v71-ci.json
+          name: spec05-api-diagnostics-ci-${{ github.sha }}
+          path: spec05-api-diagnostics-ci.json
           retention-days: 90
 
   images:
@@ -77,7 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: cb18496ddab778dae0920fdeea3956b97c3d757e
+          ref: ff192a98b13239a7dbf67d0fbd19429537e9d150
           path: target
           persist-credentials: false
       - uses: docker/setup-buildx-action@v3
@@ -93,13 +94,13 @@ jobs:
           file: target/infrastructure/docker/api.Dockerfile
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/kmena/geops-api:cb18496ddab778dae0920fdeea3956b97c3d757e-corporate-v71
-          build-args: GEOPS_API_VARIANT=SPEC05-CORPORATE-V7.1
+          tags: ghcr.io/kmena/geops-api:ff192a98b13239a7dbf67d0fbd19429537e9d150-diagnostics
+          build-args: GEOPS_API_VARIANT=SPEC05-DIAGNOSTIC-COMPAT
           labels: |
-            org.opencontainers.image.revision=cb18496ddab778dae0920fdeea3956b97c3d757e
+            org.opencontainers.image.revision=ff192a98b13239a7dbf67d0fbd19429537e9d150
             org.geops.promotion.commit=${{ github.sha }}
             org.geops.schema.target=42
-            org.geops.api.variant=SPEC05-CORPORATE-V7.1
+            org.geops.api.variant=SPEC05-DIAGNOSTIC-COMPAT
       - id: web
         uses: docker/build-push-action@v7
         with:
@@ -107,17 +108,17 @@ jobs:
           file: target/infrastructure/docker/web.Dockerfile
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/kmena/geops-web:cb18496ddab778dae0920fdeea3956b97c3d757e-corporate-v71
+          tags: ghcr.io/kmena/geops-web:ff192a98b13239a7dbf67d0fbd19429537e9d150-diagnostics
           build-args: |
             GEOPS_WEB_BASE=/
             MDM_ENABLED=true
             VITE_GPS_TIME_ZONE=America/Costa_Rica
             VITE_GPS_TILE_URL=
           labels: |
-            org.opencontainers.image.revision=cb18496ddab778dae0920fdeea3956b97c3d757e
+            org.opencontainers.image.revision=ff192a98b13239a7dbf67d0fbd19429537e9d150
             org.geops.promotion.commit=${{ github.sha }}
             org.geops.schema.target=42
-            org.geops.web.variant=SPEC05-CORPORATE-V7.1
+            org.geops.web.variant=SPEC05-DIAGNOSTIC-COMPAT
             org.geops.web.mdm_enabled=true
       - name: Record immutable GHCR references
         env:
@@ -127,9 +128,9 @@ jobs:
           test -n "$API_DIGEST" && test -n "$WEB_DIGEST"
           printf '{"source_sha":"%s","promotion_sha":"%s","api":"ghcr.io/kmena/geops-api@%s","web":"ghcr.io/kmena/geops-web@%s","architecture":"linux/amd64","ci_run":"%s/%s/actions/runs/%s","staging_deploy":"NOT_RUN"}\n' \
             "$SOURCE_SHA" "$GITHUB_SHA" "$API_DIGEST" "$WEB_DIGEST" \
-            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > spec05-corporate-v71-publication.json
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > spec05-api-diagnostics-publication.json
       - uses: actions/upload-artifact@v4
         with:
-          name: spec05-corporate-v71-publication-${{ github.sha }}
-          path: spec05-corporate-v71-publication.json
+          name: spec05-api-diagnostics-publication-${{ github.sha }}
+          path: spec05-api-diagnostics-publication.json
           retention-days: 90
