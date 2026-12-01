@@ -94,6 +94,38 @@ test('corporate lifecycle events preserve original event time and a bounded, san
   );
 });
 
+test('accepts v7.2 boot evidence without weakening the legacy lifecycle contract', () => {
+  const lifecycle = {
+    reboot_detected_at: now.toISOString(),
+    last_boot_completed_at: null,
+    last_process_started_at: now.toISOString(),
+    last_auto_process_started_at: now.toISOString(),
+    recovery_mechanism: 'PERSISTED_JOB_OBSERVED',
+    last_gps_started_at: now.toISOString(),
+    first_capture_after_boot_at: now.toISOString(),
+    first_ack_after_boot_at: null,
+    heartbeat_at: now.toISOString(),
+    last_service_activity_at: now.toISOString(),
+    last_interruption_at: null,
+    last_recovery_at: null,
+    last_exit_reason: null,
+    last_sync_attempt_at: now.toISOString(),
+    pending_events: 2,
+  };
+  const parsed = parse({ ...fixture(), lifecycle });
+  assert.deepEqual(parsed.lifecycle, lifecycle);
+  assert.deepEqual(parse(parsed).lifecycle, lifecycle);
+  assert.throws(
+    () =>
+      parse({ ...fixture(), lifecycle: { ...lifecycle, recovery_mechanism: 'UNKNOWN_METHOD' } }),
+    DiagnosticValidationError,
+  );
+  assert.throws(
+    () => parse({ ...fixture(), lifecycle: { ...lifecycle, coordinates: [1, 2] } }),
+    DiagnosticValidationError,
+  );
+});
+
 test('rejects unknown keys, identity injection, oversized and free-form errors', () => {
   const sample = fixture();
   assert.throws(() => parse({ ...sample, device_id: randomUUID() }), DiagnosticValidationError);

@@ -40,6 +40,14 @@ export interface LifecycleEvent {
   reason_code: string | null;
 }
 export interface LifecycleStatus {
+  reboot_detected_at?: string;
+  last_boot_completed_at?: string | null;
+  last_process_started_at?: string | null;
+  last_auto_process_started_at?: string | null;
+  recovery_mechanism?: 'PERSISTED_JOB_OBSERVED' | null;
+  last_gps_started_at?: string | null;
+  first_capture_after_boot_at?: string | null;
+  first_ack_after_boot_at?: string | null;
   heartbeat_at: string | null;
   last_service_activity_at: string | null;
   last_interruption_at: string | null;
@@ -218,6 +226,14 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
   if (root.lifecycle !== undefined) {
     const row = record(root.lifecycle);
     fields(row, [
+      ...('reboot_detected_at' in row ? ['reboot_detected_at'] : []),
+      ...('last_boot_completed_at' in row ? ['last_boot_completed_at'] : []),
+      ...('last_process_started_at' in row ? ['last_process_started_at'] : []),
+      ...('last_auto_process_started_at' in row ? ['last_auto_process_started_at'] : []),
+      ...('recovery_mechanism' in row ? ['recovery_mechanism'] : []),
+      ...('last_gps_started_at' in row ? ['last_gps_started_at'] : []),
+      ...('first_capture_after_boot_at' in row ? ['first_capture_after_boot_at'] : []),
+      ...('first_ack_after_boot_at' in row ? ['first_ack_after_boot_at'] : []),
       'heartbeat_at',
       'last_service_activity_at',
       'last_interruption_at',
@@ -227,6 +243,32 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
       'pending_events',
     ]);
     lifecycle = {
+      ...('reboot_detected_at' in row ? { reboot_detected_at: time(row.reboot_detected_at) } : {}),
+      ...('last_boot_completed_at' in row
+        ? { last_boot_completed_at: nullable(row.last_boot_completed_at, time) }
+        : {}),
+      ...('last_process_started_at' in row
+        ? { last_process_started_at: nullable(row.last_process_started_at, time) }
+        : {}),
+      ...('last_auto_process_started_at' in row
+        ? { last_auto_process_started_at: nullable(row.last_auto_process_started_at, time) }
+        : {}),
+      ...('recovery_mechanism' in row
+        ? {
+            recovery_mechanism: nullable(row.recovery_mechanism, (v) =>
+              oneOf(v, ['PERSISTED_JOB_OBSERVED'] as const),
+            ),
+          }
+        : {}),
+      ...('last_gps_started_at' in row
+        ? { last_gps_started_at: nullable(row.last_gps_started_at, time) }
+        : {}),
+      ...('first_capture_after_boot_at' in row
+        ? { first_capture_after_boot_at: nullable(row.first_capture_after_boot_at, time) }
+        : {}),
+      ...('first_ack_after_boot_at' in row
+        ? { first_ack_after_boot_at: nullable(row.first_ack_after_boot_at, time) }
+        : {}),
       heartbeat_at: nullable(row.heartbeat_at, time),
       last_service_activity_at: nullable(row.last_service_activity_at, time),
       last_interruption_at: nullable(row.last_interruption_at, time),
