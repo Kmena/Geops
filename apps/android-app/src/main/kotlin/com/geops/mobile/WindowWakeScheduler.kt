@@ -135,6 +135,7 @@ internal object WindowWakeScheduler {
                 record(local, DiagnosticKind.WINDOW_WAKE_ACTIVE, DiagnosticReason.NONE)
                 reconcile(app, includeCurrentWindow = false)
             } else {
+                AgentRuntime.requestGpsRecovery(app)
                 record(local, DiagnosticKind.WINDOW_WAKE_BLOCKED, DiagnosticReason.RECOVERY_FAILED)
                 retryWithinWindow(app, local, window.window.endMs)
             }

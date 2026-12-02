@@ -245,9 +245,18 @@ try {
       capture.rows[0].last_position_captured_at === null,
     'observed and inferred evidence are separate',
   );
+  const captureEpisode = await pool.query(
+    'SELECT id FROM gps_continuity_alert WHERE device_id=$1 AND resolved_at IS NULL', [a.device]);
+  await health(a, 12);
+  now = at(13);
+  await monitor.tick();
+  check((await pool.query(
+    'SELECT id FROM gps_continuity_alert WHERE device_id=$1 AND resolved_at IS NULL',
+    [a.device])).rows[0]?.id === captureEpisode.rows[0].id,
+    'fresh communication alone does not close the GPS capture incident');
 
-  await position(a, 11);
-  now = at(12);
+  await position(a, 12);
+  now = at(13);
   check((await monitor.tick()).resolved === 1, 'fresh captured position resolves capture stale');
   await position(b, 1, 12);
   now = at(13);
@@ -265,8 +274,10 @@ try {
 
   now = at(17);
   check(
-    (await monitor.tick()).opened === 2,
-    'capture and communication can stall again after recovery in the same window',
+    (await monitor.tick()).opened === 1 &&
+      (await pool.query('SELECT count(*)::int AS n FROM gps_continuity_alert WHERE resolved_at IS NULL'))
+        .rows[0].n === 2,
+    'capture incident stays open while communication can stall again after recovery',
   );
 
   await pool.query(
@@ -605,8 +616,8 @@ try {
     ).rows[0].reason_code === 'CAPTURE_STALE',
     'null-binding health evidence changes continuity inference',
   );
-  await position(poco, 31);
-  now = at(32);
+  await position(poco, 32);
+  now = at(33);
   await monitor.tick();
   check(
     (
@@ -629,6 +640,14 @@ try {
       ).rows[0].n === 0,
     'end of shift resolves alerts without opening off-hours alerts',
   );
+  await scheduler.tick();
+  const terminalStates = await pool.query(
+    'SELECT device_id,state FROM gps_scheduled_session WHERE id=ANY($1::uuid[])',
+    [[a.scheduled, fleet[0].scheduled]],
+  );
+  check(terminalStates.rows.find((row) => row.device_id === fleet[0].device)?.state === 'MISSED' &&
+    terminalStates.rows.find((row) => row.device_id === a.device)?.state === 'SCHEDULED',
+    'only an expired window that never had an effective session becomes MISSED');
   now = at(65);
   check((await monitor.tick()).opened === 0, 'outside shift remains silent');
   console.log(`gps-continuity integration PASS: ${checks} assertions`);

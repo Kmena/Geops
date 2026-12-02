@@ -65,7 +65,7 @@ export const continuityLabel: Record<ContinuityDisplay, string> = {
 };
 
 export const continuityReason: Record<RemoteContinuityAlert['reason_code'], string> = {
-  CAPTURE_STALE: 'Posiciones sin actualizar',
+  CAPTURE_STALE: 'Sin captura reciente confirmada',
   COMMUNICATION_MISSING: 'Sin comunicación reciente',
 };
 
@@ -73,7 +73,7 @@ export const continuityResolution: Record<
   Exclude<RemoteContinuityAlert['resolution_reason'], null>,
   string
 > = {
-  EVIDENCE_RECOVERED: 'Volvió la evidencia',
+  EVIDENCE_RECOVERED: 'Recuperación confirmada por evidencia',
   WINDOW_ENDED: 'Finalizó el horario',
   POLICY_CHANGED: 'Cambió la política',
   DEVICE_INACTIVE: 'Dispositivo inactivo',
