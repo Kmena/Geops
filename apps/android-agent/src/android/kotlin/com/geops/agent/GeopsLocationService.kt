@@ -157,7 +157,8 @@ class GeopsLocationService : Service() {
         return try {
             val client = LocationServices.getFusedLocationProviderClient(this)
             val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY,
-                intervalSeconds * 1000L).setMinUpdateIntervalMillis(intervalSeconds * 1000L).build()
+                intervalSeconds * 1000L).setMinUpdateIntervalMillis(intervalSeconds * 1000L)
+                .setMaxUpdateAgeMillis(0L).build()
             Tasks.await(client.requestLocationUpdates(request, callback, Looper.getMainLooper()),
                 10, TimeUnit.SECONDS)
             fusedCallback = callback

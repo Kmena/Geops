@@ -414,6 +414,73 @@ fun main() {
         clock.wall = start + 4 * 86_400_000L
         check(restarted.current() == null)
     }
+    test("v2 accepts a recent delayed fix after the clock watermark advances") {
+        val clock = FakeClock()
+        val (policy, store) = engine(clock)
+        val validUntil = start + 4 * 3_600_000L
+        val continuous = snap(from = start, until = validUntil).copy(
+            schemaVersion = 2, assignmentStartMs = start, authorizedUntilMs = validUntil,
+            offlineNotAfterMs = validUntil, tzdbVersion = tzdb("UTC"),
+            policy = Policy(policyId, 2, 60, 300, start, validUntil, 300, true),
+            display = PolicyDisplay("MDM", (1..7).toList(), "00:00", "00:00", "UTC"))
+        policy.load(continuous)
+        val runtime = FakeRuntime()
+        val controller = TrackingController(Identity(device, installation), clock, policy, store,
+            runtime, FakeHealth())
+        controller.tick()
+        clock.advance(6 * 60_000L)
+        val delayed = clock.read().copy(wallMs = clock.wall - 45_000L,
+            elapsedMs = clock.elapsed - 45_000L)
+        check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0, delayed)) ==
+            DiagnosticReason.NONE)
+        check(store.read().lastLocationCapturedMs == delayed.wallMs)
+        val badWall = clock.read().copy(wallMs = clock.wall + 360_000L)
+        check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0, badWall)) ==
+            DiagnosticReason.TIME_ANCHOR_INVALID)
+        val stale = clock.read().copy(wallMs = clock.wall - 121_000L,
+            elapsedMs = clock.elapsed - 121_000L)
+        check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0, stale)) ==
+            DiagnosticReason.STALE_FIX)
+        val future = clock.read().copy(wallMs = clock.wall + 1000L,
+            elapsedMs = clock.elapsed + 1000L)
+        check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0, future)) ==
+            DiagnosticReason.TIME_IN_FUTURE)
+    }
+    test("v2 retains the signed anchor of a fix delivered after refresh") {
+        val clock = FakeClock()
+        val (policy, store) = engine(clock)
+        val validUntil = start + 4 * 3_600_000L
+        val continuous = snap(from = start, until = validUntil).copy(
+            schemaVersion = 2, assignmentStartMs = start, authorizedUntilMs = validUntil,
+            offlineNotAfterMs = validUntil, tzdbVersion = tzdb("UTC"),
+            policy = Policy(policyId, 2, 60, 300, start, validUntil, 300, true),
+            display = PolicyDisplay("MDM", (1..7).toList(), "00:00", "00:00", "UTC"))
+        policy.load(continuous)
+        val controller = TrackingController(Identity(device, installation), clock, policy, store,
+            FakeRuntime(), FakeHealth())
+        controller.tick()
+        clock.advance(60_000L)
+        val beforeRefresh = clock.read().copy(wallMs = clock.wall - 10_000L,
+            elapsedMs = clock.elapsed - 10_000L)
+        policy.load(continuous.copy(anchorId = UUID.randomUUID().toString(), serverTimeMs = clock.wall))
+        check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0, beforeRefresh)) ==
+            DiagnosticReason.NONE)
+        val saved = JSONObject(store.read().pending.last { it.kind == RecordKind.LOCATION }.payload)
+        check(saved.getString("capture_anchor_id") == continuous.anchorId)
+        check(saved.getLong("anchor_elapsed_realtime_ms") == 1000L)
+        check(saved.getLong("elapsed_realtime_ms") == beforeRefresh.elapsedMs)
+        clock.advance(60_000L)
+        check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0, clock.read())) ==
+            DiagnosticReason.NONE)
+        val next = JSONObject(store.read().pending.last { it.kind == RecordKind.LOCATION }.payload)
+        check(next.getString("capture_anchor_id") != continuous.anchorId)
+        val beforeReplacement = clock.read().copy(wallMs = clock.wall - 10_000L,
+            elapsedMs = clock.elapsed - 10_000L)
+        policy.load(continuous.copy(assignmentVersion = 8,
+            policy = continuous.policy!!.copy(revision = 3),
+            anchorId = UUID.randomUUID().toString(), serverTimeMs = clock.wall))
+        check(policy.anchoredV2FixTime(beforeReplacement, clock.read()) == null)
+    }
     test("P0 diagnostic evaluates a live v2 window without writing the encrypted state") {
         val beforeWindow = ms("2026-10-22T13:59:00Z")
         val firstStart = ms("2026-10-22T14:00:00Z")
