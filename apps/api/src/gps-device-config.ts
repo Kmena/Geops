@@ -123,9 +123,19 @@ export class GpsDeviceConfigService {
         ? await db.query<WindowRow>(
             `SELECT id,start_at,end_at FROM gps_scheduled_session
              WHERE device_id=$1 AND policy_id=$2 AND revision=$3 AND assignment_version=$4
-               AND state='SCHEDULED' AND end_at>$5 AND start_at<$6
+               AND (state='SCHEDULED' OR
+                 ($7::boolean AND state='MISSED' AND start_at<=$5))
+               AND end_at>$5 AND start_at<$6
              ORDER BY start_at,id LIMIT 65`,
-            [principal.deviceId, assignment.policy_id, assignment.revision, version, now, horizon],
+            [
+              principal.deviceId,
+              assignment.policy_id,
+              assignment.revision,
+              version,
+              now,
+              horizon,
+              assignment.mdm_continuous,
+            ],
           )
         : { rows: [] as WindowRow[] };
       if (windowRows.rows.length > 64)

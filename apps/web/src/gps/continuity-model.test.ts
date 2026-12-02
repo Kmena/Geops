@@ -97,7 +97,7 @@ test('open server inferences distinguish warning, critical, stalled capture and 
     'CRITICAL',
   );
   assert.match(continuityLabel.CRITICAL, /crítica/);
-  assert.match(continuityReason.CAPTURE_STALE, /Posiciones/);
+  assert.match(continuityReason.CAPTURE_STALE, /captura reciente confirmada/);
   assert.match(continuityReason.COMMUNICATION_MISSING, /comunicación/);
 });
 

@@ -200,6 +200,15 @@ object SyncJobs {
                 .setMinimumLatency(minimumDelayMs.coerceIn(0, 3_600_000L)).build()) == JobScheduler.RESULT_SUCCESS)
     }
 
+    /** Replace only the prompt job after validated network/provider recovery. The
+     * encrypted queues and the periodic safety sweep remain untouched. */
+    @Synchronized fun enqueuePendingNow(context: Context) {
+        ensureSweep(context)
+        if (!PendingUploadJobService.isRunning())
+            check(scheduler(context).schedule(builder(context, PROMPT_ID).build()) ==
+                JobScheduler.RESULT_SUCCESS)
+    }
+
     @Synchronized fun cancelUploads(context: Context) {
         scheduler(context).cancel(PROMPT_ID)
         scheduler(context).cancel(SWEEP_ID)

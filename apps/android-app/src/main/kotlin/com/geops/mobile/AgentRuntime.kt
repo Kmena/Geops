@@ -120,6 +120,27 @@ object AgentRuntime {
 
     @Synchronized fun isRunning(): Boolean = starting || scheduler != null
     @Synchronized fun isGpsActive(): Boolean = scheduler != null && service?.isGpsRegistered() == true
+    /** Reassess the signed window on a provider change without opening an Activity. */
+    fun requestGpsRecovery(context: Context) {
+        if (!AppVariant.corporate) return
+        val worker = synchronized(this) { captureExecutor.takeIf { scheduler != null } }
+        if (worker == null) {
+            WindowWakeScheduler.reconcile(context)
+            return
+        }
+        runCatching { worker.execute {
+            synchronized(this) {
+                if (scheduler == null) return@execute
+                try {
+                    if (service?.isGpsRegistered() == true) activeController?.recoverListener()
+                    else activeController?.tick()
+                }
+                catch (_: Exception) { lastRuntimeIssue = "No se pudo recuperar el listener GPS; se reintentará." }
+            }
+            WindowWakeScheduler.onRecoveryResult(context, isGpsActive(),
+                DiagnosticReason.RECOVERY_FAILED)
+        } }
+    }
     @Synchronized fun isWithinAuthorizedWindow(context: Context): Boolean =
         !AppVariant.corporate && activePolicy?.assessReadOnly()?.window != null
     private var activeStore: AgentStore? = null
