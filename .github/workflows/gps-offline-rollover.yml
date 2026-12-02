@@ -2,7 +2,7 @@ name: GPS offline rollover candidate
 
 on:
   push:
-    branches: [codex/gps-offline-rollover]
+    branches: [codex/gps-offline-rollover, codex/gps-time-anchor]
   workflow_dispatch:
 
 permissions:

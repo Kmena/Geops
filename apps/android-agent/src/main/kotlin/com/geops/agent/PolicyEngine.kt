@@ -63,6 +63,8 @@ interface AgentClock { fun read(): ClockReading }
 interface AuthenticatedConfigTransport { fun fetch(identity: Identity): Snapshot }
 
 data class AuthorizedWindow(val snapshot: Snapshot, val window: Window, val nowMs: Long)
+data class AnchoredFixTime(val capturedMs: Long, val observedMs: Long,
+                           val anchorId: String, val anchorElapsedMs: Long)
 data class PolicyEvaluation(val window: AuthorizedWindow?, val reason: String?)
 data class PolicyAssessment(val window: AuthorizedWindow?, val reason: DiagnosticReason)
 
@@ -70,6 +72,11 @@ class PolicyEngine(
     private val identity: Identity, private val clock: AgentClock, private val store: AgentStore,
     private val localTzdbVersion: (String) -> String? = { null }
 ) {
+    private data class FixAnchor(val id: String, val bootId: String,
+                                 val wallBaseMs: Long, val elapsedBaseMs: Long)
+    // Only callbacks still in flight can need this; they do not survive process death.
+    private var previousFixAnchor: FixAnchor? = null
+
     fun refresh(transport: AuthenticatedConfigTransport, beforeApply: (Snapshot) -> Unit = {}): Snapshot {
         val before = clock.read()
         val incoming = transport.fetch(identity)
@@ -112,6 +119,15 @@ class PolicyEngine(
             ValidatedInstance(onlineWindow.scheduledSessionId, onlineWindow.startMs, onlineWindow.endMs,
                 incoming.assignmentVersion, incoming.policy.revision, incoming.anchorId) else null
         beforeApply(incoming)
+        val precedingAnchor = if (incoming.schemaVersion == 2 && incoming.active &&
+            old.snapshot?.schemaVersion == 2 && old.snapshot?.active == true &&
+            old.snapshot?.assignmentVersion == incoming.assignmentVersion &&
+            old.snapshot?.policy == incoming.policy &&
+            old.snapshot?.authorizedUntilMs == incoming.authorizedUntilMs &&
+            old.snapshot?.display == incoming.display && old.timeBootId == after.bootId &&
+            old.timeElapsedBaseMs >= 0)
+            FixAnchor(old.snapshot!!.anchorId, old.timeBootId!!,
+                old.timeWallBaseMs, old.timeElapsedBaseMs) else null
         store.update { state ->
             require(incoming.assignmentVersion >= state.highestAssignmentVersion) { "assignment_downgrade" }
             state.highestAssignmentVersion = incoming.assignmentVersion
@@ -127,6 +143,7 @@ class PolicyEngine(
                 state.lastEvaluatedMs = incoming.serverTimeMs
             }
         }
+        previousFixAnchor = precedingAnchor
         return incoming
     }
 
@@ -211,6 +228,22 @@ class PolicyEngine(
         if (s.schemaVersion == 2) return localTime(state, reading)
         if (state.anchorBootId != reading.bootId || reading.elapsedMs < state.anchorElapsedMs) return null
         return safeAdd(s.serverTimeMs, reading.elapsedMs - state.anchorElapsedMs)
+    }
+
+    /** A delayed v2 callback uses the signed anchor under which the fix was acquired. */
+    fun anchoredV2FixTime(fix: ClockReading, observed: ClockReading): AnchoredFixTime? {
+        val state = store.read()
+        if (state.snapshot?.schemaVersion != 2 || !fix.automaticTimeEnabled ||
+            fix.bootId != observed.bootId || fix.bootId != state.timeBootId) return null
+        val now = localTime(state, observed, persistClock = false) ?: return null
+        val current = FixAnchor(state.snapshot!!.anchorId, state.timeBootId!!,
+            state.timeWallBaseMs, state.timeElapsedBaseMs)
+        val anchor = if (fix.elapsedMs >= current.elapsedBaseMs) current else
+            previousFixAnchor?.takeIf { it.bootId == fix.bootId &&
+                fix.elapsedMs >= it.elapsedBaseMs } ?: return null
+        val captured = safeAdd(anchor.wallBaseMs, fix.elapsedMs - anchor.elapsedBaseMs) ?: return null
+        if (abs(fix.wallMs.toDouble() - captured.toDouble()) > 300_000.0) return null
+        return AnchoredFixTime(captured, now, anchor.id, anchor.elapsedBaseMs)
     }
 
     fun anchorElapsedMs(): Long = store.read().let {
