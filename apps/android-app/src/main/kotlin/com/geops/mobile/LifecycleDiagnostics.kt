@@ -17,6 +17,7 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.PowerManager
 import android.os.Bundle
+import android.os.SystemClock
 import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.util.UUID
@@ -32,6 +33,7 @@ internal object LifecycleDiagnostics {
     private fun instant(ms: Long) = Instant.ofEpochMilli(ms).toString()
     private fun time(context: Context, key: String): Any = prefs(context).getLong(key, 0L)
         .takeIf { it > 0L }?.let(::instant) ?: JSONObject.NULL
+    private fun bootAt(): Long = System.currentTimeMillis() - SystemClock.elapsedRealtime()
     private fun queue(context: Context): JSONArray = runCatching {
         JSONArray(prefs(context).getString("events", "[]"))
     }.getOrDefault(JSONArray())
@@ -62,6 +64,10 @@ internal object LifecycleDiagnostics {
                 if (type == "PROCESS_EXIT_DETECTED" || type == "APPLICATION_CRASH")
                     putString("last_exit_reason", reason)
                 if (type == "GPS_SERVICE_STARTED") putLong("service_activity", at)
+                if (type == "GPS_SERVICE_STARTED") putLong("last_gps_started", at)
+                if (type == "DEVICE_BOOT_COMPLETED") putLong("last_boot_completed", at)
+                if (type == "PROCESS_STARTED") putLong("last_process_started", at)
+                if (type == "APPLICATION_FOREGROUND") putLong("last_foreground", at)
             }.commit())
         runCatching { SyncJobs.enqueuePending(context, 0) }
     }
@@ -85,7 +91,16 @@ internal object LifecycleDiagnostics {
     }
 
     @Synchronized fun status(context: Context, lastSyncAttempt: Long? = null): JSONObject =
-        JSONObject().put("heartbeat_at", time(context, "heartbeat"))
+        JSONObject().put("reboot_detected_at", instant(bootAt()))
+            .put("last_boot_completed_at", time(context, "last_boot_completed"))
+            .put("last_process_started_at", time(context, "last_process_started"))
+            .put("last_auto_process_started_at", time(context, "last_auto_process_started"))
+            .put("recovery_mechanism", prefs(context).getString("recovery_mechanism", null)
+                ?: JSONObject.NULL)
+            .put("last_gps_started_at", time(context, "last_gps_started"))
+            .put("first_capture_after_boot_at", time(context, "first_capture_after_boot"))
+            .put("first_ack_after_boot_at", time(context, "first_ack_after_boot"))
+            .put("heartbeat_at", time(context, "heartbeat"))
             .put("last_service_activity_at", time(context, "service_activity"))
             .put("last_interruption_at", time(context, "last_interruption"))
             .put("last_recovery_at", time(context, "last_recovery"))
@@ -94,9 +109,51 @@ internal object LifecycleDiagnostics {
             .put("last_sync_attempt_at", lastSyncAttempt?.let(::instant) ?: JSONObject.NULL)
             .put("pending_events", queue(context).length())
 
+    /** A persisted job can start the process after boot even when BOOT_COMPLETED is suppressed. */
+    @Synchronized fun notePersistentJob(context: Context) {
+        if (!AppVariant.corporate) return
+        val state = prefs(context)
+        val started = state.getLong("last_process_started", 0L)
+        val firstAfterBoot = state.getLong("first_process_after_boot", 0L)
+        val now = System.currentTimeMillis()
+        if (firstAfterBoot > 0L && kotlin.math.abs(started - firstAfterBoot) < 10_000L &&
+            started >= bootAt() - 5_000L && now - started in 0..120_000L &&
+            state.getLong("last_boot_completed", 0L) < started &&
+            state.getLong("last_foreground", 0L) < started) {
+            check(state.edit().putLong("last_auto_process_started", started)
+                .putString("recovery_mechanism", "PERSISTED_JOB_OBSERVED").commit())
+        }
+    }
+
+    @Synchronized fun observeGpsAfterBoot(context: Context, captureAt: Long?, ackAt: Long?) {
+        if (!AppVariant.corporate) return
+        val state = prefs(context)
+        val boot = bootAt()
+        val previousBoot = state.getLong("first_observation_boot", 0L)
+        val edit = state.edit()
+        if (kotlin.math.abs(previousBoot - boot) > 60_000L) {
+            edit.putLong("first_observation_boot", boot)
+                .remove("first_capture_after_boot").remove("first_ack_after_boot")
+        }
+        if (captureAt != null && captureAt >= boot - 5_000L &&
+            (previousBoot != boot && kotlin.math.abs(previousBoot - boot) > 60_000L ||
+                state.getLong("first_capture_after_boot", 0L) == 0L))
+            edit.putLong("first_capture_after_boot", captureAt)
+        if (ackAt != null && ackAt >= boot - 5_000L &&
+            (previousBoot != boot && kotlin.math.abs(previousBoot - boot) > 60_000L ||
+                state.getLong("first_ack_after_boot", 0L) == 0L))
+            edit.putLong("first_ack_after_boot", ackAt)
+        check(edit.commit())
+    }
+
     /** A heartbeat is an observation, not a claim that the process stayed alive afterward. */
     @Synchronized fun heartbeat(context: Context, report: LocalDiagnosticReport) {
         if (!AppVariant.corporate) return
+        val gps = report.telemetry.optJSONObject("gps")
+        fun timestamp(key: String) = runCatching { gps?.optString(key)
+            ?.takeIf { it.isNotBlank() && it != "null" }?.let { Instant.parse(it).toEpochMilli() }
+        }.getOrNull()
+        observeGpsAfterBoot(context, timestamp("last_capture_at"), timestamp("last_ack_at"))
         val now = System.currentTimeMillis()
         val state = prefs(context)
         if (now - state.getLong("heartbeat", 0L) < HEARTBEAT_MS) return
@@ -134,6 +191,16 @@ internal object LifecycleDiagnostics {
 
     fun initialize(app: Application) {
         if (!AppVariant.corporate) return
+        val state = prefs(app)
+        val boot = bootAt()
+        val previousBoot = state.getLong("seen_boot_epoch", 0L)
+        val firstInNewBoot = previousBoot > 0L &&
+            kotlin.math.abs(previousBoot - boot) > 60_000L
+        val bootEdit = state.edit().putLong("seen_boot_epoch", boot)
+        if (firstInNewBoot) bootEdit.putLong("first_process_after_boot", System.currentTimeMillis())
+            .remove("recovery_mechanism")
+            .remove("last_auto_process_started")
+        check(bootEdit.commit())
         runCatching { recordHistoricalExits(app) }
         record(app, "PROCESS_STARTED")
         var visible = 0

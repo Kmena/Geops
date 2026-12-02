@@ -255,7 +255,7 @@ class PolicyEngine(
                 val startLocal = LocalTime.parse(exception?.startLocal ?: rule.startLocal)
                 val endLocal = LocalTime.parse(exception?.endLocal ?: rule.endLocal)
                 val start = resolveBoundary(day, startLocal, zone, false)
-                val endDay = if (endLocal < startLocal) day.plusDays(1) else day
+                val endDay = if (endLocal <= startLocal) day.plusDays(1) else day
                 val end = resolveBoundary(endDay, endLocal, zone, true)
                 val lower = maxOf(start, p.validFromMs, assignmentStart)
                 val upper = minOf(end, p.validUntilMs, authorizedUntil)

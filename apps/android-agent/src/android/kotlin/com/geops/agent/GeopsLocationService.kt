@@ -47,7 +47,9 @@ class GeopsLocationService : Service() {
     fun isGpsRegistered(): Boolean = promoted && (listener != null || fusedCallback != null)
     fun providerName(): String = provider
     fun registeredAtMs(): Long = registeredAtMs
-    fun preferPlatformProvider() { preferPlatformUntilMs = System.currentTimeMillis() + 3_600_000L }
+    fun preferPlatformProvider(durationMs: Long = 3_600_000L) {
+        preferPlatformUntilMs = System.currentTimeMillis() + durationMs
+    }
     @Volatile private var listenerGeneration = 0L
     private var diagnostics: DiagnosticRecorder? = null
     private val earlyTransitions = ArrayDeque<DiagnosticEvent>()
