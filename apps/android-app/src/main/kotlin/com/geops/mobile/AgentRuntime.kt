@@ -7,11 +7,15 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.provider.Settings
 import com.geops.agent.AndroidAgentClock
 import com.geops.agent.AndroidHealthProbe
 import com.geops.agent.AndroidKeys
+import com.geops.agent.BatchSync
 import com.geops.agent.EncryptedFileAgentStore
 import com.geops.agent.AgentState
 import com.geops.agent.AgentStateFiles
@@ -20,9 +24,13 @@ import com.geops.agent.EncryptedDiagnosticJournal
 import com.geops.agent.DiagnosticFiles
 import com.geops.agent.DiagnosticKind
 import com.geops.agent.DiagnosticReason
+import com.geops.agent.DiagnosticEvent
 import com.geops.agent.GeopsLocationService
+import com.geops.agent.HttpsEnrollmentTransport
 import com.geops.agent.Identity
 import com.geops.agent.LocationFix
+import com.geops.agent.PendingUpload
+import com.geops.agent.PopBatchTransport
 import com.geops.agent.RecordKind
 import com.geops.agent.PopConfigTransport
 import com.geops.agent.PopHttpClient
@@ -31,10 +39,13 @@ import com.geops.agent.RefreshingSessionProvider
 import com.geops.agent.SYNTHETIC_STAGING_BASE_URL
 import com.geops.agent.TrackingController
 import com.geops.agent.TrackingIntent
+import com.geops.agent.TrackingIntentRules
+import com.geops.agent.UploadStatus
 import com.geops.agent.AgentStore
 import com.geops.agent.hasUploadWork
 import com.geops.agent.summarizeDiagnostics
 import com.geops.agent.LocalDiagnosticRules
+import com.geops.agent.recordSafely
 import java.nio.file.Files
 import java.time.Instant
 import java.time.ZoneId
@@ -50,6 +61,9 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 internal data class LocalRuntimeEvidence(
     val serviceState: String,
@@ -75,12 +89,29 @@ internal data class LocalRuntimeEvidence(
     val sessionRejection: String?
 )
 
+internal object TransmissionContinuityRules {
+    fun stalled(oldestPendingMs: Long?, nowMs: Long, syncIntervalS: Int): Boolean =
+        oldestPendingMs != null && nowMs - oldestPendingMs > maxOf(600_000L, syncIntervalS * 2_000L)
+
+    fun recovered(stalledAtMs: Long, lastAckMs: Long, oldestPendingMs: Long?,
+                  nowMs: Long, syncIntervalS: Int): Boolean =
+        stalledAtMs > 0L && lastAckMs >= stalledAtMs &&
+            !stalled(oldestPendingMs, nowMs, syncIntervalS)
+
+    fun shouldDrain(nowMs: Long, lastDrainAtMs: Long, syncIntervalS: Int,
+                    networkRecovered: Boolean): Boolean =
+        nowMs - lastDrainAtMs >= if (networkRecovered) 30_000L else syncIntervalS * 1_000L
+}
+
 /** Foreground tracking run, bounded by the locally authorized assignment. */
 object AgentRuntime {
     const val SIGNING_ALIAS = "geops-test-identity-v1"
     internal const val STATE_ALIAS = "geops-test-state-v1"
     private var scheduler: ScheduledExecutorService? = null
     private var captureExecutor: ExecutorService? = null
+    private var uploadExecutor: ExecutorService? = null
+    private var uploadNetwork: ConnectivityManager? = null
+    private var uploadNetworkCallback: ConnectivityManager.NetworkCallback? = null
     private var service: GeopsLocationService? = null
     @Volatile private var lastConfigIssue: String? = null
     @Volatile private var lastRuntimeIssue: String? = null
@@ -170,6 +201,7 @@ object AgentRuntime {
             // Process death is not evidence of an observed STOPPED event.
             store.update { if (it.session != null) it.session?.state = "UNKNOWN_END" }
             lateinit var controller: TrackingController
+            val uploadAfterCapture = AtomicReference<(() -> Unit)?>(null)
             val capture = Executors.newSingleThreadExecutor()
             synchronized(this) { captureExecutor = capture }
             val runtime = locationService.runtime { fix: Location, listenerToken: Long ->
@@ -197,8 +229,12 @@ object AgentRuntime {
             controller = TrackingController(identity, clock, policy, store, runtime,
                 AndroidHealthProbe(context), diagnostics) {
                 val queued = store.read()
-                if (!queued.uploadAuthBlocked) SyncJobs.enqueuePending(context,
-                    (queued.snapshot?.policy?.syncIntervalS ?: 300) * 1000L)
+                if (!queued.uploadAuthBlocked) {
+                    try { SyncJobs.enqueuePending(context,
+                        (queued.snapshot?.policy?.syncIntervalS ?: 300) * 1000L) }
+                    finally { if (AppVariant.corporate)
+                        runCatching { uploadAfterCapture.get()?.invoke() } }
+                }
             }
             synchronized(this) { activeController = controller }
             val config = AppVariant.checked(PopConfigTransport(http))
@@ -226,6 +262,119 @@ object AgentRuntime {
             }
             if (store.read().hasUploadWork(identity)) SyncJobs.enqueuePending(context,
                 (store.read().snapshot?.policy?.syncIntervalS ?: 300) * 1000L)
+            // JobScheduler may defer network jobs throughout Doze. While the existing
+            // location foreground service is running, try the same ACK-validated drain
+            // on its own worker; capture and policy refresh must never wait for HTTP.
+            val uploadWorker = if (AppVariant.corporate) Executors.newSingleThreadExecutor() else null
+            synchronized(this) { uploadExecutor = uploadWorker }
+            val uploadSubmitted = AtomicBoolean(false)
+            val lastOfflineRecordAt = AtomicLong(0L)
+            val lastForegroundDrainAt = AtomicLong(0L)
+            val priorUploadEvents = runCatching { diagnostics.recent() }.getOrDefault(emptyList())
+            val priorStall = priorUploadEvents.lastOrNull { it.kind == DiagnosticKind.SYNC_STALLED }?.atMs ?: 0L
+            val priorResume = priorUploadEvents.lastOrNull { it.kind == DiagnosticKind.SYNC_RESUMED }?.atMs ?: 0L
+            val stalledAt = AtomicLong(if (priorStall > priorResume) priorStall else 0L)
+            val networkManager = if (AppVariant.corporate)
+                context.getSystemService(ConnectivityManager::class.java) else null
+            fun observeTransmission() {
+                if (!AppVariant.corporate || networkManager == null) return
+                runCatching {
+                    val state = store.read()
+                    val pending = state.pending.filter { it.kind == RecordKind.LOCATION && !it.quarantined }
+                    val oldest = pending.minOfOrNull { it.createdAtMs }
+                    val now = System.currentTimeMillis()
+                    val intervalS = state.snapshot?.policy?.syncIntervalS ?: 300
+                    if (TransmissionContinuityRules.stalled(oldest, now, intervalS)) {
+                        val stalledOldest = oldest ?: return@runCatching
+                        if (stalledAt.compareAndSet(0L, now)) {
+                            val online = networkManager.getNetworkCapabilities(networkManager.activeNetwork)
+                                ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+                            val recent = diagnostics.recent()
+                            val lastAttempt = recent.lastOrNull { it.kind == DiagnosticKind.SYNC_ATTEMPT }
+                            val lastFailure = recent.lastOrNull { it.kind in setOf(
+                                DiagnosticKind.SYNC_RETRY, DiagnosticKind.SYNC_AUTH_REQUIRED) }
+                            val reason = when {
+                                !online -> DiagnosticReason.NETWORK
+                                lastAttempt == null || lastAttempt.atMs < stalledOldest -> DiagnosticReason.SCHEDULING_FAILED
+                                lastFailure != null && lastFailure.atMs >= lastAttempt.atMs -> lastFailure.reason
+                                else -> DiagnosticReason.BACKOFF
+                            }
+                            diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.SYNC_STALLED,
+                                now, reason, recordKind = RecordKind.LOCATION, count = pending.size))
+                        }
+                    } else if (TransmissionContinuityRules.recovered(stalledAt.get(),
+                            state.lastLocationAckedMs, oldest, now, intervalS)) {
+                        stalledAt.set(0L)
+                        diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.SYNC_RESUMED,
+                            now, recordKind = RecordKind.LOCATION, count = pending.size))
+                    }
+                }
+            }
+            fun requestForegroundUpload(afterNetworkRecovery: Boolean = false) {
+                try {
+                if (uploadWorker == null || networkManager == null ||
+                    synchronized(this) { runGeneration != stopGeneration } ||
+                    !store.read().hasUploadWork(identity) || store.read().uploadAuthBlocked) return
+                val connected = networkManager.getNetworkCapabilities(networkManager.activeNetwork)
+                    ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+                if (!connected) {
+                    val now = System.currentTimeMillis()
+                    val interval = (store.read().snapshot?.policy?.syncIntervalS ?: 300) * 1000L
+                    val prior = lastOfflineRecordAt.get()
+                    if (now - prior >= interval && lastOfflineRecordAt.compareAndSet(prior, now))
+                        diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.SYNC_PENDING, now,
+                            DiagnosticReason.NETWORK, recordKind = RecordKind.LOCATION))
+                    return
+                }
+                if (!uploadSubmitted.compareAndSet(false, true)) return
+                try {
+                    uploadWorker.execute {
+                        var claimed = false
+                        try {
+                            claimed = UploadDrainGate.tryAcquire()
+                            if (!claimed || synchronized(this) { runGeneration != stopGeneration }) return@execute
+                            val now = System.currentTimeMillis()
+                            val intervalS = store.read().snapshot?.policy?.syncIntervalS ?: 300
+                            if (!TransmissionContinuityRules.shouldDrain(now,
+                                    lastForegroundDrainAt.get(), intervalS, afterNetworkRecovery)) return@execute
+                            lastForegroundDrainAt.set(now)
+                            val uploadClock = AndroidAgentClock(context) { boot }
+                            val uploadSession = RefreshingSessionProvider(deviceId, keyId, signer,
+                                HttpsEnrollmentTransport(SYNTHETIC_STAGING_BASE_URL))
+                            val uploadHttp = PopHttpClient(SYNTHETIC_STAGING_BASE_URL, uploadSession,
+                                AndroidKeys.existingSigningKey(SIGNING_ALIAS, keyId), uploadClock)
+                            val sync = BatchSync(identity, store, uploadClock,
+                                PopBatchTransport(uploadHttp, healthContractApproved = true), diagnostics,
+                                DiagnosticReason.FOREGROUND_SERVICE)
+                            when (PendingUpload(identity, store, uploadClock, sync).run(12) {
+                                Thread.currentThread().isInterrupted ||
+                                    synchronized(this) { runGeneration != stopGeneration }
+                            }.status) {
+                                UploadStatus.AUTH_REQUIRED -> {
+                                    SyncJobs.cancelUploads(context)
+                                    onUploadAuthorizationRejected(context)
+                                }
+                                UploadStatus.IDENTITY_MISMATCH -> SyncJobs.cancelUploads(context)
+                                UploadStatus.EMPTY, UploadStatus.PENDING -> Unit
+                            }
+                        } catch (_: Exception) {
+                            diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.SYNC_RETRY,
+                                System.currentTimeMillis(), DiagnosticReason.UNKNOWN,
+                                recordKind = RecordKind.LOCATION))
+                        } finally {
+                            if (claimed) UploadDrainGate.release()
+                            uploadSubmitted.set(false)
+                        }
+                    }
+                } catch (_: RejectedExecutionException) { uploadSubmitted.set(false) }
+                } catch (_: Exception) {
+                    // Upload setup must not interrupt the GPS capture timer.
+                    diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.SYNC_RETRY,
+                        System.currentTimeMillis(), DiagnosticReason.UNKNOWN,
+                        recordKind = RecordKind.LOCATION))
+                }
+            }
+            uploadAfterCapture.set { requestForegroundUpload() }
             val timer = Executors.newSingleThreadScheduledExecutor()
             synchronized(this) { scheduler = timer }
             var lastConfigAt = System.currentTimeMillis()
@@ -258,10 +407,15 @@ object AgentRuntime {
                         if (runtime.isRegistered()) persistIntent(store, policy, identity,
                             clock.read().bootId, store.read().trackingIntent?.requestedAtMs ?: clock.read().wallMs)
                     }
-                    if (runtime.isRegistered() &&
-                        System.currentTimeMillis() - locationService.registeredAtMs() > 180_000L &&
-                        lastGpsCallbackMs < System.currentTimeMillis() - 180_000L) {
-                        if (locationService.providerName() == "FUSED_GMS") locationService.preferPlatformProvider()
+                    if (AppVariant.corporate) observeTransmission()
+                    if (AppVariant.corporate) requestForegroundUpload()
+                    val nowMs = System.currentTimeMillis()
+                    val provider = locationService.providerName()
+                    if (runtime.isRegistered() && ProviderRecoveryPolicy.shouldRecover(
+                            provider, locationService.registeredAtMs(), lastGpsCallbackMs,
+                            nowMs, AppVariant.corporate)) {
+                        if (provider == "FUSED_GMS") locationService.preferPlatformProvider(
+                            ProviderRecoveryPolicy.platformTrialMs(AppVariant.corporate))
                         controller.recoverListener()
                     }
                     if (!runtime.isRegistered() && !policy.autonomousEligible()) {
@@ -275,6 +429,29 @@ object AgentRuntime {
                     stop()
                 }
             }, 0, 30, TimeUnit.SECONDS)
+            if (networkManager != null) {
+                val networkValidated = AtomicBoolean(networkManager.getNetworkCapabilities(
+                    networkManager.activeNetwork)?.hasCapability(
+                        NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true)
+                val callback = object : ConnectivityManager.NetworkCallback() {
+                    override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                        if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+                            networkValidated.compareAndSet(false, true))
+                            requestForegroundUpload(afterNetworkRecovery = true)
+                    }
+                    override fun onLost(network: Network) { networkValidated.set(false) }
+                }
+                runCatching {
+                    networkManager.registerDefaultNetworkCallback(callback)
+                    synchronized(this) {
+                        if (runGeneration == stopGeneration) {
+                            uploadNetwork = networkManager
+                            uploadNetworkCallback = callback
+                        } else networkManager.unregisterNetworkCallback(callback)
+                    }
+                }
+                requestForegroundUpload(afterNetworkRecovery = true)
+            }
             WindowWakeScheduler.reconcile(context, includeCurrentWindow = false)
             return "Seguimiento autorizado iniciado con notificación visible."
         } catch (failure: Exception) {
@@ -295,9 +472,8 @@ object AgentRuntime {
 
     private fun persistIntent(store: AgentStore, policy: PolicyEngine, identity: Identity,
                               boot: String, requestedAtMs: Long) {
-        val allowed = policy.current() ?: return
-        val instance = store.read().validatedInstance ?: return
-        require(instance.scheduledId == allowed.window.scheduledSessionId) { "instance_changed" }
+        val instance = TrackingIntentRules.legacyInstance(
+            policy.current(), store.read().validatedInstance) ?: return
         store.update { it.trackingIntent = TrackingIntent(identity.installationId,
             instance, requestedAtMs, boot) }
     }
@@ -306,11 +482,18 @@ object AgentRuntime {
         stopGeneration++
         scheduler?.shutdownNow()
         captureExecutor?.shutdownNow()
+        uploadExecutor?.shutdownNow()
+        uploadNetworkCallback?.let { callback ->
+            try { uploadNetwork?.unregisterNetworkCallback(callback) } catch (_: Exception) { }
+        }
         if (!preserveRecoveryIntent) {
             try { activeStore?.update { it.trackingIntent = null } } catch (_: Exception) { }
         }
         scheduler = null
         captureExecutor = null
+        uploadExecutor = null
+        uploadNetwork = null
+        uploadNetworkCallback = null
         activeStore = null
         activePolicy = null
         activeController = null
@@ -555,6 +738,8 @@ object AgentRuntime {
         val stateFile = AgentStateFiles.resolve(root, identity, key)
         val pending = EncryptedFileAgentStore(stateFile, key).read().pending
         val summary = summarizeDiagnostics(events, pending)
+        val stall = events.lastOrNull { it.kind == DiagnosticKind.SYNC_STALLED }
+        val resume = events.lastOrNull { it.kind == DiagnosticKind.SYNC_RESUMED }
         fun time(value: Long?) = value?.let { Instant.ofEpochMilli(it).toString() } ?: "desconocido"
         return "Diagnóstico local (últimas 24 h)\n" +
             "Callbacks: ${summary.callbacks}; capturas aceptadas: ${summary.accepted}; rechazadas: ${summary.rejected}\n" +
@@ -565,7 +750,12 @@ object AgentRuntime {
             "Último ACK de posiciones: ${time(summary.lastAckAtMs)}\n" +
             "Último rechazo: ${summary.lastRejectReason ?: "ninguno"}\n" +
             "Último estado del servicio: ${summary.lastServiceEvent ?: "desconocido"}\n" +
-            "Último resultado de sincronización: ${summary.lastSyncReason ?: "desconocido"}"
+            "Último resultado de sincronización: ${summary.lastSyncReason ?: "desconocido"}\n" +
+            "Interrupción de transmisión detectada: ${time(stall?.atMs)}" +
+            (if (stall != null && resume != null && resume.atMs > stall.atMs)
+                " · recuperada ${time(resume.atMs)} · duración observada ${(resume.atMs - stall.atMs) / 60_000} min"
+            else if (stall != null && (resume == null || resume.atMs < stall.atMs)) " · pendiente de ACK"
+            else "")
     }
 
     /** Read-only, sanitized evidence for the diagnostic screen and exported report. */
@@ -601,7 +791,7 @@ object AgentRuntime {
         val syncAttempt = events.lastOrNull { it.kind == DiagnosticKind.SYNC_ATTEMPT }?.atMs
         val ack = state.lastLocationAckedMs.takeIf { it >= 0 }
         val recentErrors = events.filter {
-            it.reason != DiagnosticReason.NONE &&
+            it.reason !in setOf(DiagnosticReason.NONE, DiagnosticReason.FOREGROUND_SERVICE) &&
                 (it.kind == DiagnosticKind.FGS_PROMOTION_FAILED ||
                     it.kind == DiagnosticKind.WINDOW_WAKE_BLOCKED ||
                     it.kind == DiagnosticKind.CAPTURE_REJECTED ||
@@ -613,7 +803,8 @@ object AgentRuntime {
             it.kind == DiagnosticKind.CAPTURE_REJECTED && it.reason != DiagnosticReason.NONE
         }
         val transmissionError = events.lastOrNull {
-            it.kind.name.startsWith("SYNC_") && it.reason != DiagnosticReason.NONE
+            it.kind.name.startsWith("SYNC_") &&
+                it.reason !in setOf(DiagnosticReason.NONE, DiagnosticReason.FOREGROUND_SERVICE)
         }
         val wake = events.lastOrNull { it.kind.name.startsWith("WINDOW_WAKE_") }
         val starts = state.pending.filter { record ->

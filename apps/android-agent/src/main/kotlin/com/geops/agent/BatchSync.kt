@@ -37,7 +37,8 @@ enum class SyncDetail { NONE, WAITING_SESSION, BACKOFF, NETWORK, INVALID_ACK, SE
 
 class BatchSync(private val identity: Identity, private val store: AgentStore,
                 private val clock: AgentClock, private val transport: BatchTransport,
-                private val diagnostics: DiagnosticRecorder = NoopDiagnostics) {
+                private val diagnostics: DiagnosticRecorder = NoopDiagnostics,
+                private val attemptSource: DiagnosticReason = DiagnosticReason.NONE) {
     @Volatile var lastDetail: SyncDetail = SyncDetail.NONE
         private set
     private var mixedAvailable = transport.supportsMixed()
@@ -190,7 +191,7 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
         }
         if (selected.isEmpty()) { lastDetail = SyncDetail.REJECTED_EVENTS; return SyncOutcome.QUARANTINED }
         val ids = selected.map { it.id }.toSet()
-        observe(DiagnosticKind.SYNC_ATTEMPT, kind, ids.size)
+        observe(DiagnosticKind.SYNC_ATTEMPT, kind, ids.size, attemptSource)
         val result = try { transport.post(kind, body) } catch (failure: Exception) {
             if (failure.message in setOf("session_http_401", "session_http_403",
                     "session_challenge_http_401", "session_challenge_http_403")) {
@@ -340,7 +341,7 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
         if (version == 2 && selected.none { it.kind == RecordKind.LOCATION }) return SyncOutcome.EMPTY
         val ids = selected.map { it.id }.toSet()
         val body = encodeMixed(clientId, selected, version)
-        observe(DiagnosticKind.SYNC_ATTEMPT, RecordKind.LOCATION, ids.size)
+        observe(DiagnosticKind.SYNC_ATTEMPT, RecordKind.LOCATION, ids.size, attemptSource)
         val result = try { if (version == 3) transport.postOffline(body) else transport.postMixed(body) }
             catch (failure: Exception) {
             if (failure.message in setOf("session_http_401", "session_http_403",

@@ -21,8 +21,8 @@ android {
         create("corporate") {
             dimension = "ownership"
             applicationId = "com.geops.corporate"
-            versionCode = 8
-            versionName = "1.0.7.1"
+            versionCode = 12
+            versionName = "1.0.7.5"
             buildConfigField("String", "GEOPS_VARIANT", "\"CORPORATE_MANAGED\"")
         }
         create("personal") {

@@ -3,6 +3,7 @@ package com.geops.mobile
 import android.app.AlertDialog
 import android.Manifest
 import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -329,8 +330,36 @@ class DiagnosticActivity : ComponentActivity() {
                 "battery_exempt" to value(execution, "battery_exempt"),
                 "background_restricted" to value(execution, "background_restricted"),
                 "data_saver" to value(execution, "data_saver")),
-            Build.VERSION.SDK_INT
+            Build.VERSION.SDK_INT,
+            bootReadiness()
         )
+    }
+    private fun bootReadiness(): Map<String, String?> {
+        val declared = runCatching {
+            packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+                .requestedPermissions?.contains(Manifest.permission.RECEIVE_BOOT_COMPLETED) == true
+        }.getOrNull()
+        val permission = when (declared) {
+            false -> "NOT_DECLARED"
+            true -> runCatching {
+                if (checkSelfPermission(Manifest.permission.RECEIVE_BOOT_COMPLETED) ==
+                    PackageManager.PERMISSION_GRANTED) "GRANTED" else "DENIED"
+            }.getOrNull()
+            null -> null
+        }
+        val receiver = runCatching {
+            val name = ComponentName(this, AutonomousBootReceiver::class.java)
+            val info = packageManager.getReceiverInfo(name, PackageManager.GET_DISABLED_COMPONENTS)
+            when (packageManager.getComponentEnabledSetting(name)) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> "ENABLED"
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER,
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED -> "DISABLED"
+                else -> if (info.enabled) "ENABLED" else "DISABLED"
+            }
+        }.getOrNull()
+        return mapOf("permission" to permission, "receiver" to receiver,
+            "motorola" to (Build.MANUFACTURER.equals("motorola", ignoreCase = true)).toString())
     }
     private fun renderPermissionReview() {
         val local = report
@@ -343,6 +372,7 @@ class DiagnosticActivity : ComponentActivity() {
             line(p, if (local == null) "No se pudo obtener el estado de Android. Puedes continuar."
                 else "Estado observado directamente en este teléfono: ${local.observedAt}.", muted)
             line(p, "Puedes continuar sin conceder permisos. El GPS conserva su estado y su cola.", muted)
+            line(p, "Dispositivo: ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}).", muted)
         }
         items.forEach { item ->
             card(item.label) { p ->
@@ -364,11 +394,32 @@ class DiagnosticActivity : ComponentActivity() {
                     PermissionReview.Action.BATTERY_EXEMPTION -> "Solicitar excepción de batería"
                     PermissionReview.Action.APP_SETTINGS -> "Abrir configuración Android"
                     PermissionReview.Action.DATA_SETTINGS -> "Abrir ajustes de datos"
+                    PermissionReview.Action.MOTOROLA_SETTINGS -> "Abrir ajustes de Motorola"
                     PermissionReview.Action.NONE -> null
                 }
                 if (action != null && item.tone != PermissionReview.Tone.OK &&
                     item.tone != PermissionReview.Tone.NOT_APPLICABLE)
                     p.addView(button(action) { requestReviewAction(item) })
+                if (item.action == PermissionReview.Action.MOTOROLA_SETTINGS) {
+                    val confirmed = getSharedPreferences("geops_boot_review", Context.MODE_PRIVATE)
+                        .getLong("motorola_confirmed_at", 0L)
+                    line(p, if (confirmed > 0L)
+                        "Confirmación manual: ${Instant.ofEpochMilli(confirmed)}. " +
+                            "No equivale a verificación automática ni prueba de arranque."
+                        else "Confirmación manual: pendiente. El ajuste no puede leerse desde GEOPS.", muted)
+                    p.addView(button("Confirmé el ajuste en Android") {
+                        AlertDialog.Builder(this)
+                            .setTitle("Confirmación manual")
+                            .setMessage("Confirma solo si viste GEOPS activada en Gestión de aplicaciones en segundo plano. " +
+                                "La APK seguirá mostrando este estado como no verificable automáticamente.")
+                            .setNegativeButton("Cancelar", null)
+                            .setPositiveButton("Confirmar") { _, _ ->
+                                getSharedPreferences("geops_boot_review", Context.MODE_PRIVATE)
+                                    .edit().putLong("motorola_confirmed_at", System.currentTimeMillis()).apply()
+                                render()
+                            }.show()
+                    })
+                }
             }
         }
         card("Acciones") { p ->
@@ -493,6 +544,34 @@ class DiagnosticActivity : ComponentActivity() {
     }
     private fun renderLifecycle() = card("Interrupciones y recuperación") { p ->
         val lifecycle = LifecycleDiagnostics.status(this)
+        val gps = report?.telemetry?.optJSONObject("gps")
+        fun millis(value: String): Long? = runCatching { Instant.parse(value).toEpochMilli() }.getOrNull()
+        LifecycleDiagnostics.observeGpsAfterBoot(this,
+            millis(textOf(gps, "last_capture_at")), millis(textOf(gps, "last_ack_at")))
+        val boot = LifecycleDiagnostics.status(this)
+        val rebootAt = millis(textOf(boot, "reboot_detected_at"))
+        fun afterBoot(key: String): String {
+            val value = textOf(boot, key)
+            val at = millis(value)
+            return if (at == null || rebootAt == null || at < rebootAt - 5_000L)
+                "No observado en este reinicio" else value
+        }
+        line(p, "Último reinicio detectado por Android: ${textOf(boot, "reboot_detected_at")} (estimado por tiempo activo)")
+        line(p, "Último BOOT_COMPLETED recibido: ${afterBoot("last_boot_completed_at")}")
+        line(p, "Último inicio automático del proceso: ${afterBoot("last_auto_process_started_at")}")
+        line(p, "Mecanismo de recuperación observado: ${when (boot.optString("recovery_mechanism")) {
+            "PERSISTED_JOB_OBSERVED" -> "Trabajo persistente de Android (JobScheduler)"
+            else -> "No determinado; el permiso de reinicio no demuestra ejecución"
+        }}")
+        line(p, "Inicio del servicio GPS: ${afterBoot("last_gps_started_at")}")
+        val firstCapture = afterBoot("first_capture_after_boot_at")
+        val captureMs = millis(firstCapture)
+        line(p, "Primera captura observada tras reinicio: $firstCapture" +
+            if (captureMs != null && rebootAt != null)
+                " · demora observada ≈${(captureMs - rebootAt).coerceAtLeast(0L) / 1_000L} s" else "")
+        line(p, "Primer ACK observado tras reinicio: ${afterBoot("first_ack_after_boot_at")}")
+        line(p, "La primera captura/ACK procede de la primera observación local disponible; " +
+            "pueden existir eventos anteriores. La confirmación manual de Motorola es independiente.", muted)
         line(p, "Última actividad del servicio: ${textOf(lifecycle, "last_service_activity_at")}")
         line(p, "Última interrupción detectada: ${textOf(lifecycle, "last_interruption_at")}")
         line(p, "Última recuperación: ${textOf(lifecycle, "last_recovery_at")}")
@@ -702,6 +781,8 @@ class DiagnosticActivity : ComponentActivity() {
             PermissionReview.Action.DATA_SETTINGS ->
                 if (!openAndroidSettings(Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS), false))
                     openSettings()
+            PermissionReview.Action.MOTOROLA_SETTINGS ->
+                openAndroidSettings(Intent(Settings.ACTION_SETTINGS))
             PermissionReview.Action.NONE -> Unit
         }
     }

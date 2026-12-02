@@ -5,7 +5,8 @@ internal object PermissionReview {
     enum class Tone { OK, PENDING, BLOCKED, UNKNOWN, NOT_APPLICABLE }
     enum class Action {
         PRECISE, APPROXIMATE, BACKGROUND, NOTIFICATIONS,
-        LOCATION_SETTINGS, BATTERY_EXEMPTION, APP_SETTINGS, DATA_SETTINGS, NONE
+        LOCATION_SETTINGS, BATTERY_EXEMPTION, APP_SETTINGS, DATA_SETTINGS,
+        MOTOROLA_SETTINGS, NONE
     }
 
     data class Item(
@@ -20,7 +21,8 @@ internal object PermissionReview {
     fun evaluate(
         permissions: Map<String, String?>,
         execution: Map<String, String?>,
-        androidApi: Int
+        androidApi: Int,
+        boot: Map<String, String?> = emptyMap()
     ): List<Item> {
         fun permission(label: String, key: String, required: String, impact: String,
                        action: Action, applicable: Boolean = true): Item {
@@ -50,7 +52,7 @@ internal object PermissionReview {
                 "Sin discrepancia observada", Tone.OK)
             return Item(label, "No verificable", required, impact, Tone.UNKNOWN, action)
         }
-        return listOf(
+        val standard = listOf(
             permission("Ubicación precisa", "fine", "Concedida",
                 "Sin precisión, GEOPS no puede capturar el GPS corporativo requerido.", Action.PRECISE),
             permission("Ubicación aproximada", "coarse", "Concedida según política",
@@ -80,6 +82,33 @@ internal object PermissionReview {
                     "Revisa el acceso de datos en Android.", Tone.UNKNOWN, Action.DATA_SETTINGS)
             }
         )
+        val bootPermission = when (boot["permission"]) {
+            "GRANTED" -> Item("Permiso de reinicio", "Declarado y concedido",
+                "Declarado y concedido", "La entrega tras reinicio requiere prueba real.", Tone.OK)
+            "NOT_DECLARED" -> Item("Permiso de reinicio", "No declarado en la APK",
+                "Declarado y concedido", "Requiere actualizar la APK.", Tone.BLOCKED)
+            "DENIED", "RESTRICTED" -> Item("Permiso de reinicio", "No concedido",
+                "Declarado y concedido", "Revisa la política o instalación de Android.", Tone.BLOCKED)
+            else -> Item("Permiso de reinicio", "No verificable",
+                "Declarado y concedido", "La declaración y concesión no se pudieron comprobar.", Tone.UNKNOWN)
+        }
+        val bootItem = when (boot["receiver"]) {
+            "ENABLED" -> Item("Receptor de arranque", "Habilitado", "Habilitado",
+                "La habilitación no demuestra que Android haya entregado BOOT_COMPLETED.", Tone.OK)
+            "DISABLED" -> Item("Receptor de arranque", "Deshabilitado", "Habilitado",
+                "Requiere revisión de la instalación o de la administración del dispositivo.", Tone.BLOCKED)
+            else -> Item("Receptor de arranque", "No verificable", "Habilitado",
+                "No se pudo consultar el componente de la APK.", Tone.UNKNOWN)
+        }
+        val motorolaItem = if (boot["motorola"] == "true") Item(
+            "Gestión de aplicaciones en segundo plano de Motorola", "Requiere verificación manual",
+            "GEOPS activada en Ajustes de Motorola",
+            "La exención de batería es un ajuste distinto. Android no ofrece aquí una lectura pública " +
+                "de este interruptor; compruébalo en Ajustes → Sistema → Rendimiento → " +
+                "Gestión de aplicaciones en segundo plano → Activar GEOPS.",
+            Tone.UNKNOWN, Action.MOTOROLA_SETTINGS
+        ) else null
+        return standard + bootPermission + bootItem + listOfNotNull(motorolaItem)
     }
 
     fun needsReview(items: List<Item>): Boolean = items.any {
