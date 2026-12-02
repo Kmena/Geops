@@ -1,0 +1,41 @@
+name: GPS offline rollover candidate
+
+on:
+  push:
+    branches: [codex/gps-offline-rollover]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-gps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.6'
+      - run: gradle -p apps/android-agent syntheticTest --no-daemon
+
+  corporate-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.6'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0'
+      - run: gradle -p apps/android-app testCorporateDebugUnitTest assembleCorporateDebug --no-daemon
