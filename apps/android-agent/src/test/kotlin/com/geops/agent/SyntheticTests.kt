@@ -109,7 +109,8 @@ fun main() {
         val clock = FakeClock(wall = midnight - 30_000L)
         val (policy, store) = engine(clock)
         val until = midnight + 2 * 86_400_000L
-        val continuous = snap(from = clock.wall, until = until, windows = emptyList()).copy(
+        val continuous = snap(from = clock.wall, until = until,
+            windows = listOf(Window(scheduled, clock.wall, midnight))).copy(
             serverTimeMs = clock.wall, verifiedAtMs = clock.wall,
             offlineNotAfterMs = midnight + 3_600_000L,
             policy = Policy(policyId, 2, 60, 300, clock.wall, until, 300, true),
@@ -117,6 +118,9 @@ fun main() {
             tzdbVersion = tzdb("UTC"),
             display = PolicyDisplay("MDM", (1..7).toList(), "00:00", "00:00", "UTC"))
         policy.load(continuous)
+        val onlineValidated = store.read().validatedInstance
+        check(onlineValidated?.scheduledId == scheduled)
+        check(policy.nextWindowStartReadOnly() == midnight)
         val runtime = FakeRuntime()
         val controller = TrackingController(Identity(device, installation), clock, policy, store,
             runtime, FakeHealth())
@@ -127,10 +131,22 @@ fun main() {
         controller.tick()
         check(store.read().session?.scheduledId != firstSession)
         check(runtime.running && runtime.registrations == 1 && runtime.pauses == 0)
+        check(TrackingIntentRules.legacyInstance(policy.current(), onlineValidated) == null)
+        check(policy.nextWindowStartReadOnly() == midnight + 86_400_000L)
         check(store.read().pending.count { it.kind == RecordKind.SESSION &&
             JSONObject(it.payload).optString("type") == "STARTED" } == 2)
         check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0, clock.read())) ==
             DiagnosticReason.NONE)
+    }
+    test("V1 recovery intent still requires the online-validated instance") {
+        val clock = FakeClock()
+        val (policy, store) = engine(clock)
+        policy.load(snap())
+        val validated = store.read().validatedInstance
+        check(TrackingIntentRules.legacyInstance(policy.current(), validated) == validated)
+        check(runCatching { TrackingIntentRules.legacyInstance(policy.current(),
+            validated!!.copy(scheduledId = UUID.randomUUID().toString())) }.exceptionOrNull()
+            ?.message == "instance_changed")
     }
     test("R1 encrypted bounded diagnostics retain only closed metadata") {
         val path = Files.createTempFile("geops-diagnostic-", ".bin")

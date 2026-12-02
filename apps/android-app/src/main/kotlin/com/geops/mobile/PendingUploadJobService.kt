@@ -41,12 +41,19 @@ class PendingUploadJobService : JobService() {
     private val stopped = AtomicBoolean(false)
 
     override fun onStartJob(params: JobParameters): Boolean {
+        if (AppVariant.corporate) LifecycleDiagnostics.notePersistentJob(this)
         if (!running.compareAndSet(false, true)) return false // The other job drains the same queue.
         stopped.set(false)
         executor.execute {
             var retry = false
             var nextDelayMs: Long? = null
+            var claimed = false
             try {
+                claimed = UploadDrainGate.tryAcquire()
+                if (!claimed) {
+                    retry = true // The foreground service is draining this same queue.
+                    return@execute
+                }
                 val context = applicationContext
                 val preferences = context.getSharedPreferences("geops_agent_identity", Context.MODE_PRIVATE)
                 val deviceId = preferences.getString("device_id", null)
@@ -79,6 +86,8 @@ class PendingUploadJobService : JobService() {
                             UploadStatus.EMPTY -> Unit
                         }
                     }
+                    UploadDrainGate.release()
+                    claimed = false
                     if (!stopped.get() && !AgentRuntime.isRunning())
                         refreshDormantPolicy(context, identity, keyId, store, key)
                     if (!stopped.get()) {
@@ -94,6 +103,7 @@ class PendingUploadJobService : JobService() {
                 // The encrypted queue is left intact. Never log exception text or request payloads.
                 retry = true
             } finally {
+                if (claimed) UploadDrainGate.release()
                 running.set(false)
                 if (!stopped.get()) {
                     jobFinished(params, retry)
@@ -154,6 +164,13 @@ class PendingUploadJobService : JobService() {
                 WindowWakeScheduler.blockForAuthorization(context)
         }
     }
+}
+
+/** One process-wide drain for the foreground service and both persisted jobs. */
+internal object UploadDrainGate {
+    private val active = AtomicBoolean(false)
+    fun tryAcquire(): Boolean = active.compareAndSet(false, true)
+    fun release() { check(active.compareAndSet(true, false)) }
 }
 
 /** Distinct persisted jobs: prompt upload and a 15-minute backlog safety sweep. */
