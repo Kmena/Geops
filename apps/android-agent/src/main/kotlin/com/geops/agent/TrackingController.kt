@@ -181,14 +181,19 @@ class TrackingController(
         if (session.assignmentVersion != allowed.snapshot.assignmentVersion ||
             session.scheduledId != allowed.window.scheduledSessionId) return reject(DiagnosticReason.SESSION_CHANGED)
         if (fix.reading.bootId != clock.read().bootId) return reject(DiagnosticReason.TIME_BOOT_CHANGED)
-        val captured = policy.anchoredTime(fix.reading) ?: return reject(DiagnosticReason.TIME_ANCHOR_INVALID)
+        val v2Time = if (allowed.snapshot.schemaVersion == 2)
+            policy.anchoredV2FixTime(fix.reading, clock.read()) else null
+        val captured = if (allowed.snapshot.schemaVersion == 2)
+            v2Time?.capturedMs ?: return reject(DiagnosticReason.TIME_ANCHOR_INVALID)
+        else policy.anchoredTime(fix.reading) ?: return reject(DiagnosticReason.TIME_ANCHOR_INVALID)
+        val observed = v2Time?.observedMs ?: allowed.nowMs
         if (captured < session.startedAtMs) return reject(DiagnosticReason.TIME_BEFORE_SESSION)
         if (captured < allowed.window.startMs) return reject(DiagnosticReason.TIME_BEFORE_WINDOW)
         if (captured >= allowed.window.endMs) return reject(DiagnosticReason.TIME_AFTER_WINDOW)
-        if (captured > allowed.nowMs) return reject(DiagnosticReason.TIME_IN_FUTURE)
+        if (captured > observed) return reject(DiagnosticReason.TIME_IN_FUTURE)
         // Fused may deliver a batch after the fixes were acquired. Preserve the
         // original timestamp, but do not turn an old fix into a new capture.
-        if (allowed.nowMs - captured > 120_000L) return reject(DiagnosticReason.STALE_FIX)
+        if (observed - captured > 120_000L) return reject(DiagnosticReason.STALE_FIX)
         if (captured < allowed.snapshot.policy!!.validFromMs) return reject(DiagnosticReason.TIME_BEFORE_POLICY)
         if (captured >= allowed.snapshot.policy.validUntilMs) return reject(DiagnosticReason.TIME_AFTER_POLICY)
         if (!fix.latitude.isFinite() || !fix.longitude.isFinite() || !fix.accuracyM.isFinite() ||
@@ -202,8 +207,10 @@ class TrackingController(
         val payload = JSONObject().put("event_id", id).put("client_session_id", session.clientId)
             .put("assignment_version", session.assignmentVersion).put("captured_at", utc(captured))
             .put("latitude", fix.latitude).put("longitude", fix.longitude).put("accuracy_m", fix.accuracyM)
-            .put("boot_id", fix.reading.bootId).put("anchor_elapsed_realtime_ms", policy.anchorElapsedMs())
-            .put("elapsed_realtime_ms", fix.reading.elapsedMs).put("capture_anchor_id", allowed.snapshot.anchorId)
+            .put("boot_id", fix.reading.bootId)
+            .put("anchor_elapsed_realtime_ms", v2Time?.anchorElapsedMs ?: policy.anchorElapsedMs())
+            .put("elapsed_realtime_ms", fix.reading.elapsedMs)
+            .put("capture_anchor_id", v2Time?.anchorId ?: allowed.snapshot.anchorId)
         try {
             store.update {
                 it.pending.add(PendingRecord(id, RecordKind.LOCATION, payload.toString(), captured,
