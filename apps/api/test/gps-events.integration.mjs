@@ -161,6 +161,19 @@ try {
   const sessionId = started.json().session_mappings[0].session_id;
   const effective = await pool.query('SELECT state,started_at FROM gps_effective_session WHERE id=$1', [sessionId]);
   check(effective.rows[0]?.state === 'OPEN', 'effective start persisted');
+  const interruptedStart = { ...missed, event_id: randomUUID(),
+    occurred_at: at(snap.server_time, 1000), elapsed_realtime_ms: 2000 };
+  const blocked = await device('POST', sessionPath, batch([interruptedStart]));
+  check(blocked.statusCode === 200, 'late FGS_START_BLOCKED diagnostic is retained');
+  const activeWindow = await pool.query(
+    'SELECT state FROM gps_scheduled_session WHERE id=$1', [scheduledId]);
+  check(activeWindow.rows[0]?.state === 'SCHEDULED',
+    'late blocked start cannot invalidate an effective authorized window');
+  const blockedAgain = await device('POST', sessionPath, batch([interruptedStart]));
+  check(blockedAgain.statusCode === 200 &&
+    (await pool.query('SELECT state FROM gps_scheduled_session WHERE id=$1',
+      [scheduledId])).rows[0]?.state === 'SCHEDULED',
+    'duplicate blocked start leaves the window authorized');
   const acceptedPoint = await device('POST', positionPath, pointBatch);
   if (acceptedPoint.statusCode !== 200) console.error('position', acceptedPoint.statusCode, acceptedPoint.payload);
   check(acceptedPoint.statusCode === 200 && acceptedPoint.json().accepted_event_ids[0] === point.event_id,

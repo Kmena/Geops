@@ -1106,8 +1106,9 @@ export class GpsEventService {
         offline ? 'DEVICE_CLOCK_OFFLINE_V2' : 'SERVER_ANCHORED_V1',
       ],
     );
-    if (event.type === 'MISSED_START' && scheduledId && !effective)
-      await db.query("UPDATE gps_scheduled_session SET state='MISSED' WHERE id=$1", [scheduledId]);
+    // MISSED_START is diagnostic evidence only. The scheduler marks a window MISSED
+    // after it ends and only if no effective session ever started. A late or
+    // duplicated FGS_START_BLOCKED must not revoke an active assignment.
     return {
       duplicate: false,
       ...(effective && event.client_session_id

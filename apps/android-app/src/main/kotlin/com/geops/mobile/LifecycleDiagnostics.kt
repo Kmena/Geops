@@ -69,7 +69,11 @@ internal object LifecycleDiagnostics {
                 if (type == "PROCESS_STARTED") putLong("last_process_started", at)
                 if (type == "APPLICATION_FOREGROUND") putLong("last_foreground", at)
             }.commit())
-        runCatching { SyncJobs.enqueuePending(context, 0) }
+        runCatching {
+            if (type in setOf("NETWORK_RECOVERED", "GPS_PROVIDER_INTERRUPTED",
+                    "GPS_PROVIDER_RECOVERED")) SyncJobs.enqueuePendingNow(context)
+            else SyncJobs.enqueuePending(context, 0)
+        }
     }
 
     @Synchronized fun pending(context: Context, limit: Int = 16): JSONArray {
@@ -219,6 +223,8 @@ internal object LifecycleDiagnostics {
         })
         val power = app.getSystemService(PowerManager::class.java)
         var idle = power.isDeviceIdleMode
+        val location = app.getSystemService(LocationManager::class.java)
+        var gpsAvailable = location.isProviderEnabled(LocationManager.GPS_PROVIDER)
         app.registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
@@ -229,9 +235,13 @@ internal object LifecycleDiagnostics {
                     }
                     Intent.ACTION_BATTERY_LOW -> record(context, "BATTERY_LOW")
                     LocationManager.PROVIDERS_CHANGED_ACTION -> {
-                        val location = app.getSystemService(LocationManager::class.java)
-                        record(context, if (location.isProviderEnabled(LocationManager.GPS_PROVIDER))
-                            "GPS_PROVIDER_RECOVERED" else "GPS_PROVIDER_INTERRUPTED")
+                        val next = location.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                        if (next != gpsAvailable) {
+                            gpsAvailable = next
+                            record(context, if (next) "GPS_PROVIDER_RECOVERED"
+                                else "GPS_PROVIDER_INTERRUPTED")
+                            if (next) AgentRuntime.requestGpsRecovery(context)
+                        }
                     }
                 }
             }
@@ -244,7 +254,10 @@ internal object LifecycleDiagnostics {
         var connected = network.getNetworkCapabilities(network.activeNetwork)
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
         network.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(n: Network) { updateNetwork(true) }
+            override fun onAvailable(n: Network) = Unit
+            override fun onCapabilitiesChanged(n: Network, capabilities: NetworkCapabilities) {
+                updateNetwork(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+            }
             override fun onLost(n: Network) { updateNetwork(false) }
             private fun updateNetwork(next: Boolean) {
                 if (next != connected) { connected = next; record(app,

@@ -529,7 +529,17 @@ export class GpsHealthService {
       `SELECT s.start_at,r.heartbeat_missing_after_s FROM gps_scheduled_session s
        JOIN gps_policy_revision r ON r.policy_id=s.policy_id AND r.revision=s.revision
        JOIN mdm_binding b ON b.geops_device_id=s.device_id AND b.state='ACTIVE'
-       WHERE s.device_id=$1 AND s.start_at<=$2 AND $2<s.end_at AND s.state='SCHEDULED'
+       WHERE s.device_id=$1 AND s.start_at<=$2 AND $2<s.end_at
+         AND (s.state='SCHEDULED' OR (s.state='MISSED' AND r.mdm_continuous
+           AND EXISTS (SELECT 1 FROM gps_device_ownership o
+             WHERE o.device_id=s.device_id AND o.ownership='CORPORATE_MANAGED'
+               AND o.tracking_authorized AND o.valid_until>$2)
+           AND EXISTS (SELECT 1 FROM gps_mdm_continuous_authorization c
+             JOIN mdm_inventory_device m ON m.provider=c.provider AND m.region=c.region
+               AND m.customer_id=c.customer_id AND m.mdm_device_id=c.mdm_device_id
+             WHERE c.device_id=s.device_id AND c.revoked_at IS NULL
+               AND m.geops_device_id=s.device_id AND m.status='managed'
+               AND m.platform='android' AND NOT m.removed)))
          AND b.customer_id=ANY($3::text[])
        ORDER BY s.start_at DESC LIMIT 1`,
       [deviceId, now, tenantIds],

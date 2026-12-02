@@ -446,6 +446,28 @@ fun main() {
         check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0, future)) ==
             DiagnosticReason.TIME_IN_FUTURE)
     }
+    test("v2 delayed callbacks at 90 and 120 seconds retain capture time; 121 is stale") {
+        for (delay in listOf(90_000L, 120_000L, 121_000L)) {
+            val clock = FakeClock(); val (policy, store) = engine(clock)
+            val validUntil = start + 4 * 3_600_000L
+            policy.load(snap(from = start, until = validUntil).copy(
+                schemaVersion = 2, assignmentStartMs = start, authorizedUntilMs = validUntil,
+                offlineNotAfterMs = validUntil, tzdbVersion = tzdb("UTC"),
+                policy = Policy(policyId, 2, 60, 300, start, validUntil, 300, true),
+                display = PolicyDisplay("MDM", (1..7).toList(), "00:00", "00:00", "UTC")))
+            val controller = TrackingController(Identity(device, installation), clock, policy, store,
+                FakeRuntime(), FakeHealth())
+            controller.tick(); clock.advance(6 * 60_000L)
+            val acquired = clock.read().copy(wallMs = clock.wall - delay,
+                elapsedMs = clock.elapsed - delay)
+            val result = controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0,
+                acquired, clock.wall))
+            if (delay <= 120_000L) {
+                check(result == DiagnosticReason.NONE)
+                check(store.read().lastLocationCapturedMs == acquired.wallMs)
+            } else check(result == DiagnosticReason.STALE_FIX)
+        }
+    }
     test("v2 retains the signed anchor of a fix delivered after refresh") {
         val clock = FakeClock()
         val (policy, store) = engine(clock)
@@ -787,6 +809,32 @@ fun main() {
         check(labels.contains(ObservedHealthState.NETWORK_UNAVAILABLE))
         check(HealthDiagnosis.classify(HealthObservation(null, null, null, null, null, null), false) ==
             setOf(ObservedHealthState.UNKNOWN))
+    }
+    test("corporate GPS listener loss retries within an authorized window and retains pending events") {
+        val clock = FakeClock(); val (policy, store) = engine(clock)
+        policy.load(snap().copy(schemaVersion = 2, assignmentStartMs = start,
+            authorizedUntilMs = end + 3_600_000L, tzdbVersion = tzdb("America/Guatemala"),
+            ownership = "CORPORATE_MANAGED", trackingMode = "CONTINUOUS",
+            display = PolicyDisplay("Continuous", (1..7).toList(), "00:00", "00:00",
+                "America/Guatemala"), policy = snap().policy!!.copy(mdmContinuous = true)))
+        val runtime = FakeRuntime()
+        val controller = TrackingController(Identity(device, installation), clock, policy, store,
+            runtime, FakeHealth())
+        controller.tick()
+        check(runtime.running && store.read().session?.state == "RUNNING")
+        runtime.running = false; runtime.allowed = false
+        clock.advance(61_000)
+        controller.tick()
+        check(!runtime.running && store.read().pending.any { it.kind == RecordKind.SESSION &&
+            JSONObject(it.payload).optString("type") == "MISSED_START" })
+        val pendingBeforeRecovery = store.read().pending.map { it.id }.toSet()
+        runtime.allowed = true
+        clock.advance(61_000)
+        controller.tick()
+        check(runtime.running && store.read().session?.state == "RUNNING")
+        check(store.read().pending.map { it.id }.containsAll(pendingBeforeRecovery))
+        check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0,
+            clock.read(), clock.wall)) == DiagnosticReason.NONE)
     }
     test("policy replacement closes old session before applying new anchor") {
         val clock = FakeClock(); val (p, store) = engine(clock); p.load(snap())

@@ -43,6 +43,7 @@ interface OpenAlert {
   scheduled_session_id: string;
   reason_code: ContinuityReason;
   severity: ContinuitySeverity;
+  opened_at: Date;
   end_at: Date;
   device_status: string;
   binding_state: string;
@@ -233,9 +234,23 @@ export class GpsContinuityMonitor {
            AND a.policy_id=s.policy_id AND a.revision=s.revision
            AND a.assignment_version=s.assignment_version AND a.effective_range @> $1::timestamptz
          JOIN gps_policy p ON p.id=s.policy_id AND p.state='ACTIVE'
+         JOIN gps_policy_revision r ON r.policy_id=s.policy_id AND r.revision=s.revision
          LEFT JOIN gps_continuity_threshold t
            ON t.tenant_id=COALESCE(b.customer_id,o.tenant_id)
-         WHERE s.state='SCHEDULED' AND s.start_at<=$1 AND $1<s.end_at
+         WHERE (s.state='SCHEDULED' OR (s.state='MISSED' AND r.mdm_continuous
+           AND EXISTS (
+             SELECT 1 FROM gps_device_ownership g
+             WHERE g.device_id=d.id AND g.ownership='CORPORATE_MANAGED'
+               AND g.tracking_authorized AND g.valid_until>$1)
+           AND EXISTS (
+             SELECT 1 FROM gps_mdm_continuous_authorization c
+             JOIN mdm_inventory_device m ON m.provider=c.provider AND m.region=c.region
+               AND m.customer_id=c.customer_id AND m.mdm_device_id=c.mdm_device_id
+             WHERE c.device_id=d.id AND c.revoked_at IS NULL
+               AND m.geops_device_id=d.id AND m.status='managed'
+               AND m.platform='android' AND NOT m.removed)))
+           AND r.valid_from<=$1 AND $1<r.valid_until
+           AND s.start_at<=$1 AND $1<s.end_at
            AND (b.id IS NOT NULL OR (o.device_id IS NOT NULL
              AND i.activation_binding_id IS NULL
              AND NOT EXISTS (SELECT 1 FROM mdm_binding active
@@ -254,7 +269,7 @@ export class GpsContinuityMonitor {
       const current = new Set(windows.rows.map(identity));
       const open = await db.query<OpenAlert>(
         `SELECT a.id,a.tenant_id,a.device_id,a.mdm_binding_id,a.installation_id,a.scheduled_session_id,
-           a.reason_code,a.severity,
+           a.reason_code,a.severity,a.opened_at,
            s.end_at,d.status AS device_status,
            COALESCE(b.state,CASE WHEN o.device_id IS NOT NULL THEN 'ACTIVE' ELSE 'MISSING' END)
              AS binding_state
@@ -289,8 +304,28 @@ export class GpsContinuityMonitor {
       for (const window of windows.rows) {
         result.evaluated++;
         const evidence = await this.evidence(db, window, at);
-        const decision = inferContinuity(at, window, evidence);
+        let decision = inferContinuity(at, window, evidence);
         const prior = active.get(identity(window));
+        // A communication heartbeat or policy fetch cannot prove GPS capture
+        // resumed. Keep the capture episode until a newly captured position
+        // arrives after it opened (or until authorization legitimately ends).
+        if (
+          prior?.reason_code === 'CAPTURE_STALE' &&
+          (!evidence.last_position_captured_at ||
+            evidence.last_position_captured_at <= prior.opened_at)
+        ) {
+          const captureAge = seconds(at, evidence.last_position_captured_at ?? window.start_at);
+          decision = {
+            reason_code: 'CAPTURE_STALE',
+            severity: captureAge >= window.critical_after_s ? 'CRITICAL' : 'WARNING',
+            evidence_at: evidence.last_position_captured_at,
+            age_s: captureAge,
+            threshold_s:
+              captureAge >= window.critical_after_s
+                ? window.critical_after_s
+                : window.warning_after_s,
+          };
+        }
         if (!decision) {
           if (prior) {
             await this.resolve(db, prior, 'EVIDENCE_RECOVERED', at);
