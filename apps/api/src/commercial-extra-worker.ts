@@ -32,7 +32,15 @@ export interface CommercialTick {
   processed: number;
   failed: number;
   pending: number;
+  running: number;
+  done: number;
+  failed_terminal: number;
+  current_job_retries: number;
   oldest_pending_s: number;
+  scan_ms: number;
+  processing_ms: number;
+  last_evaluation_ms: number | null;
+  last_update_delay_s: number | null;
   backpressure: boolean;
 }
 
@@ -158,8 +166,10 @@ export class CommercialExtraWorker {
              next_attempt_at=CASE WHEN commercial_extra_visit_job.state='PENDING'
                THEN least(commercial_extra_visit_job.next_attempt_at,EXCLUDED.next_attempt_at)
                ELSE EXCLUDED.next_attempt_at END,
-             attempts=CASE WHEN commercial_extra_visit_job.state='FAILED' THEN 0
+             attempts=CASE WHEN commercial_extra_visit_job.state IN ('DONE','FAILED') THEN 0
                ELSE commercial_extra_visit_job.attempts END,
+             first_queued_at=CASE WHEN commercial_extra_visit_job.state IN ('DONE','FAILED')
+               THEN EXCLUDED.first_queued_at ELSE commercial_extra_visit_job.first_queued_at END,
              last_queued_at=now(),last_error_code=NULL`,
           [
             item.tenant,
@@ -240,6 +250,8 @@ export class CommercialExtraWorker {
            state=CASE WHEN generation=claimed_generation THEN 'DONE' ELSE 'PENDING' END,
            next_attempt_at=CASE WHEN generation=claimed_generation THEN next_attempt_at
              ELSE now()+make_interval(secs=>$5) END,
+           attempts=CASE WHEN generation=claimed_generation THEN attempts ELSE 0 END,
+           first_queued_at=CASE WHEN generation=claimed_generation THEN first_queued_at ELSE last_queued_at END,
            finished_at=now(),attempt_token=NULL,lease_until=NULL,last_error_code=NULL
          WHERE tenant_id=$1 AND agent_id=$2 AND local_date=$3 AND attempt_token=$4`,
         [job.tenant_id, job.agent_id, job.local_date, token, this.debounceSeconds],
@@ -262,20 +274,44 @@ export class CommercialExtraWorker {
     }
   }
 
-  async tick(): Promise<CommercialTick> {
-    const scanned = await this.scan();
+  async tick({ scanLimit = 500, jobLimit = 10 } = {}): Promise<CommercialTick> {
+    if (!Number.isInteger(jobLimit) || jobLimit < 1 || jobLimit > 10)
+      throw new Error('commercial_job_limit_invalid');
+    const scanStarted = performance.now();
+    const scanned = await this.scan(scanLimit);
+    const scanMs = performance.now() - scanStarted;
+    const processingStarted = performance.now();
     let processed = 0;
     let failed = 0;
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < jobLimit; i++) {
       const result = await this.processNext();
       if (!result) break;
       if (result === 'DONE') processed++;
       else failed++;
     }
     const queue = (
-      await this.pool.query<{ pending: string; oldest_s: string }>(
-        `SELECT count(*) FILTER(WHERE state='PENDING')::text AS pending,
-           coalesce(extract(epoch FROM now()-min(first_queued_at) FILTER(WHERE state='PENDING')),0)::text AS oldest_s
+      await this.pool.query<{
+        pending: number;
+        running: number;
+        done: number;
+        failed_terminal: number;
+        retries: number;
+        oldest_s: number;
+        evaluation_ms: number | null;
+        update_delay_s: number | null;
+      }>(
+        `WITH last_done AS (
+           SELECT first_queued_at,started_at,finished_at FROM commercial_extra_visit_job
+           WHERE state='DONE' AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1
+         )
+         SELECT count(*) FILTER(WHERE state='PENDING')::int AS pending,
+           count(*) FILTER(WHERE state='RUNNING')::int AS running,
+           count(*) FILTER(WHERE state='DONE')::int AS done,
+           count(*) FILTER(WHERE state='FAILED')::int AS failed_terminal,
+           coalesce(sum(greatest(attempts-1,0)),0)::int AS retries,
+           coalesce(extract(epoch FROM now()-min(first_queued_at) FILTER(WHERE state='PENDING')),0)::float AS oldest_s,
+           (SELECT extract(epoch FROM finished_at-started_at)::float*1000 FROM last_done) AS evaluation_ms,
+           (SELECT extract(epoch FROM finished_at-first_queued_at)::float FROM last_done) AS update_delay_s
          FROM commercial_extra_visit_job`,
       )
     ).rows[0];
@@ -285,7 +321,15 @@ export class CommercialExtraWorker {
       processed,
       failed,
       pending: Number(queue?.pending ?? 0),
+      running: queue?.running ?? 0,
+      done: queue?.done ?? 0,
+      failed_terminal: queue?.failed_terminal ?? 0,
+      current_job_retries: queue?.retries ?? 0,
       oldest_pending_s: Number(queue?.oldest_s ?? 0),
+      scan_ms: scanMs,
+      processing_ms: performance.now() - processingStarted,
+      last_evaluation_ms: queue?.evaluation_ms ?? null,
+      last_update_delay_s: queue?.update_delay_s ?? null,
       backpressure: scanned.backpressure,
     };
   }
