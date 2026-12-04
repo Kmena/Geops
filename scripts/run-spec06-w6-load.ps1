@@ -1,0 +1,70 @@
+# Run the signed GPS comparison, or the timed mixed soak, in isolated PostGIS.
+param([ValidateRange(1,10)][int]$Rounds = 2, [ValidateRange(0,14400)][int]$SoakSeconds = 0,
+  [ValidatePattern('^(1|10|25|50|100)(,(1|10|25|50|100))*$')][string]$Targets = '1,10,25,50,100',
+  [switch]$Resilience, [switch]$Tuned)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+$container = "geops-spec06-w6-load-$PID"
+$db = "geops_verify_$(Get-Date -Format 'yyyyMMddHHmmss')"
+$started = $false
+$variables = @('DATABASE_URL','GEOPS_DATA_MODE','GEOPS_COMMERCIAL_AUTO_EVALUATION','GEOPS_W6_PAIR_ROUNDS','GEOPS_W6_SOAK_SECONDS','GEOPS_W6_TARGETS','GEOPS_W6_TUNED')
+$previous = @{}
+foreach ($name in $variables) { $previous[$name] = [Environment]::GetEnvironmentVariable($name,'Process') }
+function Wait-Postgis {
+  for ($i=0; $i -lt 600; $i++) {
+    $PSNativeCommandUseErrorActionPreference = $false
+    docker exec $container pg_isready -h 127.0.0.1 -U postgres *> $null
+    if ($LASTEXITCODE -eq 0) { return }
+    Start-Sleep -Milliseconds 500
+  }
+  $PSNativeCommandUseErrorActionPreference = $false
+  docker logs --tail 24 $container
+  throw 'PostGIS startup timed out.'
+}
+Push-Location -LiteralPath $root
+try {
+  docker image inspect 'postgis/postgis:18-3.6' | Out-Null
+  $lifecycle = @()
+  if (-not $Resilience) { $lifecycle += '--rm' }
+  docker run @lifecycle --name $container --cpus 1 --memory 1g -e POSTGRES_PASSWORD=synthetic-only -e PGCTLTIMEOUT=300 -p '127.0.0.1::5432' -d 'postgis/postgis:18-3.6' | Out-Null
+  $started = $true
+  $port = $null
+  for ($i=0; $i -lt 20; $i++) {
+    $PSNativeCommandUseErrorActionPreference = $false
+    $address = (docker port $container '5432/tcp' 2>$null | Out-String).Trim()
+    $PSNativeCommandUseErrorActionPreference = $true
+    if ($address -match '^127\.0\.0\.1:([0-9]+)$') { $port = $Matches[1]; break }
+    Start-Sleep -Milliseconds 500
+  }
+  if (-not $port) { throw 'PostGIS loopback port missing.' }
+  Wait-Postgis
+  docker exec $container createdb -U postgres $db
+  $env:DATABASE_URL = "postgres://postgres:synthetic-only@127.0.0.1:${port}/$db"
+  $env:GEOPS_DATA_MODE = 'synthetic'
+  $env:GEOPS_COMMERCIAL_AUTO_EVALUATION = 'lab'
+  $env:GEOPS_W6_PAIR_ROUNDS = "$Rounds"
+  $env:GEOPS_W6_SOAK_SECONDS = "$SoakSeconds"
+  $env:GEOPS_W6_TARGETS = $Targets
+  $env:GEOPS_W6_TUNED = if ($Tuned) { '1' } else { '0' }
+  node --import tsx apps/api/test/client-catalog.integration.mjs
+  node --import tsx apps/api/test/spec06-r2-extra-visits.integration.mjs
+  if ($Resilience) {
+    node --import tsx apps/api/test/spec06-w6-worker-crash.mjs controller
+    docker restart $container | Out-Null
+    Wait-Postgis
+    $mapping = (docker port $container '5432/tcp' | Out-String).Trim()
+    if ($mapping -notmatch '^127\.0\.0\.1:([0-9]+)$') { throw 'Restarted PostgreSQL port unavailable.' }
+    $env:DATABASE_URL = "postgres://postgres:synthetic-only@127.0.0.1:$($Matches[1])/$db"
+    node --import tsx apps/api/test/spec06-w6-worker-crash.mjs after_postgres_restart
+  } else {
+    node --import tsx apps/api/test/spec06-w6-gps-load.mjs
+  }
+} finally {
+  foreach ($name in $variables) { [Environment]::SetEnvironmentVariable($name,$previous[$name],'Process') }
+  if ($started) {
+    if ($Resilience) { docker rm -f -v $container *> $null }
+    else { docker stop $container *> $null }
+  }
+  Pop-Location
+}
