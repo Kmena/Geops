@@ -22,3 +22,17 @@
 6. **Costos y carga (W5):** proveedor/volumen de teselas, umbrales de render y contrato de paginación/viewport comercial tras medir base. No introducir un endpoint sin revisión.
 
 La permanencia mínima de 10 minutos acumulados solicitada se representa desde `dwell_required_s` del snapshot de la visita. SPEC-03 permite valores por visita; la interfaz no fija 600 s para todos los clientes. Ausencia GPS no equivale a incumplimiento y posiciones fuera de ruta no se descartan.
+
+## Aprobación W1/W2 — 2026-12-04
+
+El responsable aprobó implementar W1 y W2 en el worktree de SPEC-06, sin W3 ni cambios de APK, API, MDM, bases o despliegue. Las decisiones siguientes reemplazan las preguntas visuales D-04 y parte de D-02 para esta fase; siguen siendo umbrales de presentación y no cambian alertas ni políticas GPS.
+
+| ID | Decisión autorizada | Alcance |
+| --- | --- | --- |
+| D-10 | Antigüedad desde `captured_at`: ≤120 s “Ubicación reciente”; >120–300 s “Ubicación desactualizada”; >300 s “Última ubicación conocida”. | Solo vista actual. El período histórico muestra inicio/fin y hora de captura, sin etiqueta de actualidad. Valores configurables en el módulo visual. |
+| D-11 | Azul continuo para puntos compatibles; >300 s de hueco entre capturas en la misma sesión produce enlace gris discontinuo; cambio de sesión no se conecta. | El enlace gris expresa intervalo sin evidencia continua, no un recorrido confirmado. Recepción tardía no crea hueco si las capturas son continuas. |
+| D-12 | Salto espacial incompatible corta el trazo sin enlace. | Guardia visual provisional de 50 m/s tomada del parámetro de laboratorio `dwell-pair-v1` de SPEC-03; no clasifica visita ni modifica evidencia. Revisar con datos de campo antes de operación. |
+| D-13 | Precisión ≥100 m usa el umbral visual `LOW_ACCURACY_M` existente; no se une como trazo confirmado. | Punto disponible en diagnóstico y tabla. No se reutiliza como umbral de verificación comercial. |
+| D-14 | Preferencias de capas se guardan en `localStorage` con versión y clave de usuario, sin posiciones ni coordenadas. | Si el almacenamiento falla se usan defaults. La vista GPS sigue funcionando sin datos comerciales. |
+
+W1/W2 conservarán Leaflet, el polling y el contrato de posiciones existentes. W3 sigue pendiente de autorización. El label “actual” no se usa: incluso ≤120 s es observación reciente, no transmisión continua probada.
