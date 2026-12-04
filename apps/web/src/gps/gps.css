@@ -1783,6 +1783,24 @@
   color: #526c78;
   font-variant-numeric: tabular-nums;
 }
+.gps-commercial-panel-controls > button {
+  min-height: 36px;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid #b6c8cf;
+  border-radius: 6px;
+  background: #fff;
+  color: #174d61;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.gps-commercial-panel-controls > button:hover {
+  background: #eaf5f5;
+}
+.gps-commercial-panel-controls > button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
 .gps-commercial-indicators {
   display: flex;
   flex-wrap: wrap;

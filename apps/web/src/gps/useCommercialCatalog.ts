@@ -1,22 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../api/client.js';
 import { loadCommercialCatalog, type CommercialCatalog } from './commercial-catalog.js';
-import { activeCatalogZone, mergeSelectedClientSites } from './commercial-model.js';
 
 export type CommercialCatalogStatus = 'loading' | 'ready' | 'empty' | 'forbidden' | 'error';
 
 export function useCommercialCatalog(userId?: string) {
   const [catalog, setCatalog] = useState<CommercialCatalog>({
     access: false,
-    clients: [],
     sites: [],
   });
   const [status, setStatus] = useState<CommercialCatalogStatus>('loading');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [detailError, setDetailError] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
   useEffect(() => {
+    void refreshToken;
+    setSelectedId(null);
+    setCatalog({ access: false, sites: [] });
     if (!userId) {
-      setCatalog({ access: false, clients: [], sites: [] });
       setStatus('forbidden');
       return;
     }
@@ -30,7 +29,7 @@ export function useCommercialCatalog(userId?: string) {
       })
       .catch((error) => {
         if (!current) return;
-        setCatalog({ access: false, clients: [], sites: [] });
+        setCatalog({ access: false, sites: [] });
         setStatus(
           error && typeof error === 'object' && 'status' in error && error.status === 403
             ? 'forbidden'
@@ -40,33 +39,10 @@ export function useCommercialCatalog(userId?: string) {
     return () => {
       current = false;
     };
-  }, [userId]);
+  }, [userId, refreshToken]);
 
-  const selectSite = useCallback(
-    async (siteId: string) => {
-      setSelectedId(siteId);
-      setDetailError(false);
-      const site = catalog.sites.find((item) => item.siteId === siteId);
-      const client = catalog.clients.find((item) => item.id === site?.clientId);
-      if (!site || !client) return;
-      try {
-        const response = await api.sites(client.id);
-        setCatalog((current) => ({
-          ...current,
-          sites: mergeSelectedClientSites(current.sites, client, response.items),
-        }));
-        const zones = await api.geofences(client.id, siteId);
-        const zone = activeCatalogZone(zones.items);
-        setCatalog((current) => ({
-          ...current,
-          sites: current.sites.map((item) => (item.siteId === siteId ? { ...item, zone } : item)),
-        }));
-      } catch {
-        setDetailError(true);
-      }
-    },
-    [catalog.clients, catalog.sites],
-  );
+  const selectSite = useCallback((siteId: string) => setSelectedId(siteId), []);
+  const refresh = useCallback(() => setRefreshToken((current) => current + 1), []);
 
-  return { catalog, status, selectedId, setSelectedId, selectSite, detailError };
+  return { catalog, status, selectedId, setSelectedId, selectSite, refresh, detailError: false };
 }

@@ -32,6 +32,7 @@ export function CommercialMapPanel({
   onSearch,
   visibleCount,
   selectionOutsideFilter,
+  onRefreshCatalog,
 }: {
   status: CommercialCatalogStatus;
   contextStatus: CommercialContextStatus;
@@ -45,6 +46,7 @@ export function CommercialMapPanel({
   onSearch: (search: string) => void;
   visibleCount: number;
   selectionOutsideFilter: boolean;
+  onRefreshCatalog?: () => void;
 }) {
   const indicators = selectedAssignmentId ? commercialIndicators(visits) : null;
   return (
@@ -108,6 +110,11 @@ export function CommercialMapPanel({
           {visibleCount} sedes visibles
           {selectionOutsideFilter ? ' · incluye la selección fuera del filtro' : ''}
         </span>
+        {onRefreshCatalog && (
+          <button type="button" onClick={onRefreshCatalog} disabled={status === 'loading'}>
+            Actualizar sedes
+          </button>
+        )}
       </div>
       {indicators && (
         <section

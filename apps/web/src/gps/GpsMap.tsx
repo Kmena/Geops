@@ -60,6 +60,7 @@ export function GpsMap({
     onSelect: (siteId: string) => void;
     onClose: () => void;
     detailError?: boolean;
+    onRefreshCatalog?: () => void;
     contextStatus?: CommercialContextStatus;
     routes?: CommercialRouteChoice[];
     selectedAssignmentId?: string | null;
@@ -276,6 +277,18 @@ export function GpsMap({
 
   useEffect(() => {
     if (!generation || !engine.current || !map.current || !commercialLayers.current) return;
+    if (!Number.isFinite(map.current.getZoom())) {
+      if (!filteredCommercialSites.length) return;
+      const bounds = engine.current.latLngBounds(
+        filteredCommercialSites.map((site) => [site.latitude, site.longitude]),
+      );
+      if (filteredCommercialSites.length === 1) {
+        const site = filteredCommercialSites[0];
+        if (site) map.current.setView([site.latitude, site.longitude], 15, { animate: false });
+      } else {
+        map.current.fitBounds(bounds, { padding: [48, 48], maxZoom: 15, animate: false });
+      }
+    }
     syncCommercialMapLayers(
       engine.current,
       map.current,
@@ -375,6 +388,9 @@ export function GpsMap({
           onSearch={setCommercialSearch}
           visibleCount={filteredCommercialSites.length}
           selectionOutsideFilter={commercialFilterResult.pinned}
+          {...(commercial.onRefreshCatalog
+            ? { onRefreshCatalog: commercial.onRefreshCatalog }
+            : {})}
         />
       )}
       <div className="gps-map-shell">

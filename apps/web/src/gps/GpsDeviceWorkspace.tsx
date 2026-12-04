@@ -879,6 +879,7 @@ export function GpsDeviceWorkspace() {
                   },
                   onClose: () => commercial.setSelectedId(null),
                   detailError: commercial.detailError,
+                  onRefreshCatalog: commercial.refresh,
                   contextStatus: commercialContext.status,
                   routes: commercialContext.routes,
                   selectedAssignmentId: commercialContext.selectedAssignmentId,

@@ -271,6 +271,23 @@ export interface CatalogSite {
   longitude: number;
 }
 
+export interface CatalogMapSite {
+  site_id: string;
+  client_id: string;
+  client_code: string;
+  client_name: string;
+  site_code: string;
+  site_name: string;
+  latitude: number;
+  longitude: number;
+  zone: {
+    revision: number;
+    latitude: number;
+    longitude: number;
+    radius_m: number;
+  } | null;
+}
+
 export interface CatalogGeofence {
   tenant_id: string;
   client_id: string;
@@ -1083,6 +1100,14 @@ export const api = {
   clients: (query: { q?: string; state?: string; cursor?: string; limit?: number } = {}) =>
     read<{ items: CatalogClient[]; next_cursor: string | null }>(
       `/v1/admin/clients?${new URLSearchParams(
+        Object.entries(query)
+          .filter(([, value]) => value !== undefined)
+          .map(([key, value]) => [key, String(value)]),
+      ).toString()}`,
+    ),
+  catalogMapSites: (query: { cursor?: string; limit?: number } = {}) =>
+    read<{ items: CatalogMapSite[]; next_cursor: string | null }>(
+      `/v1/admin/catalog-map/sites?${new URLSearchParams(
         Object.entries(query)
           .filter(([, value]) => value !== undefined)
           .map(([key, value]) => [key, String(value)]),
