@@ -1,0 +1,17 @@
+# SPEC-06 — Mapa y visualización comercial
+
+**Estado:** W0 documental. **Base auditada:** `84367b3` (`codex/mdm-diagnostics-wave0`). **Rama de trabajo:** `codex/spec06-map-ux-commercial-visualization`. **Fecha:** 2026-12-04.
+
+Esta especificación diseña una vista de supervisión que reúne el recorrido GPS y, cuando existen datos autorizados, clientes, rutas y resultados de visitas. No cambia captura, ingestión, evaluación, MDM ni datos operativos. W1–W7 requieren autorización propia.
+
+| Lectura | Documento |
+| --- | --- |
+| Alcance y resultado | [spec.md](spec.md) |
+| Evidencia del repositorio | [AUDIT.md](AUDIT.md) |
+| Requisitos MAP-001–015 | [requirements.md](requirements.md) |
+| Arquitectura y contratos | [design.md](design.md), [SDD.md](SDD.md), [data-contracts.md](data-contracts.md) |
+| Experiencia y wireframes | [ux-design.md](ux-design.md) |
+| Decisiones y rendimiento | [decisions.md](decisions.md), [performance-plan.md](performance-plan.md) |
+| Ejecución y verificación | [tasks.md](tasks.md), [test-plan.md](test-plan.md), [traceability.md](traceability.md), [rollout-rollback.md](rollout-rollback.md) |
+
+**Autoridad de los datos:** SPEC-03 tiene catálogo, rutas y dashboard implementados y probados localmente, pero los resultados de visita son provisionales y la validación física sigue pendiente. SPEC-05 integra GPS/MDM en laboratorio. Los puntos del KMZ no se vuelven clientes por aparecer en el mapa. Esta SPEC no afirma que la base auditada esté desplegada en el entorno de la prueba de campo.
