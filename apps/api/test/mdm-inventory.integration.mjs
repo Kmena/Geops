@@ -22,7 +22,7 @@ try {
     /^geops_verify_[0-9]+$/,
   );
   const applied = await applyMigrations(pool);
-  assert.equal(applied.length, 43);
+  assert.equal(applied.length, 44);
   assert.deepEqual(applied.slice(17), [
     '0018_mdm_inventory.sql',
     '0019_mdm_security.sql',
@@ -50,6 +50,7 @@ try {
     '0041_device_diagnostics.sql',
     '0042_mdm_policy_workflow.sql',
     '0043_spec06_commercial_workdays.sql',
+    '0044_spec06_commercial_queue.sql',
   ]);
   assert.equal(await checkReadiness(pool), true);
   const auth = new AdminAuthService(pool, {

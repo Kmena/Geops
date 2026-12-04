@@ -19,7 +19,7 @@ if (
 const pool = new pg.Pool({ connectionString: url, max: 8 });
 let app;
 try {
-  assert.equal((await applyMigrations(pool)).length, 43);
+  assert.equal((await applyMigrations(pool)).length, 44);
   const auth = new AdminAuthService(pool, {
     sessionKey: Buffer.alloc(32, 111),
     csrfKey: Buffer.alloc(32, 112),

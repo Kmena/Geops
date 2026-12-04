@@ -1,5 +1,5 @@
 # Disposable SPEC-06 R1 commercial regression. Never use an operational database.
-param([switch]$WithPerformance, [switch]$WithR2, [switch]$OnlyR2, [switch]$OnlyUpgrade, [switch]$OnlyMdm)
+param([switch]$WithPerformance, [switch]$WithR2, [switch]$WithW5, [switch]$OnlyR2, [switch]$OnlyUpgrade, [switch]$OnlyMdm)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec06-r1-$PID"
@@ -36,6 +36,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Could not create disposable verification database.' }
   $env:DATABASE_URL = "postgres://postgres:synthetic-only@127.0.0.1:$port/$database"
   $env:GEOPS_DATA_MODE = 'synthetic'
+  if ($WithW5) { $env:GEOPS_COMMERCIAL_AUTO_EVALUATION = 'lab' }
   if ($OnlyUpgrade) {
     & node --import tsx apps/api/test/spec06-r2-migration-upgrade.mjs
     if ($LASTEXITCODE -ne 0) { throw 'SPEC-06 R2 0042-to-0043 migration upgrade failed.' }
@@ -60,12 +61,16 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Integration failed: $test" }
   }
   Write-Output "SPEC-06 R1: $($tests.Count) PostGIS integration scripts passed in disposable $database."
-  if ($WithR2 -or $OnlyR2) {
+  if ($WithR2 -or $OnlyR2 -or $WithW5) {
     & node --import tsx apps/api/test/spec06-r2-extra-visits.integration.mjs
     if ($LASTEXITCODE -ne 0) { throw 'SPEC-06 R2 extra-visit integration failed.' }
     if ($WithPerformance) {
       & node --import tsx apps/api/test/spec06-r2-performance.mjs
       if ($LASTEXITCODE -ne 0) { throw 'SPEC-06 R2 SQL benchmark failed.' }
+    }
+    if ($WithW5) {
+      & node --import tsx apps/api/test/spec06-w5-worker.integration.mjs
+      if ($LASTEXITCODE -ne 0) { throw 'SPEC-06 W5 commercial worker integration failed.' }
     }
   }
   if ($WithPerformance) {
@@ -76,6 +81,7 @@ try {
 } finally {
   Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
   Remove-Item Env:GEOPS_DATA_MODE -ErrorAction SilentlyContinue
+  Remove-Item Env:GEOPS_COMMERCIAL_AUTO_EVALUATION -ErrorAction SilentlyContinue
   if ($started) { & docker stop $container *> $null }
   Pop-Location
 }

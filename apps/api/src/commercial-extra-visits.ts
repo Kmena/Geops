@@ -101,6 +101,37 @@ export class CommercialExtraVisitService {
     return rows.rows[0].tenant_id;
   }
 
+  private async queueWorkdayChange(
+    db: PoolClient,
+    tenant: string,
+    agent: string,
+    date: string,
+    start: string,
+    end: string,
+    actor: string,
+  ): Promise<void> {
+    if (
+      process.env.GEOPS_COMMERCIAL_AUTO_EVALUATION !== 'lab' ||
+      process.env.GEOPS_DATA_MODE !== 'synthetic'
+    )
+      return;
+    const database = (await db.query<{ name: string }>('SELECT current_database() AS name')).rows[0]
+      ?.name;
+    if (!/^geops_verify_[0-9]+$/.test(database ?? '')) return;
+    await db.query(
+      `INSERT INTO commercial_extra_visit_job
+       (tenant_id,agent_id,local_date,site_ids,dirty_from,dirty_to,requested_by,next_attempt_at)
+       VALUES($1,$2,$3,NULL,$4,$5,$6,now())
+       ON CONFLICT(tenant_id,agent_id,local_date) DO UPDATE SET
+         site_ids=NULL,dirty_from=least(commercial_extra_visit_job.dirty_from,EXCLUDED.dirty_from),
+         dirty_to=greatest(commercial_extra_visit_job.dirty_to,EXCLUDED.dirty_to),
+         state=CASE WHEN commercial_extra_visit_job.state='RUNNING' THEN 'RUNNING' ELSE 'PENDING' END,
+         generation=commercial_extra_visit_job.generation+1,next_attempt_at=now(),
+         attempts=0,last_queued_at=now(),last_error_code=NULL`,
+      [tenant, agent, date, start, end, actor],
+    );
+  }
+
   async createWorkday(actor: string, input: unknown) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw bad();
     const body = input as Record<string, unknown>;
@@ -153,6 +184,7 @@ export class CommercialExtraVisitService {
         correlationId: randomUUID(),
         metadata: { tenant_id: tenant, agent_id: agent, workday_id: id },
       });
+      await this.queueWorkdayChange(db, tenant, agent, date, start, end, actor);
       await db.query('COMMIT');
       return inserted.rows[0];
     } catch (error) {
@@ -181,7 +213,8 @@ export class CommercialExtraVisitService {
       const tenant = await this.tenant(db, actor, 'visit.schedule.write');
       const rows = await db.query(
         `UPDATE commercial_workday_window SET state='REVOKED',revoked_by=$3,revoked_at=now(),revoke_reason=$4
-         WHERE tenant_id=$1 AND id=$2 AND state='ACTIVE' RETURNING id,state`,
+         WHERE tenant_id=$1 AND id=$2 AND state='ACTIVE'
+         RETURNING id,state,agent_id,local_date::text,starts_at,ends_at`,
         [tenant, id, actor, why],
       );
       if (!rows.rows[0]) throw new ApiError(404, 'workday_not_found', 'Not found');
@@ -193,6 +226,16 @@ export class CommercialExtraVisitService {
         correlationId: randomUUID(),
         metadata: { tenant_id: tenant, workday_id: id },
       });
+      const changed = rows.rows[0];
+      await this.queueWorkdayChange(
+        db,
+        tenant,
+        changed.agent_id,
+        changed.local_date,
+        iso(changed.starts_at),
+        iso(changed.ends_at),
+        actor,
+      );
       await db.query('COMMIT');
       return rows.rows[0];
     } catch (error) {
@@ -221,13 +264,21 @@ export class CommercialExtraVisitService {
     }
   }
 
-  async recompute(actor: string, input: unknown) {
+  async recompute(actor: string, input: unknown, affectedSiteIds?: string[]) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw bad();
     const body = input as Record<string, unknown>;
     if (Object.keys(body).sort().join(',') !== 'agent_id,local_date,reason') throw bad();
     const agent = validId(body.agent_id),
       date = validDate(body.local_date),
       why = reason(body.reason);
+    if (
+      affectedSiteIds !== undefined &&
+      (!Array.isArray(affectedSiteIds) ||
+        affectedSiteIds.length < 1 ||
+        affectedSiteIds.length > 200 ||
+        affectedSiteIds.some((id) => !UUID.test(id)))
+    )
+      throw bad();
     const db = await this.pool.connect();
     try {
       await db.query('BEGIN');
@@ -246,6 +297,11 @@ export class CommercialExtraVisitService {
       const firstWindow = windows[0];
       const lastWindow = windows.at(-1);
       if (!firstWindow || !lastWindow) {
+        await db.query(
+          `DELETE FROM commercial_extra_visit_current
+           WHERE tenant_id=$1 AND agent_id=$2 AND local_date=$3`,
+          [tenant, agent, date],
+        );
         await db.query('COMMIT');
         return {
           agent_id: agent,
@@ -285,6 +341,7 @@ export class CommercialExtraVisitService {
          FROM latest g JOIN client_site s ON s.id=g.site_id AND s.tenant_id=$1 AND s.state='ACTIVE'
          JOIN client c ON c.id=g.client_id AND c.tenant_id=$1 AND c.state='ACTIVE'
          WHERE g.state='ACTIVE'
+           AND ($5::uuid[] IS NULL OR g.site_id=ANY($5::uuid[]))
            AND NOT EXISTS (SELECT 1 FROM assignment_visit v JOIN route_assignment a
              ON a.tenant_id=v.tenant_id AND a.id=v.assignment_id
              WHERE v.tenant_id=$1 AND v.site_id=g.site_id AND a.agent_id=$2 AND a.state='PLANNED'
@@ -296,11 +353,19 @@ export class CommercialExtraVisitService {
              WHERE p.tenant_id=$1 AND p.captured_at>=$3 AND p.captured_at<$4
                AND ST_DWithin(p.geom,g.center,g.radius_m))
          ORDER BY g.site_id LIMIT 201`,
-          [tenant, agent, minAt, maxAt],
+          [tenant, agent, minAt, maxAt, affectedSiteIds ?? null],
         )
       ).rows;
       if (candidates.length > 200)
         throw new ApiError(422, 'evaluation_candidate_limit', 'Invalid request');
+      const candidateIds = candidates.map((item) => item.site_id);
+      await db.query(
+        `DELETE FROM commercial_extra_visit_current
+         WHERE tenant_id=$1 AND agent_id=$2 AND local_date=$3
+           AND ($4::uuid[] IS NULL OR site_id=ANY($4::uuid[]))
+           AND NOT (site_id=ANY($5::uuid[]))`,
+        [tenant, agent, date, affectedSiteIds ?? null, candidateIds],
+      );
       if (!candidates.length) {
         await db.query('COMMIT');
         return {
@@ -311,7 +376,6 @@ export class CommercialExtraVisitService {
           unchanged: 0,
         };
       }
-      const candidateIds = candidates.map((item) => item.site_id);
       const rows = (
         await db.query<PairRow>(
           `WITH fixes AS (
