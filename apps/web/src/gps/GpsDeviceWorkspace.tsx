@@ -188,12 +188,15 @@ export function GpsDeviceWorkspace() {
       projectCommercialMapSites(
         commercial.catalog.sites,
         commercialContext.selectedVisits,
-        commercialContext.selectedAssignmentId !== null,
+        commercialContext.selectedAssignmentId !== null || commercialContext.assignmentState === 'NONE',
+        commercialContext.extraVisits,
       ),
     [
       commercial.catalog.sites,
       commercialContext.selectedVisits,
+      commercialContext.extraVisits,
       commercialContext.selectedAssignmentId,
+      commercialContext.assignmentState,
     ],
   );
   const positions = useMemo(() => sortAndDedupe(visible?.items ?? []), [visible]);
@@ -885,6 +888,8 @@ export function GpsDeviceWorkspace() {
                   selectedAssignmentId: commercialContext.selectedAssignmentId,
                   onRouteSelect: commercialContext.setSelectedAssignmentId,
                   routeVisits: commercialContext.selectedVisits,
+                  extraVisits: commercialContext.extraVisits,
+                  workdayState: commercialContext.workdayState,
                 }}
               />
               {visible && !positions.length && !positionLoading && !positionError && (

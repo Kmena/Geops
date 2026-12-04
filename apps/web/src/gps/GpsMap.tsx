@@ -24,7 +24,7 @@ import {
   type CommercialMapSite,
 } from './commercial-visit.js';
 import type { CommercialContextStatus, CommercialRouteChoice } from './useCommercialContext.js';
-import type { ComplianceVisit } from '../api/client.js';
+import type { ComplianceVisit, CommercialExtraVisit } from '../api/client.js';
 import type { CommercialCatalogStatus } from './useCommercialCatalog.js';
 import {
   clearMapPreferences,
@@ -66,6 +66,8 @@ export function GpsMap({
     selectedAssignmentId?: string | null;
     onRouteSelect?: (assignmentId: string) => void;
     routeVisits?: ComplianceVisit[];
+    extraVisits?: CommercialExtraVisit[];
+    workdayState?: 'AUTHORIZED'|'MISSING'|'UNKNOWN';
   };
 }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -382,6 +384,8 @@ export function GpsMap({
           selectedAssignmentId={commercial.selectedAssignmentId ?? null}
           onRouteSelect={commercial.onRouteSelect ?? (() => {})}
           visits={commercial.routeVisits ?? []}
+          extraVisits={commercial.extraVisits ?? []}
+          workdayState={commercial.workdayState ?? 'UNKNOWN'}
           filter={commercialFilter}
           onFilter={setCommercialFilter}
           search={commercialSearch}

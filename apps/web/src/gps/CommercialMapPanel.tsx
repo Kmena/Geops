@@ -5,7 +5,7 @@ import {
   type CommercialFilter,
   type CommercialMapSite,
 } from './commercial-visit.js';
-import type { ComplianceVisit } from '../api/client.js';
+import type { ComplianceVisit, CommercialExtraVisit } from '../api/client.js';
 
 const filters: Array<[CommercialFilter, string]> = [
   ['all', 'Todos los clientes'],
@@ -26,6 +26,8 @@ export function CommercialMapPanel({
   selectedAssignmentId,
   onRouteSelect,
   visits,
+  extraVisits,
+  workdayState,
   filter,
   onFilter,
   search,
@@ -40,6 +42,8 @@ export function CommercialMapPanel({
   selectedAssignmentId: string | null;
   onRouteSelect: (id: string) => void;
   visits: ComplianceVisit[];
+  extraVisits: CommercialExtraVisit[];
+  workdayState: 'AUTHORIZED'|'MISSING'|'UNKNOWN';
   filter: CommercialFilter;
   onFilter: (filter: CommercialFilter) => void;
   search: string;
@@ -48,7 +52,7 @@ export function CommercialMapPanel({
   selectionOutsideFilter: boolean;
   onRefreshCatalog?: () => void;
 }) {
-  const indicators = selectedAssignmentId ? commercialIndicators(visits) : null;
+  const indicators = selectedAssignmentId || extraVisits.length ? commercialIndicators(visits) : null;
   return (
     <section className="gps-commercial-panel" aria-label="Contexto y filtros comerciales">
       <div className="gps-commercial-panel-head">
@@ -66,6 +70,19 @@ export function CommercialMapPanel({
         {contextStatus === 'no-route' && (
           <span role="status">Sin ruta vinculada verificable para este dispositivo y período.</span>
         )}
+        {workdayState === 'MISSING' && (
+          <span role="status">Sin jornada comercial autorizada verificable para este período.</span>
+        )}
+      </div>
+      <div className="gps-commercial-key" aria-label="Leyenda de visitas comerciales">
+        <span className="is-verified">Verificada</span>
+        <span className="is-pending">Pendiente</span>
+        <span className="is-missed">Incumplimiento definitivo</span>
+        <span className="is-not-assigned">Fuera de ruta</span>
+        <span className="is-off-route-verified">Adicional verificada</span>
+        <span className="is-unverifiable">No verificable</span>
+        <span className="is-unknown">Desconocida</span>
+        <small>Borde discontinuo: provisional</small>
       </div>
       <div className="gps-commercial-panel-controls">
         <label>
@@ -138,7 +155,7 @@ export function CommercialMapPanel({
             <b>{indicators.unverifiable}</b> no verificables
           </span>
           <span>
-            <b>{indicators.offRoute}</b> fuera de ruta
+            <b>{new Set(extraVisits.map((item) => item.site_id)).size}</b> sedes visitadas fuera de ruta
           </span>
         </section>
       )}
@@ -172,6 +189,30 @@ export function CommercialDetailCard({
   detailError?: boolean;
 }) {
   const visit = site.visit;
+  const extra = site.extraVisit;
+  if (extra) return (
+    <aside className="gps-commercial-card" aria-label="Detalle de visita adicional">
+      <div className="gps-commercial-card-head">
+        <div><small>VISITA ADICIONAL · FUERA DE RUTA</small><strong>{site.clientName}</strong></div>
+        <button type="button" onClick={onClose} aria-label="Cerrar detalle">×</button>
+      </div>
+      <p>{site.siteName} · {site.siteCode}</p>
+      <div className="gps-commercial-state is-off-route-verified">
+        Visita adicional verificada{extra.provisional ? ' · Provisional' : ' · Definitiva'}
+      </div>
+      <dl>
+        <div><dt>Vendedor</dt><dd>{extra.agent_name}</dd></div>
+        <div><dt>Fecha comercial</dt><dd>{extra.local_date}</dd></div>
+        <div><dt>Jornada autorizada</dt><dd>{date(extra.starts_at,extra.time_zone)} – {date(extra.ends_at,extra.time_zone)}</dd></div>
+        <div><dt>Primera entrada acreditada</dt><dd>{date(extra.first_qualified_at,extra.time_zone)}</dd></div>
+        <div><dt>Última salida acreditada</dt><dd>{date(extra.last_qualified_at,extra.time_zone)}</dd></div>
+        <div><dt>Permanencia acumulada</dt><dd>{Math.round(extra.credited_s/60)} min</dd></div>
+        <div><dt>Permanencia requerida</dt><dd>{Math.round(extra.required_s/60)} min</dd></div>
+        <div><dt>Estado de evidencia</dt><dd>{extra.evidence_state} · {extra.device_ids.length} dispositivo(s) autorizado(s)</dd></div>
+        <div><dt>Última actualización</dt><dd>{date(extra.evaluated_at,extra.time_zone)}</dd></div>
+      </dl>
+    </aside>
+  );
   return (
     <aside className="gps-commercial-card" aria-label="Detalle de establecimiento">
       <div className="gps-commercial-card-head">

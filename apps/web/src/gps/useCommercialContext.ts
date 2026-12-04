@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api, type ComplianceVisit } from '../api/client.js';
+import { api, type ComplianceVisit, type CommercialExtraVisit } from '../api/client.js';
 import type { Period } from './tracking-model.js';
 import { matchingDeviceAgent, visitsForDeviceAndPeriod } from './commercial-visit.js';
 
@@ -38,6 +38,9 @@ export function useCommercialContext(
 ) {
   const [status, setStatus] = useState<CommercialContextStatus>('idle');
   const [visits, setVisits] = useState<ComplianceVisit[]>([]);
+  const [extraVisits, setExtraVisits] = useState<CommercialExtraVisit[]>([]);
+  const [assignmentState, setAssignmentState] = useState<'ASSIGNED'|'NONE'|'UNKNOWN'>('UNKNOWN');
+  const [workdayState, setWorkdayState] = useState<'AUTHORIZED'|'MISSING'|'UNKNOWN'>('UNKNOWN');
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
   const from = period?.from ?? '';
   const to = period?.to ?? '';
@@ -45,22 +48,33 @@ export function useCommercialContext(
     if (!userId || !deviceId || !from || !to) {
       setStatus('idle');
       setVisits([]);
+      setExtraVisits([]);
+      setAssignmentState('UNKNOWN');
+      setWorkdayState('UNKNOWN');
       return;
     }
     let current = true;
     setStatus('loading');
     setVisits([]);
+    setExtraVisits([]);
+    setAssignmentState('UNKNOWN');
+    setWorkdayState('UNKNOWN');
     setSelectedAssignmentId(null);
     const dates = {
       from: civilDate(from, zone),
       to: civilDate(new Date(Date.parse(to) - 1).toISOString(), zone),
     };
     void (async () => {
+      const extras = await api.commercialExtraVisits({device_id:deviceId,from,to});
+      if (!current) return;
+      setExtraVisits(extras.items);
+      setAssignmentState(extras.assignment_state);
+      setWorkdayState(extras.workday_state);
       const discovery = await api.compliance({ ...dates, limit: '100', offset: '0' });
       if (!current) return;
       const agentId = matchingDeviceAgent(discovery, deviceId);
       if (!agentId) {
-        setStatus('no-route');
+        setStatus(extras.items.length ? 'ready' : 'no-route');
         return;
       }
       const collected: ComplianceVisit[] = [];
@@ -82,7 +96,7 @@ export function useCommercialContext(
       }
       const matched = visitsForDeviceAndPeriod(collected, deviceId, { from, to });
       setVisits(matched);
-      setStatus(matched.length ? 'ready' : 'no-route');
+      setStatus(matched.length || extras.items.length ? 'ready' : 'no-route');
     })().catch((error: unknown) => {
       if (!current) return;
       setStatus(
@@ -122,6 +136,9 @@ export function useCommercialContext(
     status,
     routes,
     selectedVisits,
+    extraVisits,
+    assignmentState,
+    workdayState,
     selectedAssignmentId: activeAssignmentId,
     setSelectedAssignmentId,
   };

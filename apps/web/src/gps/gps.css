@@ -1818,6 +1818,29 @@
 .gps-commercial-panel small {
   color: #526c78;
 }
+.gps-commercial-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.gps-commercial-key span::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+  background: var(--map-client-unknown);
+}
+.gps-commercial-key .is-verified { --map-client-unknown: var(--map-verified); }
+.gps-commercial-key .is-pending { --map-client-unknown: var(--map-pending); }
+.gps-commercial-key .is-missed { --map-client-unknown: var(--map-missed); }
+.gps-commercial-key .is-not-assigned { --map-client-unknown: var(--map-unassigned); }
+.gps-commercial-key .is-off-route-verified { --map-client-unknown: var(--map-off-route); }
+.gps-commercial-key .is-unverifiable { --map-client-unknown: var(--map-unverifiable); }
 .gps-commercial-pin {
   background: transparent;
   border: 0;
@@ -1849,6 +1872,9 @@
 }
 .gps-commercial-pin.is-off-route-verified {
   --map-client-unknown: var(--map-off-route);
+}
+.gps-commercial-pin.is-provisional .gps-commercial-pin-core {
+  border-style: dashed;
 }
 .gps-commercial-pin.is-unverifiable {
   --map-client-unknown: var(--map-unverifiable);

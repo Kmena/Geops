@@ -1,4 +1,4 @@
-import type { CompliancePage, ComplianceVisit } from '../api/client.js';
+import type { CompliancePage, ComplianceVisit, CommercialExtraVisit } from '../api/client.js';
 import type { Period } from './tracking-model.js';
 import { validCommercialCoordinate, type CommercialSite } from './commercial-model.js';
 
@@ -19,6 +19,7 @@ export interface CommercialMapSite extends CommercialSite {
   assignmentState: CommercialAssignmentState;
   provisional: boolean;
   visit: ComplianceVisit | null;
+  extraVisit?: CommercialExtraVisit | null;
 }
 
 export function visitVisualState(
@@ -105,6 +106,7 @@ export function projectCommercialMapSites(
   catalog: CommercialSite[],
   visits: ComplianceVisit[],
   routeSelected: boolean,
+  extraVisits: CommercialExtraVisit[] = [],
 ): CommercialMapSite[] {
   const sites = new Map<string, CommercialMapSite>();
   for (const site of catalog)
@@ -116,6 +118,7 @@ export function projectCommercialMapSites(
       assignmentState: routeSelected ? 'NOT_ASSIGNED' : 'UNKNOWN',
       provisional: false,
       visit: null,
+      extraVisit: null,
     });
   for (const visit of visits) {
     if (!validCommercialCoordinate(visit.latitude, visit.longitude)) continue;
@@ -144,6 +147,22 @@ export function projectCommercialMapSites(
       assigned,
       assignmentState: assigned ? 'ASSIGNED' : 'NOT_ASSIGNED',
       visit,
+      extraVisit: null,
+    });
+  }
+  for (const extra of extraVisits) {
+    if (!validCommercialCoordinate(extra.latitude,extra.longitude)) continue;
+    const previous=sites.get(extra.site_id);
+    if (previous?.assigned) continue;
+    sites.set(extra.site_id,{
+      siteId:extra.site_id,clientId:extra.client_id,clientCode:extra.client_code,
+      clientName:extra.client_name,siteCode:extra.site_code,siteName:extra.site_name,
+      latitude:extra.latitude,longitude:extra.longitude,
+      zone:{latitude:extra.latitude,longitude:extra.longitude,radiusM:extra.radius_m,
+        revision:extra.geofence_revision,source:'visit'},
+      visualState:'OFF_ROUTE_VERIFIED',stateLabel:'Visita adicional verificada',
+      assigned:false,assignmentState:'NOT_ASSIGNED',provisional:extra.provisional,
+      visit:null,extraVisit:extra,
     });
   }
   return [...sites.values()];

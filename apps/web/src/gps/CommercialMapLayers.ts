@@ -45,6 +45,7 @@ function pinIcon(
   showName: string,
   state: CommercialVisualState,
   assigned: boolean,
+  provisional: boolean,
 ): Leaflet.DivIcon {
   const cluster = count > 1;
   const safeName = showName
@@ -53,7 +54,7 @@ function pinIcon(
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
   return L.divIcon({
-    className: `gps-commercial-pin is-${state.toLowerCase().replaceAll('_', '-')}${cluster ? ' is-cluster' : ''}${selected ? ' is-selected' : ''}${assigned ? ' is-assigned' : ' is-unassigned'}`,
+    className: `gps-commercial-pin is-${state.toLowerCase().replaceAll('_', '-')}${cluster ? ' is-cluster' : ''}${selected ? ' is-selected' : ''}${assigned ? ' is-assigned' : ' is-unassigned'}${provisional ? ' is-provisional' : ''}`,
     html: `<span class="gps-commercial-pin-core" aria-hidden="true">${cluster ? count : glyphs[state]}</span>${safeName ? `<span class="gps-commercial-pin-name">${safeName}</span>` : ''}`,
     iconSize: [cluster ? 36 : 28, cluster ? 36 : 28],
     iconAnchor: [cluster ? 18 : 14, cluster ? 18 : 14],
@@ -92,18 +93,19 @@ export function syncCommercialMapLayers(
     const name = only && visible.names ? only.clientName : '';
     const state = (only as CommercialMapSite | null)?.visualState ?? 'UNKNOWN';
     const assigned = (only as CommercialMapSite | null)?.assigned ?? false;
-    const signature = `${cluster.sites.map((site) => `${site.siteId}:${(site as CommercialMapSite).visualState}`).join('|')}|${selected}|${name}|${assigned}`;
+    const provisional = (only as CommercialMapSite | null)?.provisional ?? false;
+    const signature = `${cluster.sites.map((site) => `${site.siteId}:${(site as CommercialMapSite).visualState}:${(site as CommercialMapSite).provisional}`).join('|')}|${selected}|${name}|${assigned}`;
     seen.add(key);
     const existing = layers.markers.get(key);
     if (existing) {
       existing.marker.setLatLng([cluster.latitude, cluster.longitude]);
       if (existing.signature !== signature) {
-        existing.marker.setIcon(pinIcon(L, cluster.sites.length, selected, name, state, assigned));
+        existing.marker.setIcon(pinIcon(L, cluster.sites.length, selected, name, state, assigned, provisional));
         existing.signature = signature;
       }
     } else {
       const marker = L.marker([cluster.latitude, cluster.longitude], {
-        icon: pinIcon(L, cluster.sites.length, selected, name, state, assigned),
+        icon: pinIcon(L, cluster.sites.length, selected, name, state, assigned, provisional),
         keyboard: true,
         title: only
           ? `${only.clientName}${only.siteName ? ` · ${only.siteName}` : ''}`
