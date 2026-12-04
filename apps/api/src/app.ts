@@ -49,6 +49,8 @@ import { registerKmzConfirmationRoutes } from './kmz/confirmation-routes.js';
 import type { KmzConfirmationService } from './kmz/confirmation.js';
 import { registerClientCatalogRoutes } from './client-catalog-routes.js';
 import type { ClientCatalogService } from './client-catalog.js';
+import type { CommercialExtraVisitService } from './commercial-extra-visits.js';
+import { registerCommercialExtraVisitRoutes } from './commercial-extra-visit-routes.js';
 import { registerGeocodingRoutes } from './geocoding-routes.js';
 import type { GeocodingSearchService } from './geocoding-search.js';
 import { registerRouteCatalogRoutes } from './route-catalog-routes.js';
@@ -91,6 +93,7 @@ export interface AppOptions {
   gpsAdministration?: GpsAdministrationService;
   gpsContinuity?: GpsContinuityMonitor;
   clientCatalog?: ClientCatalogService;
+  commercialExtraVisits?: CommercialExtraVisitService;
   geocoding?: GeocodingSearchService;
   routeCatalog?: RouteCatalogService;
   visitSchedule?: VisitScheduleService;
@@ -159,6 +162,8 @@ export function createApp(options: AppOptions): FastifyInstance {
       registerGpsContinuityRoutes(app, options.adminAuth, options.gpsContinuity);
     if (options.clientCatalog)
       registerClientCatalogRoutes(app, options.adminAuth, options.clientCatalog);
+    if (options.commercialExtraVisits)
+      registerCommercialExtraVisitRoutes(app, options.adminAuth, options.commercialExtraVisits);
     if (options.geocoding) registerGeocodingRoutes(app, options.adminAuth, options.geocoding);
     if (options.routeCatalog)
       registerRouteCatalogRoutes(app, options.adminAuth, options.routeCatalog);

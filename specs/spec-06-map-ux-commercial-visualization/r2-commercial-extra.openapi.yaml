@@ -1,0 +1,152 @@
+openapi: 3.1.0
+info:
+  title: GEOPS SPEC-06 R2 commercial workdays and extra visits
+  version: 0.1.0-lab
+  description: Contratos aditivos; la visita comercial no modifica la ruta ni la captura GPS.
+paths:
+  /v1/admin/commercial-workdays:
+    get:
+      operationId: listCommercialWorkdays
+      summary: Consultar intervalos de jornada, incluidas revocaciones
+      description: Requiere tenant y visit.schedule.read.
+      security: [{adminCookie: []}]
+      parameters:
+        - {name: agent_id, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: local_date, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200': {description: Intervalos explícitos autorizados o lista vacía.}
+        '403': {description: Sin permiso o tenant.}
+    post:
+      operationId: createCommercialWorkday
+      summary: Autorizar un intervalo de jornada comercial
+      description: Requiere tenant, visit.schedule.write y CSRF. Inicio inclusivo, fin exclusivo. No acepta horarios por defecto.
+      security: [{adminCookie: [], csrfHeader: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WorkdayInput'}
+      responses:
+        '200': {description: Intervalo autorizado.}
+        '403': {description: Sin permiso o tenant.}
+        '422': {description: 'Intervalo, fecha o zona inválida.'}
+  /v1/admin/commercial-workdays/{id}/revoke:
+    post:
+      operationId: revokeCommercialWorkday
+      summary: Revocar un intervalo conservando su historia
+      security: [{adminCookie: [], csrfHeader: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties: {reason: {type: string, minLength: 8, maxLength: 240}}
+      responses:
+        '200': {description: Intervalo revocado.}
+        '403': {description: Sin permiso o tenant.}
+        '404': {description: Intervalo no encontrado.}
+  /v1/admin/commercial-extra-visits/recompute:
+    post:
+      operationId: recomputeCommercialExtraVisits
+      summary: Reconciliar evidencia comercial por vendedor y fecha
+      description: Requiere visit.evaluation.recompute. Sin jornada verificable devuelve workday_source MISSING y no acredita.
+      security: [{adminCookie: [], csrfHeader: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [agent_id, local_date, reason]
+              additionalProperties: false
+              properties:
+                agent_id: {type: string, format: uuid}
+                local_date: {type: string, format: date}
+                reason: {type: string, minLength: 8, maxLength: 240}
+      responses:
+        '200': {description: Reconciliación creada o sin cambios.}
+        '403': {description: Sin permiso o tenant.}
+        '409': {description: Algoritmo comercial no aprobado para este entorno.}
+        '422': {description: Límite de candidatos o evidencia excedido.}
+  /v1/admin/commercial-extra-visits:
+    get:
+      operationId: listVerifiedCommercialExtraSites
+      summary: Proyección conservadora de sedes con visita adicional verificada
+      description: Requiere visit.result.read y visit.device.read. Solo COMPLETED; no expresa cantidad de eventos ni ventas.
+      security: [{adminCookie: []}]
+      parameters:
+        - {name: device_id, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: from, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: Sedes adicionales verificadas para el dispositivo y período autorizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total_sites, agent_id, assignment_state, workday_state]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/CommercialExtraVisit'}}
+                  total_sites: {type: integer, minimum: 0}
+                  agent_id: {type: [string, 'null'], format: uuid}
+                  assignment_state: {enum: [ASSIGNED, NONE, UNKNOWN]}
+                  workday_state: {enum: [AUTHORIZED, MISSING, UNKNOWN]}
+        '403': {description: Sin permiso o tenant.}
+        '422': {description: Período inválido o mayor de 32 días.}
+components:
+  securitySchemes:
+    adminCookie: {type: apiKey, in: cookie, name: geops_admin}
+    csrfHeader: {type: apiKey, in: header, name: x-csrf-token}
+  schemas:
+    WorkdayInput:
+      type: object
+      additionalProperties: false
+      required: [agent_id, local_date, time_zone, starts_at, ends_at, reason]
+      properties:
+        agent_id: {type: string, format: uuid}
+        local_date: {type: string, format: date}
+        time_zone: {type: string, example: America/Guatemala}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        reason: {type: string, minLength: 8, maxLength: 240}
+    CommercialExtraVisit:
+      type: object
+      description: Una presencia conservadora por vendedor, sede y fecha comercial.
+      required: [evaluation_id, agent_id, agent_name, local_date, site_id, client_id, client_code, client_name, site_code, site_name, latitude, longitude, radius_m, geofence_revision, status, provisional, credited_s, required_s, starts_at, ends_at, time_zone, workday_id, device_ids, visit_type, assignment_state, evidence_state]
+      properties:
+        evaluation_id: {type: string, format: uuid}
+        agent_id: {type: string, format: uuid}
+        agent_name: {type: string}
+        local_date: {type: string, format: date}
+        site_id: {type: string, format: uuid}
+        client_id: {type: string, format: uuid}
+        client_code: {type: string}
+        client_name: {type: string}
+        site_code: {type: string}
+        site_name: {type: string}
+        latitude: {type: number}
+        longitude: {type: number}
+        radius_m: {type: number}
+        geofence_revision: {type: integer}
+        status: {const: COMPLETED}
+        provisional: {type: boolean}
+        credited_s: {type: integer, minimum: 600}
+        required_s: {const: 600}
+        first_qualified_at: {type: [string, 'null'], format: date-time}
+        last_qualified_at: {type: [string, 'null'], format: date-time}
+        evaluated_at: {type: string, format: date-time}
+        source_watermark: {type: [string, 'null'], format: date-time}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        time_zone: {type: string}
+        workday_id: {type: string, format: uuid}
+        device_ids: {type: array, items: {type: string, format: uuid}}
+        visit_type: {const: ADDITIONAL}
+        assignment_state: {const: NOT_ASSIGNED}
+        evidence_state: {const: QUALIFIED}

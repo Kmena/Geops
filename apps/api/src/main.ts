@@ -23,6 +23,7 @@ import { GpsScheduler } from './gps-scheduler.js';
 import { VisitEvaluationScheduler } from './visit-evaluation-scheduler.js';
 import { GpsContinuityMonitor } from './gps-continuity-monitor.js';
 import { ClientCatalogService } from './client-catalog.js';
+import { CommercialExtraVisitService } from './commercial-extra-visits.js';
 import { GeocodingSearchService } from './geocoding-search.js';
 import { RouteCatalogService } from './route-catalog.js';
 import { VisitScheduleService } from './visit-schedule.js';
@@ -112,6 +113,7 @@ async function main(): Promise<void> {
     gpsAdministration: new GpsAdministrationService(pool, gpsPolicies),
     gpsContinuity,
     clientCatalog: new ClientCatalogService(pool),
+    commercialExtraVisits: new CommercialExtraVisitService(pool),
     geocoding: new GeocodingSearchService(pool),
     routeCatalog: new RouteCatalogService(pool),
     visitSchedule: new VisitScheduleService(pool),

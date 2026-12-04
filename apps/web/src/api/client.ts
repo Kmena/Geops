@@ -543,6 +543,39 @@ export interface ComplianceDeviceLocation {
   communication_state: 'RECENT_REPORT' | 'NO_RECENT_REPORT' | 'NETWORK_UNAVAILABLE_REPORTED';
 }
 
+export interface CommercialExtraVisit {
+  evaluation_id: string;
+  agent_id: string;
+  agent_name: string;
+  local_date: string;
+  site_id: string;
+  client_id: string;
+  client_code: string;
+  client_name: string;
+  site_code: string;
+  site_name: string;
+  latitude: number;
+  longitude: number;
+  radius_m: number;
+  geofence_revision: number;
+  status: 'COMPLETED';
+  provisional: boolean;
+  credited_s: number;
+  required_s: 600;
+  first_qualified_at: string | null;
+  last_qualified_at: string | null;
+  evaluated_at: string;
+  source_watermark: string | null;
+  starts_at: string;
+  ends_at: string;
+  time_zone: string;
+  workday_id: string;
+  device_ids: string[];
+  visit_type: 'ADDITIONAL';
+  assignment_state: 'NOT_ASSIGNED';
+  evidence_state: 'QUALIFIED';
+}
+
 export interface VisitMapData {
   assignment_id: string;
   stop_id: string;
@@ -746,6 +779,11 @@ const routeWrite = <T>(
   });
 
 export const api = {
+  commercialExtraVisits: (query: {device_id:string;from:string;to:string}) =>
+    read<{items:CommercialExtraVisit[];total_sites:number;agent_id:string|null;
+      assignment_state:'ASSIGNED'|'NONE'|'UNKNOWN';workday_state:'AUTHORIZED'|'MISSING'|'UNKNOWN'}>(
+      `/v1/admin/commercial-extra-visits?${new URLSearchParams(query).toString()}`,
+    ),
   compliance: (query: Record<string, string>) =>
     read<CompliancePage>(`/v1/admin/compliance?${new URLSearchParams(query).toString()}`),
   visitHistory: (assignmentId: string, stopId: string) =>
