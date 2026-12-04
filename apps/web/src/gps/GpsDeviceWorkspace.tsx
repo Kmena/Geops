@@ -188,7 +188,8 @@ export function GpsDeviceWorkspace() {
       projectCommercialMapSites(
         commercial.catalog.sites,
         commercialContext.selectedVisits,
-        commercialContext.selectedAssignmentId !== null || commercialContext.assignmentState === 'NONE',
+        commercialContext.selectedAssignmentId !== null ||
+          commercialContext.assignmentState === 'NONE',
         commercialContext.extraVisits,
       ),
     [

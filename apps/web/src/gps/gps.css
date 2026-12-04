@@ -1825,9 +1825,11 @@
   gap: 6px 14px;
   margin: 8px 0;
   font-size: 12px;
+  border: 0;
+  padding: 0;
 }
 .gps-commercial-key span::before {
-  content: '';
+  content: "";
   display: inline-block;
   width: 9px;
   height: 9px;
@@ -1835,12 +1837,24 @@
   margin-right: 5px;
   background: var(--map-client-unknown);
 }
-.gps-commercial-key .is-verified { --map-client-unknown: var(--map-verified); }
-.gps-commercial-key .is-pending { --map-client-unknown: var(--map-pending); }
-.gps-commercial-key .is-missed { --map-client-unknown: var(--map-missed); }
-.gps-commercial-key .is-not-assigned { --map-client-unknown: var(--map-unassigned); }
-.gps-commercial-key .is-off-route-verified { --map-client-unknown: var(--map-off-route); }
-.gps-commercial-key .is-unverifiable { --map-client-unknown: var(--map-unverifiable); }
+.gps-commercial-key .is-verified {
+  --map-client-unknown: var(--map-verified);
+}
+.gps-commercial-key .is-pending {
+  --map-client-unknown: var(--map-pending);
+}
+.gps-commercial-key .is-missed {
+  --map-client-unknown: var(--map-missed);
+}
+.gps-commercial-key .is-not-assigned {
+  --map-client-unknown: var(--map-unassigned);
+}
+.gps-commercial-key .is-off-route-verified {
+  --map-client-unknown: var(--map-off-route);
+}
+.gps-commercial-key .is-unverifiable {
+  --map-client-unknown: var(--map-unverifiable);
+}
 .gps-commercial-pin {
   background: transparent;
   border: 0;

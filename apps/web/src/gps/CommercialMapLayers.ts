@@ -100,7 +100,9 @@ export function syncCommercialMapLayers(
     if (existing) {
       existing.marker.setLatLng([cluster.latitude, cluster.longitude]);
       if (existing.signature !== signature) {
-        existing.marker.setIcon(pinIcon(L, cluster.sites.length, selected, name, state, assigned, provisional));
+        existing.marker.setIcon(
+          pinIcon(L, cluster.sites.length, selected, name, state, assigned, provisional),
+        );
         existing.signature = signature;
       }
     } else {

@@ -1,6 +1,6 @@
 # SPEC-03 Waves 1-3 and 5 browser verification on synthetic PostGIS.
 # Everything runs on loopback and uses a temporary, synthetic database inside a volume-free container.
-param([switch]$OnlyR1)
+param([switch]$OnlyR1, [switch]$OnlyR2)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec03-e2e-$PID"
@@ -14,6 +14,7 @@ $scheduleTestFile = Join-Path $root 'apps/web/test/visit-schedule.e2e.js'
 $complianceTestFile = Join-Path $root 'apps/web/test/compliance-dashboard.e2e.js'
 $postB30TestFile = Join-Path $root 'apps/web/test/post-b30-adjustments.e2e.js'
 $spec06R1TestFile = Join-Path $root 'apps/web/test/spec06-r1-map.e2e.js'
+$spec06R2TestFile = Join-Path $root 'apps/web/test/spec06-r2-map.e2e.js'
 $apiProcess = $null
 $webProcess = $null
 $containerStarted = $false
@@ -70,7 +71,11 @@ try {
   $env:GEOPS_DATA_MODE = 'synthetic'
   & node --import tsx apps/api/test/client-catalog.integration.mjs
   if ($LASTEXITCODE -ne 0) { throw 'Catalog integration fixture failed.' }
-  if (-not $OnlyR1) {
+  if ($OnlyR2) {
+    & node --import tsx apps/api/test/spec06-r2-extra-visits.integration.mjs
+    if ($LASTEXITCODE -ne 0) { throw 'R2 persisted fixture failed.' }
+  }
+  if (-not $OnlyR1 -and -not $OnlyR2) {
   & node --import tsx apps/api/test/route-catalog.integration.mjs
   if ($LASTEXITCODE -ne 0) { throw 'Route integration fixture failed.' }
   & node --import tsx apps/api/test/visit-schedule.integration.mjs
@@ -95,7 +100,7 @@ try {
   & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" open 'http://127.0.0.1:3501/' --browser chrome *> $null
   if ($LASTEXITCODE -ne 0) { throw 'Cached Playwright CLI could not open Chrome.' }
   $browserStarted = $true
-  if (-not $OnlyR1) {
+  if (-not $OnlyR1 -and -not $OnlyR2) {
   $output = & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" --raw run-code --filename $testFile
   if ($LASTEXITCODE -ne 0) { throw "Browser E2E failed: $output" }
   $result = ($output | Out-String).Trim() | ConvertFrom-Json
@@ -122,13 +127,23 @@ try {
   if ($complianceResult.result -ne 'PASS' -or $complianceResult.checks -ne 25) { throw "Unexpected compliance browser E2E result: $complianceOutput" }
   Write-Output "SPEC-03 Wave 5 browser E2E: $($complianceResult.checks) checks passed (desktop and 390 px mobile)."
   }
-  New-Item -ItemType Directory -Force -Path (Join-Path $root 'output/playwright/spec06-r1') | Out-Null
-  $r1Output = & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" --raw run-code --filename $spec06R1TestFile
-  if ($LASTEXITCODE -ne 0) { throw "SPEC-06 R1 browser E2E failed: $r1Output" }
-  $r1Result = ($r1Output | Out-String).Trim() | ConvertFrom-Json
-  if ($r1Result.result -ne 'PASS' -or $r1Result.checks -ne 9) { throw "Unexpected SPEC-06 R1 browser result: $r1Output" }
-  Write-Output "SPEC-06 R1 real-API map E2E: $($r1Result.checks) checks passed; three screenshots saved."
-  if (-not $OnlyR1) {
+  if ($OnlyR2) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $root 'output/playwright/spec06-r2') | Out-Null
+    $r2Output = & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" --raw run-code --filename $spec06R2TestFile
+    if ($LASTEXITCODE -ne 0) { throw "SPEC-06 R2 browser E2E failed: $r2Output" }
+    $r2Result = ($r2Output | Out-String).Trim() | ConvertFrom-Json
+    if ($r2Result.result -ne 'PASS') { throw "Unexpected SPEC-06 R2 browser result: $r2Output" }
+    $r2Result | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $root 'output/playwright/spec06-r2/browser-result.json')
+    Write-Output "SPEC-06 R2 real-API map E2E: $($r2Result.checks) checks passed, $($r2Result.captures) captures; tiles $($r2Result.tiles.responses)/$($r2Result.tiles.requests) responses."
+  } else {
+    New-Item -ItemType Directory -Force -Path (Join-Path $root 'output/playwright/spec06-r1') | Out-Null
+    $r1Output = & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" --raw run-code --filename $spec06R1TestFile
+    if ($LASTEXITCODE -ne 0) { throw "SPEC-06 R1 browser E2E failed: $r1Output" }
+    $r1Result = ($r1Output | Out-String).Trim() | ConvertFrom-Json
+    if ($r1Result.result -ne 'PASS' -or $r1Result.checks -ne 9) { throw "Unexpected SPEC-06 R1 browser result: $r1Output" }
+    Write-Output "SPEC-06 R1 real-API map E2E: $($r1Result.checks) checks passed; three screenshots saved."
+  }
+  if (-not $OnlyR1 -and -not $OnlyR2) {
   Push-Location -LiteralPath $root
   try {
     & node --import tsx apps/api/test/gps-policy.integration.mjs

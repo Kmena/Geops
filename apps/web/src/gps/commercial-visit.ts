@@ -151,18 +151,32 @@ export function projectCommercialMapSites(
     });
   }
   for (const extra of extraVisits) {
-    if (!validCommercialCoordinate(extra.latitude,extra.longitude)) continue;
-    const previous=sites.get(extra.site_id);
+    if (!validCommercialCoordinate(extra.latitude, extra.longitude)) continue;
+    const previous = sites.get(extra.site_id);
     if (previous?.assigned) continue;
-    sites.set(extra.site_id,{
-      siteId:extra.site_id,clientId:extra.client_id,clientCode:extra.client_code,
-      clientName:extra.client_name,siteCode:extra.site_code,siteName:extra.site_name,
-      latitude:extra.latitude,longitude:extra.longitude,
-      zone:{latitude:extra.latitude,longitude:extra.longitude,radiusM:extra.radius_m,
-        revision:extra.geofence_revision,source:'visit'},
-      visualState:'OFF_ROUTE_VERIFIED',stateLabel:'Visita adicional verificada',
-      assigned:false,assignmentState:'NOT_ASSIGNED',provisional:extra.provisional,
-      visit:null,extraVisit:extra,
+    sites.set(extra.site_id, {
+      siteId: extra.site_id,
+      clientId: extra.client_id,
+      clientCode: extra.client_code,
+      clientName: extra.client_name,
+      siteCode: extra.site_code,
+      siteName: extra.site_name,
+      latitude: extra.latitude,
+      longitude: extra.longitude,
+      zone: {
+        latitude: extra.latitude,
+        longitude: extra.longitude,
+        radiusM: extra.radius_m,
+        revision: extra.geofence_revision,
+        source: 'visit',
+      },
+      visualState: 'OFF_ROUTE_VERIFIED',
+      stateLabel: 'Visita adicional verificada',
+      assigned: false,
+      assignmentState: 'NOT_ASSIGNED',
+      provisional: extra.provisional,
+      visit: null,
+      extraVisit: extra,
     });
   }
   return [...sites.values()];

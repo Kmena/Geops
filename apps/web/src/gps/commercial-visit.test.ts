@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CompliancePage, ComplianceVisit } from '../api/client.js';
+import type { CompliancePage, ComplianceVisit, CommercialExtraVisit } from '../api/client.js';
 import type { CommercialSite } from './commercial-model.js';
 import {
   commercialIndicators,
@@ -106,6 +106,50 @@ test('synthetic outside-route result does not inflate assigned client or stop co
     unverifiable: 0,
     offRoute: 1,
   });
+});
+
+test('backend extra visit paints only its site purple and keeps planned stops separate', () => {
+  const extra = {
+    site_id: 'site-c',
+    client_id: 'client-a',
+    client_code: 'CA',
+    client_name: 'Almacén Central',
+    site_code: 'S3',
+    site_name: 'Tercera sede',
+    latitude: 14.61,
+    longitude: -90.51,
+    radius_m: 150,
+    geofence_revision: 2,
+    provisional: true,
+    status: 'COMPLETED',
+    credited_s: 600,
+    required_s: 600,
+  } as CommercialExtraVisit;
+  const catalog = [
+    site,
+    { ...site, siteId: 'site-b', siteCode: 'S2' },
+    { ...site, siteId: 'site-c', siteCode: 'S3', siteName: 'Tercera sede' },
+  ];
+  const map = projectCommercialMapSites(
+    catalog,
+    [visit(), visit({ site_id: 'site-b', status: 'PENDING' })],
+    true,
+    [extra],
+  );
+  assert.deepEqual(
+    map.map((item) => item.visualState),
+    ['VERIFIED', 'PENDING', 'OFF_ROUTE_VERIFIED'],
+  );
+  assert.equal(map[2]?.provisional, true);
+  assert.equal(map[2]?.extraVisit?.credited_s, 600);
+  assert.equal(
+    commercialIndicators([visit(), visit({ site_id: 'site-b', status: 'PENDING' })]).assignedStops,
+    2,
+  );
+  assert.equal(
+    projectCommercialMapSites(catalog, [], false, [extra])[2]?.visualState,
+    'OFF_ROUTE_VERIFIED',
+  );
 });
 
 test('filters, localized search and indicators use selected route visits', () => {

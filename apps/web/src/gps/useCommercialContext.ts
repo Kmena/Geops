@@ -39,8 +39,10 @@ export function useCommercialContext(
   const [status, setStatus] = useState<CommercialContextStatus>('idle');
   const [visits, setVisits] = useState<ComplianceVisit[]>([]);
   const [extraVisits, setExtraVisits] = useState<CommercialExtraVisit[]>([]);
-  const [assignmentState, setAssignmentState] = useState<'ASSIGNED'|'NONE'|'UNKNOWN'>('UNKNOWN');
-  const [workdayState, setWorkdayState] = useState<'AUTHORIZED'|'MISSING'|'UNKNOWN'>('UNKNOWN');
+  const [assignmentState, setAssignmentState] = useState<'ASSIGNED' | 'NONE' | 'UNKNOWN'>(
+    'UNKNOWN',
+  );
+  const [workdayState, setWorkdayState] = useState<'AUTHORIZED' | 'MISSING' | 'UNKNOWN'>('UNKNOWN');
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
   const from = period?.from ?? '';
   const to = period?.to ?? '';
@@ -65,7 +67,7 @@ export function useCommercialContext(
       to: civilDate(new Date(Date.parse(to) - 1).toISOString(), zone),
     };
     void (async () => {
-      const extras = await api.commercialExtraVisits({device_id:deviceId,from,to});
+      const extras = await api.commercialExtraVisits({ device_id: deviceId, from, to });
       if (!current) return;
       setExtraVisits(extras.items);
       setAssignmentState(extras.assignment_state);

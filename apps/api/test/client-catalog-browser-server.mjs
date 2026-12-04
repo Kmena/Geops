@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { createApp } from '../src/app.ts';
 import { AdminAuthService } from '../src/admin-auth/service.ts';
 import { ClientCatalogService } from '../src/client-catalog.ts';
+import { CommercialExtraVisitService } from '../src/commercial-extra-visits.ts';
 import { RouteCatalogService } from '../src/route-catalog.ts';
 import { VisitScheduleService } from '../src/visit-schedule.ts';
 import { VisitEvaluationService } from '../src/visit-evaluation.ts';
@@ -72,6 +73,7 @@ const app = createApp({
   gpsAdministration: new GpsAdministrationService(pool, policies),
   deviceSessions,
   clientCatalog: new ClientCatalogService(pool, { max_radius_m: 500, max_dwell_s: 3600 }),
+  commercialExtraVisits: new CommercialExtraVisitService(pool),
   routeCatalog: new RouteCatalogService(pool, { max_radius_m: 500, max_dwell_s: 3600 }),
   visitSchedule: new VisitScheduleService(pool),
   visitEvaluation: new VisitEvaluationService(pool),

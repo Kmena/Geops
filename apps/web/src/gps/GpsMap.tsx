@@ -67,7 +67,7 @@ export function GpsMap({
     onRouteSelect?: (assignmentId: string) => void;
     routeVisits?: ComplianceVisit[];
     extraVisits?: CommercialExtraVisit[];
-    workdayState?: 'AUTHORIZED'|'MISSING'|'UNKNOWN';
+    workdayState?: 'AUTHORIZED' | 'MISSING' | 'UNKNOWN';
   };
 }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -93,6 +93,7 @@ export function GpsMap({
   const [commercialSearch, setCommercialSearch] = useState('');
   const [clock, setClock] = useState(() => Date.now());
   const [visible, setVisible] = useState(() => typeof IntersectionObserver === 'undefined');
+  const [activated, setActivated] = useState(visible);
   const [visibility, setVisibility] = useState<TrackLayerVisibility>(() =>
     readMapPreferences(userKey),
   );
@@ -154,6 +155,9 @@ export function GpsMap({
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
+    if (visible) setActivated(true);
+  }, [visible]);
+  useEffect(() => {
     const update = () => setOnline(navigator.onLine);
     window.addEventListener('online', update);
     window.addEventListener('offline', update);
@@ -169,7 +173,7 @@ export function GpsMap({
   }, [historical]);
 
   useEffect(() => {
-    if (!visible || !host.current) return;
+    if (!activated || !host.current) return;
     let disposed = false;
     let instance: Leaflet.Map | null = null;
     let resize: ResizeObserver | null = null;
@@ -224,7 +228,7 @@ export function GpsMap({
       engine.current = null;
       fittedContext.current = '';
     };
-  }, [visible]);
+  }, [activated]);
 
   useEffect(() => {
     if (!generation || !engine.current || !map.current || !layers.current) return;

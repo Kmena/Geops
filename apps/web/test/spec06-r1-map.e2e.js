@@ -7,15 +7,13 @@ async (page) => {
   };
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('http://127.0.0.1:3501/gps/devices');
-  const signIn = page.getByRole('button', { name: 'Entrar' });
-  await signIn.or(page.getByRole('heading', { name: 'Mapa y recorrido' })).first().waitFor();
-  if (await signIn.isVisible()) {
-    await page.getByRole('textbox', { name: 'Correo electrónico' }).fill('owner@example.invalid');
-    await page.getByRole('textbox', { name: 'Contraseña' }).fill('synthetic-password-12345678');
-    await signIn.click();
-    await page.getByRole('button', { name: 'Cerrar sesión' }).waitFor();
-    await page.goto('http://127.0.0.1:3501/gps/devices');
-  }
+  const loginStatus = await page.evaluate(async () => (await fetch('/v1/admin/auth/sessions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'owner@example.invalid', password: 'synthetic-password-12345678' }),
+  })).status);
+  check(loginStatus === 200, `synthetic browser login ${loginStatus}`);
+  await page.goto('http://127.0.0.1:3501/gps/devices');
   await page.getByRole('heading', { name: 'Mapa y recorrido' }).waitFor();
   const created = await page.evaluate(async () => {
     const login = await fetch('/v1/admin/auth/sessions', {

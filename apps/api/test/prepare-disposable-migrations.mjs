@@ -11,8 +11,9 @@ if (
 const pool = new pg.Pool({ connectionString: url, max: 1 });
 try {
   const applied = await applyMigrations(pool);
-  if (applied.length !== 42) throw new Error('Expected fresh 0042 schema');
-  console.log('Disposable GPS regression schema 0042 ready');
+  if (applied.length !== 43 || applied.at(-1) !== '0043_spec06_commercial_workdays.sql')
+    throw new Error('Expected fresh 0043 schema');
+  console.log('Disposable GPS regression schema 0043 ready');
 } finally {
   await pool.end();
 }
