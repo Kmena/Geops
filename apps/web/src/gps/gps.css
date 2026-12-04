@@ -1530,6 +1530,41 @@
   gap: 0.25rem;
   line-height: 1.4;
 }
+.gps-confirmed-track {
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff);
+}
+.gps-uncertain-track {
+  filter: drop-shadow(0 0 2px #fff);
+}
+.gps-track-arrow svg {
+  width: 22px;
+  height: 22px;
+  overflow: visible;
+  fill: none;
+  stroke: #176b82;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff);
+}
+.gps-map-freshness {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  color: #264352;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+.gps-map-freshness-dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: #694d91;
+}
+.gps-map-freshness-dot.is-recent { background: #17745c; }
+.gps-map-freshness-dot.is-stale { background: #a76c00; }
+.gps-map-freshness-dot.is-known { background: #697786; }
 .gps-map-overlay {
   position: static;
   width: auto;

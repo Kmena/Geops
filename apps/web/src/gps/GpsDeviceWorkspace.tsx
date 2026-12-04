@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ApiClientError } from '../api/client.js';
 import { useAuth } from '../auth.js';
 import { GpsMap } from './GpsMap.js';
+import { projectTrack } from './track-projection.js';
 import { gpsReadErrorMessage, loadGpsPositions } from './load.js';
 import {
   GpsRemote,
@@ -23,11 +24,9 @@ import {
 import {
   deviceNames,
   effectiveSession,
-  GAP_MS,
   localInputValue,
   LOW_ACCURACY_M,
   presetPeriod,
-  routeSegments,
   sortAndDedupe,
   validatePeriod,
   zonedDateTime,
@@ -177,7 +176,13 @@ export function GpsDeviceWorkspace() {
   const positions = useMemo(() => sortAndDedupe(visible?.items ?? []), [visible]);
   const latest = positions.at(-1);
   const selectedPosition = positions.find((item) => item.event_id === selectedPoint) ?? latest;
-  const segments = routeSegments(positions);
+  const track = useMemo(() => projectTrack(positions), [positions]);
+  const mapContextKey = `${selected}|${preset}|${zone}|${filterSession}|${customPeriod?.from ?? ''}|${customPeriod?.to ?? ''}`;
+  const historicalMap =
+    preset === 'yesterday' ||
+    (preset === 'custom' &&
+      customPeriod !== null &&
+      Date.parse(customPeriod.to) < Date.now() - 300_000);
   const display =
     continuity && !continuityError && !continuityUnavailable
       ? continuityDisplay(continuity.items, sessions, health, positions, continuityAt)
@@ -820,9 +825,14 @@ export function GpsDeviceWorkspace() {
                 <h3>Mapa y recorrido</h3>
                 <span>
                   {positions.length} posiciones recibidas
-                  {segments.length > 1
-                    ? ` · ${segments.length - 1} ${segments.length === 2 ? 'interrupción' : 'interrupciones'} de más de ${GAP_MS / 60_000} min o cambio de sesión`
+                  {track.temporalGaps.length > 0
+                    ? ` · ${track.temporalGaps.length} huecos de captura`
                     : ''}
+                  {track.spatialBreaks > 0 ? ` · ${track.spatialBreaks} saltos incompatibles` : ''}
+                  {track.qualityBreaks > 0
+                    ? ` · ${track.qualityBreaks} puntos de baja precisión`
+                    : ''}
+                  {track.sessionBreaks > 0 ? ` · ${track.sessionBreaks} cambios de sesión` : ''}
                 </span>
               </div>
               <GpsMap
@@ -830,6 +840,8 @@ export function GpsDeviceWorkspace() {
                 selectedId={selectedPosition?.event_id ?? null}
                 onSelect={setSelectedPoint}
                 zone={zone}
+                historical={historicalMap}
+                contextKey={mapContextKey}
               />
               {visible && !positions.length && !positionLoading && !positionError && (
                 <p>
