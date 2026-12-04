@@ -42,6 +42,18 @@ test('spacing carries across connected segments and resets at a gap', () => {
   );
 });
 
+test('projection stops reading points after the visual arrow cap', () => {
+  let read = 0;
+  function* points() {
+    for (let x = 0; x < 1000; x += 10) {
+      read += 1;
+      yield { x, y: 0 };
+    }
+  }
+  assert.equal(directionArrowPoints([points()], 10, 3).length, 3);
+  assert.ok(read < 10);
+});
+
 test('short and repeated coordinates create no false arrows', () => {
   assert.deepEqual(
     directionArrowPoints([

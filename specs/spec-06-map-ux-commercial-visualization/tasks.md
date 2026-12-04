@@ -31,3 +31,15 @@ Cada wave requiere revisión de alcance y autorización explícita posterior a W
 | Mapa lento o costo de teselas alto | Baseline, clustering, simplificación solo visual y cuotas antes de endpoint nuevo. |
 | Posiciones o clientes expuestos sin permiso | API como autoridad, motivo, no cache persistente de datos y pruebas 403. |
 | Divergencia entre mapas actuales | Extraer host/tokens progresivamente; regresión de `/clients`, `/routes`, `/compliance` y GPS. |
+
+## Ejecución autorizada W3/W4 — 2026-12-04
+
+| Tarea | Resultado de laboratorio |
+| --- | --- |
+| D01–D04 | Capa comercial Leaflet, pines y prioridad, clustering, selección y radios autorizados; catálogo paginado de primeras sedes, consulta adicional solo al seleccionar. |
+| D05 | Pruebas puras de catálogo, geozona activa, coincidencia de coordenadas, zoom y selección; capturas 01–10. |
+| E01–E04 | Adaptador visual de visitas, contexto por dispositivo/intervalo/asignación, filtros, búsqueda, detalle, indicadores y conexión esquemática de paradas. Sin evaluación de visitas en Web. |
+| E05 | Pruebas de estados, provisionalidad, fechas, permisos, cambios de ruta/dispositivo y navegador; capturas 11–16. |
+| Deuda B03 | Geometría de flechas extraída sin cambio visual y cubierta por pruebas de orientación, separación, huecos, repetición y zoom. |
+
+La medición y validación visual solicitadas en esta autorización se documentan en [w3-w4-lab-report.md](w3-w4-lab-report.md). No se inició W5 ni W6.

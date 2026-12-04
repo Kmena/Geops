@@ -1573,7 +1573,7 @@
 }
 .gps-map-toolbar {
   position: relative;
-  z-index: 500;
+  z-index: 520;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

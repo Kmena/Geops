@@ -141,7 +141,8 @@ function Lab() {
   const [data, setData] = useState(positions);
   const [context, setContext] = useState('lab-device-a');
   const final = useMemo(() => data.at(-1), [data]);
-  const hasRoute = query.get('route') !== 'none' && query.get('catalog') !== 'empty';
+  const hasRoute =
+    context === 'lab-device-a' && query.get('route') !== 'none' && query.get('catalog') !== 'empty';
   const routeVisits = useMemo(() => {
     if (!hasRoute) return [];
     const base = selectedRoute === 'lab-route-a' ? labRouteA : labRouteB;

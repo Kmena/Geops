@@ -52,3 +52,10 @@ El responsable aprobó W3/W4 solo en el worktree y laboratorio aislado. Se audit
 | D-21 | Los indicadores solo se muestran si el dashboard responde para el contexto autorizado. Catálogo, estado y rutas nunca se guardan en `localStorage`. | La fecha del dashboard es civil; un intervalo GPS más corto se rotula y filtra por intersección de ventana. |
 
 La ausencia de lectura masiva de sedes y de candidato KMZ global limita el alcance operativo de W3. El resultado visual en fixtures no sustituye una integración comercial completa ni una validación de campo.
+
+## Cierre de implementación W3/W4
+
+- El mapa usa grupos Leaflet independientes para GPS, sedes, geozonas y conexión esquemática de paradas. Los cambios de capa, filtro, ruta, dispositivo y posición conservan la instancia del mapa; el botón de capas queda por encima de la tarjeta comercial abierta.
+- La selección permanece visible aunque deje de coincidir con el filtro; el contador declara esta excepción. Las geozonas están apagadas por defecto y una sede seleccionada conserva su radio autorizado cuando existe.
+- El catálogo puede mostrar únicamente la sede inicial de cada cliente y sedes adicionales del cliente seleccionado o de visitas autorizadas. La cobertura de todas las sedes, candidatos KMZ y el estado real fuera de ruta requieren contratos adicionales.
+- La prueba de navegador, los 16 archivos visuales y el benchmark de cinco escenarios son sintéticos. No se usaron datos operativos ni se validó disponibilidad de servicios comerciales desplegados. Las decisiones de promoción y calibración permanecen fuera de W4.

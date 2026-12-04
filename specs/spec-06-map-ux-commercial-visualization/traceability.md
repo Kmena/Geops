@@ -20,4 +20,15 @@
 | MAP-014 | E02/E04 | W4 | T06/T08/T10 | PENDIENTE |
 | MAP-015 | C02/C04 | W2 | T05/T10/T11 | W2 PASS LAB; ampliación visual futura pendiente |
 
-G01–G04 de W6 integran todos los requisitos y T13 comprueba regresión. H01–H04 de W7 son controles de promoción, no funcionalidades MAP nuevas. La evidencia W1/W2 está en [w1-w2-lab-report.md](w1-w2-lab-report.md); W3 no comenzó.
+G01–G04 de W6 integran todos los requisitos y T13 comprueba regresión. H01–H04 de W7 son controles de promoción, no funcionalidades MAP nuevas. La evidencia W1/W2 está en [w1-w2-lab-report.md](w1-w2-lab-report.md).
+
+## Estado tras la ejecución autorizada W3/W4
+
+| Requisitos | Evidencia W3/W4 | Límite que impide PASS completo |
+| --- | --- | --- |
+| MAP-007, MAP-009, MAP-010, MAP-011 | Capa de sedes, prioridad, clustering, selección y geozonas; T06/T07 y capturas 01–10. | El catálogo masivo solo expone primera sede; las demás se consultan a demanda. Candidatos KMZ sin listado global. |
+| MAP-008, MAP-012, MAP-014 | Estados, filtros, búsqueda, detalle e indicadores por asignación; T06/T08 y capturas 02–04, 08–09, 12–15. | Fuera de ruta verificada depende de un resultado explícito aún no emitido; integración real no ensayada. |
+| MAP-013 | Ruta planificada morada esquemática junto a GPS azul; T09 y captura 11. | Sin itinerario vial; dashboard no expone geometría de calles. |
+| MAP-003 | Flechas de dirección cubiertas con prueba geométrica aislada. | Sin modificación de comportamiento de W1. |
+
+El estado de laboratorio es `SPEC06_W3_PARTIAL` y `SPEC06_W4_PARTIAL`; las pruebas sintéticas y de contrato no sustituyen W6 ni autorización operativa. Detalle en [w3-w4-lab-report.md](w3-w4-lab-report.md).

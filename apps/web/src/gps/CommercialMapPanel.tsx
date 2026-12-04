@@ -31,6 +31,7 @@ export function CommercialMapPanel({
   search,
   onSearch,
   visibleCount,
+  selectionOutsideFilter,
 }: {
   status: CommercialCatalogStatus;
   contextStatus: CommercialContextStatus;
@@ -43,6 +44,7 @@ export function CommercialMapPanel({
   search: string;
   onSearch: (search: string) => void;
   visibleCount: number;
+  selectionOutsideFilter: boolean;
 }) {
   const indicators = selectedAssignmentId ? commercialIndicators(visits) : null;
   return (
@@ -104,6 +106,7 @@ export function CommercialMapPanel({
         </label>
         <span className="gps-commercial-visible" role="status">
           {visibleCount} sedes visibles
+          {selectionOutsideFilter ? ' · incluye la selección fuera del filtro' : ''}
         </span>
       </div>
       {indicators && (

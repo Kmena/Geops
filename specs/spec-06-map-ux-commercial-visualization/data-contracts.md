@@ -21,7 +21,7 @@
 | NOT_ASSIGNED | Sede fuera de la ruta seleccionada según asignación/revisión explícitas | No confundir con cliente sin datos de ruta. |
 | UNKNOWN | Estado ausente/desconocido, falta de permiso o campo no integrado | Neutral, con causa; nunca pintar como fuera de ruta o cero. |
 
-Los tokens y etiquetas no sustituyen el `status` original. Los valores `INCOMPLETE`, `CANCELLED` y cualquier futuro estado se muestran por nombre y condición provisional hasta que una tabla de mapeo aprobada los cubra. Las métricas superiores consumen `indicators` del backend y conservan denominador, alcance temporal y frescura; no suman marcadores de la página como si fueran el total. `null` se renderiza “No disponible”.
+Los tokens y etiquetas no sustituyen el `status` original. El adaptador W4 presenta `INCOMPLETE` como no verificable, `CANCELLED` como desconocido y estados futuros como desconocidos; la tarjeta conserva el `status` recibido. Los indicadores de la ruta seleccionada se derivan exclusivamente de las visitas autorizadas devueltas por el backend para esa asignación y cuyo intervalo intersecta el GPS. `indicators` del dashboard es global para la consulta y no se reutiliza como si correspondiera a la ruta seleccionada. `null` se renderiza “No disponible”.
 
 ## Contrato de detalle propuesto
 
@@ -38,3 +38,5 @@ Velocidad/diagnóstico por punto, búsqueda/viewport de clientes, geometría via
 - La ruta planificada se representa únicamente como secuencia de paradas del snapshot de visitas de una asignación. `suggested_order` puede ordenar cuando está disponible; el dashboard actual no lo entrega, por lo que se conserva el orden de respuesta del backend. Una línea morada discontinua se rotula **conexión esquemática entre paradas**.
 - El catálogo de geozonas es por sede. La geozona histórica de una visita viene en el snapshot del dashboard (`radius_m`, `geofence_revision`); una revisión vigente puede leerse a demanda para una sede seleccionada. No se fabrican radios.
 - No existe en estos contratos un estado explícito de visita verificada fuera de ruta ni una lista global de puntos KMZ candidatos. Ambas representaciones quedan solo para fixtures, sin capa operativa activa.
+- La Web no obtiene una asignación directa por `device_id`. Descubre un único agente mediante `agents[].device_ids`, consulta sus páginas de cumplimiento y conserva únicamente las visitas cuyo `device_id` y ventana coinciden con el GPS. Si falta el permiso, hay ambigüedad o no se encuentra vínculo, muestra “Sin ruta verificable” y estados desconocidos para el catálogo.
+- El panel no calcula entrada/salida exactas: muestra primera y última observación acreditada, permanencia y revisión de geozona entregadas por cumplimiento. El orden de paradas de `GET /compliance` se conserva tal como lo ordena el backend por `suggested_order` y `stop_id`; el DTO no expone ese orden como campo para la tarjeta.

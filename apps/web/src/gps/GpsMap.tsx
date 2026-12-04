@@ -113,17 +113,17 @@ export function GpsMap({
   const [fullscreen, setFullscreen] = useState(false);
   const [controlError, setControlError] = useState<string | null>(null);
   const data = useMemo(() => projectTrack(positions), [positions]);
-  const filteredCommercialSites = useMemo(() => {
+  const commercialFilterResult = useMemo(() => {
     const filtered = filterCommercialMapSites(
       commercial?.sites ?? [],
       commercialFilter,
       commercialSearch,
     );
     const selected = commercial?.sites.find((site) => site.siteId === commercial.selectedId);
-    return selected && !filtered.some((site) => site.siteId === selected.siteId)
-      ? [...filtered, selected]
-      : filtered;
+    const pinned = Boolean(selected && !filtered.some((site) => site.siteId === selected.siteId));
+    return { sites: pinned && selected ? [...filtered, selected] : filtered, pinned };
   }, [commercial?.sites, commercial?.selectedId, commercialFilter, commercialSearch]);
+  const filteredCommercialSites = commercialFilterResult.sites;
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   const onCommercialSelectRef = useRef(commercial?.onSelect);
@@ -374,6 +374,7 @@ export function GpsMap({
           search={commercialSearch}
           onSearch={setCommercialSearch}
           visibleCount={filteredCommercialSites.length}
+          selectionOutsideFilter={commercialFilterResult.pinned}
         />
       )}
       <div className="gps-map-shell">

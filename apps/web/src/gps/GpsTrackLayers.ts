@@ -100,10 +100,14 @@ function directionMarkers(
   segments: RemotePosition[][],
 ): void {
   group.clearLayers();
-  const projected = segments.map((segment) =>
-    segment.map((point) => map.latLngToLayerPoint([point.latitude, point.longitude])),
-  );
-  for (const { x, y, angle } of directionArrowPoints(projected)) {
+  function* projected() {
+    for (const segment of segments)
+      yield (function* () {
+        for (const point of segment)
+          yield map.latLngToLayerPoint([point.latitude, point.longitude]);
+      })();
+  }
+  for (const { x, y, angle } of directionArrowPoints(projected())) {
     const latLng = map.layerPointToLatLng([x, y]);
     L.marker(latLng, {
       interactive: false,
