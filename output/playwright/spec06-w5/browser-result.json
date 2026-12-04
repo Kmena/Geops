@@ -1,0 +1,21 @@
+{
+  "result": "PASS",
+  "checks": 12,
+  "captures": 4,
+  "source": "REAL_API_POSTGIS",
+  "browser": {
+    "http_requests": 60,
+    "api_requests": 18,
+    "transfer_bytes": 3514431,
+    "heap_mib": 27.3,
+    "rendered_paths": 25,
+    "rendered_pins": 0,
+    "initial_complete_ms": 438,
+    "warm_refresh_http_ms": [
+      279,
+      300
+    ],
+    "zoom_three_clicks_ms": 618,
+    "sample_count": 3
+  }
+}
