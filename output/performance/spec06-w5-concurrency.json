@@ -1,0 +1,78 @@
+{
+  "source": "SYNTHETIC_POSTGIS",
+  "concurrent_workers": 5,
+  "results": [
+    {
+      "sellers": 1,
+      "new_sellers": 1,
+      "positions": 11,
+      "queued_contexts": 1,
+      "scan_batch_contexts": 1,
+      "processed": 1,
+      "failed": 0,
+      "elapsed_ms": 6063.47,
+      "node_cpu_ms": 31,
+      "node_rss_mib": 53.4
+    },
+    {
+      "sellers": 10,
+      "new_sellers": 9,
+      "positions": 99,
+      "queued_contexts": 9,
+      "scan_batch_contexts": 9,
+      "processed": 9,
+      "failed": 0,
+      "elapsed_ms": 27556.1,
+      "node_cpu_ms": 406,
+      "node_rss_mib": 53.3
+    },
+    {
+      "sellers": 25,
+      "new_sellers": 15,
+      "positions": 165,
+      "queued_contexts": 15,
+      "scan_batch_contexts": 15,
+      "processed": 15,
+      "failed": 0,
+      "elapsed_ms": 40072.04,
+      "node_cpu_ms": 297,
+      "node_rss_mib": 55.6
+    },
+    {
+      "sellers": 50,
+      "new_sellers": 25,
+      "positions": 275,
+      "queued_contexts": 25,
+      "scan_batch_contexts": 25,
+      "processed": 25,
+      "failed": 0,
+      "elapsed_ms": 59740.75,
+      "node_cpu_ms": 344,
+      "node_rss_mib": 58.1
+    },
+    {
+      "sellers": 100,
+      "new_sellers": 50,
+      "positions": 550,
+      "queued_contexts": 50,
+      "scan_batch_contexts": 51,
+      "processed": 50,
+      "failed": 0,
+      "elapsed_ms": 121034.11,
+      "node_cpu_ms": 500,
+      "node_rss_mib": 60.6
+    }
+  ],
+  "all100_late_wave": {
+    "sellers": 100,
+    "late_positions": 100,
+    "queued_contexts": 100,
+    "processed": 100,
+    "elapsed_ms": 26775.26
+  },
+  "retry_pass": true,
+  "backpressure_pass": true,
+  "split_workday_5_plus_5_pass": true,
+  "duplicate_evaluations": 0,
+  "note": "Each target measures newly added sellers; final late-position wave affects all 100 sellers concurrently."
+}
