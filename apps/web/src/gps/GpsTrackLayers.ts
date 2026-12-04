@@ -1,6 +1,7 @@
 import type * as Leaflet from 'leaflet';
 import type { RemotePosition } from './remote.js';
 import type { TrackProjection } from './track-projection.js';
+import { directionArrowPoints } from './track-direction.js';
 
 const BLUE = '#176b82';
 const GREY = '#647582';
@@ -30,7 +31,10 @@ export interface TrackLayerVisibility {
   names: boolean;
   planned: boolean;
 }
-export type GpsLayerVisibility = Pick<TrackLayerVisibility, 'track' | 'points' | 'direction' | 'endpoints' | 'latest'>;
+export type GpsLayerVisibility = Pick<
+  TrackLayerVisibility,
+  'track' | 'points' | 'direction' | 'endpoints' | 'latest'
+>;
 
 export function createGpsTrackLayers(L: typeof Leaflet, map: Leaflet.Map): GpsTrackLayers {
   const route = L.layerGroup().addTo(map);
@@ -96,41 +100,21 @@ function directionMarkers(
   segments: RemotePosition[][],
 ): void {
   group.clearLayers();
-  const spacing = 110;
-  let remaining = spacing / 2;
-  let markers = 0;
-  for (const segment of segments) {
-    remaining = spacing / 2;
-    for (let index = 1; index < segment.length; index += 1) {
-      const start = segment[index - 1];
-      const end = segment[index];
-      if (!start || !end) continue;
-      const a = map.latLngToLayerPoint([start.latitude, start.longitude]);
-      const b = map.latLngToLayerPoint([end.latitude, end.longitude]);
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const length = Math.hypot(dx, dy);
-      if (length < 1) continue;
-      while (remaining <= length && markers < 400) {
-        const fraction = remaining / length;
-        const latLng = map.layerPointToLatLng([a.x + dx * fraction, a.y + dy * fraction]);
-        const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-        L.marker(latLng, {
-          interactive: false,
-          keyboard: false,
-          icon: L.divIcon({
-            className: 'gps-track-arrow',
-            html: `<svg aria-hidden="true" viewBox="0 0 22 22" style="transform:rotate(${angle}deg)"><path d="M3 11h14m-6-6 6 6-6 6"/></svg>`,
-            iconSize: [22, 22],
-            iconAnchor: [11, 11],
-          }),
-        }).addTo(group);
-        markers += 1;
-        remaining += spacing;
-      }
-      remaining -= length;
-      if (markers >= 400) return;
-    }
+  const projected = segments.map((segment) =>
+    segment.map((point) => map.latLngToLayerPoint([point.latitude, point.longitude])),
+  );
+  for (const { x, y, angle } of directionArrowPoints(projected)) {
+    const latLng = map.layerPointToLatLng([x, y]);
+    L.marker(latLng, {
+      interactive: false,
+      keyboard: false,
+      icon: L.divIcon({
+        className: 'gps-track-arrow',
+        html: `<svg aria-hidden="true" viewBox="0 0 22 22" style="transform:rotate(${angle}deg)"><path d="M3 11h14m-6-6 6 6-6 6"/></svg>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+      }),
+    }).addTo(group);
   }
 }
 
