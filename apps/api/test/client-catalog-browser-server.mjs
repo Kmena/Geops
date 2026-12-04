@@ -10,6 +10,11 @@ import { VisitEvaluationService } from '../src/visit-evaluation.ts';
 import { ComplianceDashboardService } from '../src/compliance-dashboard.ts';
 import { AgentDeviceLinkService } from '../src/agent-device-links.ts';
 import { GeocodingSearchService } from '../src/geocoding-search.ts';
+import { DeviceSessionService } from '../src/device-identity/session.ts';
+import { GpsPolicyService } from '../src/gps-policy-service.ts';
+import { GpsEventService } from '../src/gps-event-service.ts';
+import { GpsHealthService } from '../src/gps-health-service.ts';
+import { GpsAdministrationService } from '../src/gps-administration.ts';
 
 const url = process.env.DATABASE_URL;
 if (
@@ -22,6 +27,17 @@ const pool = new pg.Pool({ connectionString: url, max: 5 });
 const owner = (
   await pool.query("SELECT id FROM admin_user WHERE email_normalized='owner@example.invalid'")
 ).rows[0].id;
+for (const permission of ['gps.session.read', 'gps.location.read'])
+  await pool.query(
+    `INSERT INTO admin_permission(admin_id,permission,granted_by,reason)
+     VALUES($1,$2,$1,'Synthetic SPEC-06 browser map') ON CONFLICT DO NOTHING`,
+    [owner, permission],
+  );
+await pool.query(
+  `INSERT INTO gps_health_tenant_access(admin_id,tenant_id,granted_by,reason)
+   VALUES($1,'synthetic',$1,'Synthetic SPEC-06 browser map') ON CONFLICT DO NOTHING`,
+  [owner],
+);
 const browserDevice = randomUUID();
 await pool.query(
   "INSERT INTO geops_device(id,status,display_label) VALUES($1,'ACTIVE','Dispositivo Chrome E2E')",
@@ -44,10 +60,17 @@ const auth = new AdminAuthService(pool, {
   csrfKey: Buffer.alloc(32, 12),
   allowedOrigins: ['http://127.0.0.1:3501', 'http://localhost:3501'],
 });
+const policies = new GpsPolicyService(pool);
+const deviceSessions = new DeviceSessionService(pool);
 const app = createApp({
   readinessProbe: async () => true,
   logLevel: 'silent',
   adminAuth: auth,
+  gpsPolicies: policies,
+  gpsEvents: new GpsEventService(pool, policies, Buffer.alloc(32, 13)),
+  gpsHealth: new GpsHealthService(pool, policies),
+  gpsAdministration: new GpsAdministrationService(pool, policies),
+  deviceSessions,
   clientCatalog: new ClientCatalogService(pool, { max_radius_m: 500, max_dwell_s: 3600 }),
   routeCatalog: new RouteCatalogService(pool, { max_radius_m: 500, max_dwell_s: 3600 }),
   visitSchedule: new VisitScheduleService(pool),

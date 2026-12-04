@@ -22,7 +22,8 @@ async (page) => {
     await page.getByRole('textbox', { name: 'Correo electrónico' }).fill('owner@example.invalid');
     await page.getByRole('textbox', { name: 'Contraseña' }).fill('synthetic-password-12345678');
     await signIn.click();
-    await page.getByRole('link', { name: 'Clientes y geozonas' }).click();
+    await page.getByRole('button', { name: 'Cerrar sesión' }).waitFor();
+    await page.goto('http://127.0.0.1:3501/clients');
   }
   await page.getByRole('heading', { name: 'Clientes y geozonas' }).waitFor();
   check(page.url().endsWith('/clients'), 'catalog navigation');

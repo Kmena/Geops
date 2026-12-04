@@ -359,3 +359,18 @@ test('catalog site loader follows bounded opaque cursors', async () => {
     globalThis.fetch = prior;
   }
 });
+
+test('map catalog uses its dedicated site page without changing client queries', async () => {
+  const prior = globalThis.fetch;
+  const urls: string[] = [];
+  globalThis.fetch = async (url) => {
+    urls.push(String(url));
+    return Response.json({ items: [], next_cursor: null });
+  };
+  try {
+    await api.catalogMapSites({ limit: 500, cursor: 'opaque+cursor' });
+    assert.deepEqual(urls, ['/v1/admin/catalog-map/sites?limit=500&cursor=opaque%2Bcursor']);
+  } finally {
+    globalThis.fetch = prior;
+  }
+});

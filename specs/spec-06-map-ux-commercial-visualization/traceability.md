@@ -32,3 +32,13 @@ G01–G04 de W6 integran todos los requisitos y T13 comprueba regresión. H01–
 | MAP-003 | Flechas de dirección cubiertas con prueba geométrica aislada. | Sin modificación de comportamiento de W1. |
 
 El estado de laboratorio es `SPEC06_W3_PARTIAL` y `SPEC06_W4_PARTIAL`; las pruebas sintéticas y de contrato no sustituyen W6 ni autorización operativa. Detalle en [w3-w4-lab-report.md](w3-w4-lab-report.md).
+
+## Corrección W3/W4-R1
+
+| Requisitos | Cambio R1 | Evidencia | Límite pendiente |
+| --- | --- | --- | --- |
+| MAP-007, MAP-009, MAP-010, MAP-011 | Contrato `/v1/admin/catalog-map/sites` con una fila por sede, geozona propia y cursor; Web pagina sedes y permite actualización manual. | OpenAPI R1; 76 comprobaciones de catálogo en PostGIS, pruebas de adaptador, permisos y paginación. | Capturas del mapa GPS conectado a la API y medición extrema a extremo. |
+| MAP-008, MAP-012, MAP-014 | Proyección explícita de asignación por sede; conteos de clientes, sedes y paradas separados. | Pruebas unitarias R1 y suites de evaluación/cumplimiento PostGIS. | `OFF_ROUTE_VERIFIED` no lo emite el backend; falta política de ventana autorizada. |
+| MAP-013 | Sin cambio de geometría planificada. | Regresión Web y suite de agenda. | No hay itinerario vial ni validación integral nueva de ruta planificada frente a GPS. |
+
+R1 no inicia W5 ni modifica el APK, el servicio GPS operativo, MDM o las bases operativas. El detalle de los gates y de las pruebas pendientes consta en [r1-lab-report.md](r1-lab-report.md).

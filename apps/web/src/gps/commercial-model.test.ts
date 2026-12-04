@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CatalogClient, CatalogGeofence, CatalogSite } from '../api/client.js';
+import type { CatalogClient, CatalogGeofence, CatalogMapSite, CatalogSite } from '../api/client.js';
 import {
   activeCatalogZone,
   mergeSelectedClientSites,
+  sitesFromMapRows,
   sitesFromClients,
 } from './commercial-model.js';
 import { clusterCommercialSites } from './commercial-clusters.js';
@@ -19,6 +20,36 @@ const client = (id: string, latitude = 14.6): CatalogClient => ({
   site_id: `${id}-main`,
   latitude,
   longitude: -90.52,
+});
+
+test('map rows retain three independent establishments and omit invalid coordinates', () => {
+  const row = (id: string, latitude: number): CatalogMapSite => ({
+    site_id: id,
+    client_id: 'client-a',
+    client_code: 'CA',
+    client_name: 'Cliente A',
+    site_code: id,
+    site_name: `Sede ${id}`,
+    latitude,
+    longitude: -90.52,
+    zone: null,
+  });
+  const result = sitesFromMapRows([
+    { ...row('a', 14.6), zone: { revision: 2, latitude: 14.6, longitude: -90.52, radius_m: 100 } },
+    row('b', 14.61),
+    row('c', 14.62),
+    row('bad', 200),
+  ]);
+  assert.deepEqual(
+    result.map((item) => item.siteId),
+    ['a', 'b', 'c'],
+  );
+  assert.deepEqual(
+    result.map((item) => item.latitude),
+    [14.6, 14.61, 14.62],
+  );
+  assert.equal(result[0]?.zone?.revision, 2);
+  assert.equal(result[1]?.zone, null);
 });
 const site = (id: string, latitude = 14.6): CatalogSite => ({
   id,

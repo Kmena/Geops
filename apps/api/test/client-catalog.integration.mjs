@@ -100,6 +100,11 @@ try {
     call(session, method, path, payload, { 'idempotency-key': randomUUID(), ...extra });
   status(await call(outsiderSession, 'GET', '/v1/admin/clients'), 403, 'ungranted read denied');
   status(
+    await call(outsiderSession, 'GET', '/v1/admin/catalog-map/sites'),
+    403,
+    'ungranted map read denied',
+  );
+  status(
     await mutate(outsiderSession, 'POST', '/v1/admin/clients', clientInput('A01')),
     403,
     'ungranted write denied',
@@ -112,6 +117,11 @@ try {
     await call(outsiderSession, 'GET', '/v1/admin/clients'),
     403,
     'capability without tenant denied',
+  );
+  status(
+    await call(outsiderSession, 'GET', '/v1/admin/catalog-map/sites'),
+    403,
+    'map capability without tenant denied',
   );
   await pool.query(
     'INSERT INTO gps_data_tenant_access(admin_id,tenant_id,granted_by,reason) VALUES($1,$2,$3,$4)',
@@ -206,6 +216,46 @@ try {
     (await call(ownerSession, 'GET', `/v1/admin/clients/${clientId}/sites`)).json().items.length ===
       2,
     'many sites',
+  );
+  const mapPath = '/v1/admin/catalog-map/sites';
+  status(await call(outsiderSession, 'GET', mapPath), 200, 'map read-only access');
+  const mapped = await call(ownerSession, 'GET', mapPath);
+  status(mapped, 200, 'map sites read');
+  check(mapped.json().items.length === 2, 'map includes both establishments');
+  check(
+    new Set(mapped.json().items.map((item) => item.site_id)).size === 2,
+    'site identity unique',
+  );
+  check(
+    new Set(mapped.json().items.map((item) => item.client_id)).size === 1,
+    'same client retained',
+  );
+  check(
+    mapped.json().items.some((item) => item.latitude === 14.63) &&
+      mapped.json().items.some((item) => item.latitude === 14.64),
+    'independent site coordinates',
+  );
+  check(listed.json().items.length === 1, 'legacy clients still one row per customer');
+  const mapFirst = await call(ownerSession, 'GET', `${mapPath}?limit=1`);
+  status(mapFirst, 200, 'map first page');
+  check(Boolean(mapFirst.json().next_cursor), 'map cursor present');
+  const mapSecond = await call(
+    ownerSession,
+    'GET',
+    `${mapPath}?limit=1&cursor=${encodeURIComponent(mapFirst.json().next_cursor)}`,
+  );
+  status(mapSecond, 200, 'map second page');
+  check(
+    mapSecond.json().items[0].site_id !== mapFirst.json().items[0].site_id &&
+      mapSecond.json().next_cursor === null,
+    'map cursor advances without duplicate',
+  );
+  status(await call(ownerSession, 'GET', `${mapPath}?limit=501`), 422, 'map limit bound');
+  status(await call(ownerSession, 'GET', `${mapPath}?cursor=bad`), 422, 'map cursor validated');
+  status(
+    await call(ownerSession, 'GET', `${mapPath}?tenant_id=other`),
+    422,
+    'map tenant filter rejected',
   );
   const firstSitePage = await call(
     ownerSession,
@@ -324,6 +374,12 @@ try {
   );
   status(revision, 201, 'new revision');
   check(revision.json().revision === 2, 'revision increment');
+  const mappedWithZone = await call(ownerSession, 'GET', mapPath);
+  check(
+    mappedWithZone.json().items.find((item) => item.site_id === siteId).zone.radius_m === 200 &&
+      mappedWithZone.json().items.find((item) => item.site_id === second.json().id).zone === null,
+    'geofence belongs only to its establishment',
+  );
   const history = await call(ownerSession, 'GET', zonePath);
   check(
     history.json().items.length === 2 &&
@@ -359,6 +415,11 @@ try {
     (await call(ownerSession, 'GET', zonePath)).json().items[0].state === 'INACTIVE',
     'zone inactive',
   );
+  check(
+    (await call(ownerSession, 'GET', mapPath)).json().items.find((item) => item.site_id === siteId)
+      .zone === null,
+    'inactive latest geofence omitted from map',
+  );
   const meters = await pool.query(
     'SELECT ST_Distance(center, ST_SetSRID(ST_MakePoint($1,$2),4326)::geography) AS meters FROM client_geofence_revision WHERE site_id=$3 AND revision=1',
     [-90.51, 14.63, siteId],
@@ -378,6 +439,10 @@ try {
   check(
     (await call(ownerSession, 'GET', `/v1/admin/clients/${clientId}`)).json().state === 'INACTIVE',
     'client inactive',
+  );
+  check(
+    (await call(ownerSession, 'GET', mapPath)).json().items.length === 0,
+    'inactive client hidden',
   );
   const deniedCsrf = await app.inject({
     method: 'POST',

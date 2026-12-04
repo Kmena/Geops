@@ -68,7 +68,9 @@ test('route context distinguishes unassigned from unknown and uses authorized vi
   const other = { ...site, siteId: 'site-b', clientId: 'client-b', clientName: 'Bodega Norte' };
   const assigned = projectCommercialMapSites([site, other], [visit()], true);
   assert.equal(assigned.find((item) => item.siteId === 'site-a')?.visualState, 'VERIFIED');
+  assert.equal(assigned.find((item) => item.siteId === 'site-a')?.assignmentState, 'ASSIGNED');
   assert.equal(assigned.find((item) => item.siteId === 'site-b')?.visualState, 'NOT_ASSIGNED');
+  assert.equal(assigned.find((item) => item.siteId === 'site-b')?.assignmentState, 'NOT_ASSIGNED');
   assert.deepEqual(assigned.find((item) => item.siteId === 'site-a')?.zone, {
     latitude: 14.6,
     longitude: -90.5,
@@ -77,7 +79,33 @@ test('route context distinguishes unassigned from unknown and uses authorized vi
     source: 'visit',
   });
   assert.equal(projectCommercialMapSites([other], [], false)[0]?.visualState, 'UNKNOWN');
+  assert.equal(projectCommercialMapSites([other], [], false)[0]?.assignmentState, 'UNKNOWN');
   assert.equal(projectCommercialMapSites([], [], false).length, 0);
+});
+
+test('synthetic outside-route result does not inflate assigned client or stop counts', () => {
+  const outside = visit({
+    site_id: 'site-b',
+    client_id: 'client-b',
+    client_code: 'CB',
+    client_name: 'Bodega',
+    status: 'OFF_ROUTE_VERIFIED',
+  });
+  const map = projectCommercialMapSites([site], [visit(), outside], true);
+  const projected = map.find((item) => item.siteId === 'site-b');
+  assert.equal(projected?.visualState, 'OFF_ROUTE_VERIFIED');
+  assert.equal(projected?.assignmentState, 'NOT_ASSIGNED');
+  assert.equal(projected?.assigned, false);
+  assert.deepEqual(commercialIndicators([visit(), outside]), {
+    assignedClients: 1,
+    assignedSites: 1,
+    assignedStops: 1,
+    verified: 1,
+    pending: 0,
+    missed: 0,
+    unverifiable: 0,
+    offRoute: 1,
+  });
 });
 
 test('filters, localized search and indicators use selected route visits', () => {
@@ -112,7 +140,9 @@ test('filters, localized search and indicators use selected route visits', () =>
     ['site-a'],
   );
   assert.deepEqual(commercialIndicators([visit()]), {
-    assigned: 1,
+    assignedClients: 1,
+    assignedSites: 1,
+    assignedStops: 1,
     verified: 1,
     pending: 0,
     missed: 0,

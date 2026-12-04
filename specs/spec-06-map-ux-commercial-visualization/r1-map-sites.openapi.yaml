@@ -1,0 +1,109 @@
+openapi: 3.1.0
+info:
+  title: GEOPS SPEC-06 R1 catalog map
+  version: 0.1.0-lab
+  description: Consulta aditiva de establecimientos confirmados por tenant autorizado.
+paths:
+  /v1/admin/catalog-map/sites:
+    get:
+      operationId: listCatalogMapSites
+      summary: Consulta paginada de sedes comerciales para el mapa
+      description: Requiere sesión administrativa, tenant autorizado y visit.catalog.read.
+      security:
+        - adminCookie: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 250
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Cursor opaco de la página anterior.
+      responses:
+        '200':
+          description: Sedes activas de clientes activos, con la última geozona activa de cada sede.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogMapSitePage'
+        '401':
+          description: Sin sesión válida.
+        '403':
+          description: Sin permiso o sin acceso al tenant comercial.
+        '422':
+          description: Parámetro o cursor inválido.
+components:
+  securitySchemes:
+    adminCookie:
+      type: apiKey
+      in: cookie
+      name: geops_admin
+  schemas:
+    CatalogMapSitePage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogMapSite'
+        next_cursor:
+          type: [string, 'null']
+    CatalogMapSite:
+      type: object
+      additionalProperties: false
+      required: [site_id, client_id, client_code, client_name, site_code, site_name, latitude, longitude, zone]
+      properties:
+        site_id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          format: uuid
+        client_code:
+          type: string
+        client_name:
+          type: string
+        site_code:
+          type: string
+        site_name:
+          type: string
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        zone:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/CatalogMapZone'
+    CatalogMapZone:
+      type: object
+      additionalProperties: false
+      required: [revision, latitude, longitude, radius_m]
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        radius_m:
+          type: number
+          exclusiveMinimum: 0

@@ -1,17 +1,19 @@
 # SPEC-03 Waves 1-3 and 5 browser verification on synthetic PostGIS.
 # Everything runs on loopback and uses a temporary, synthetic database inside a volume-free container.
+param([switch]$OnlyR1)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec03-e2e-$PID"
 $browser = "spec03-e2e-$PID"
 $database = 'geops_verify_' + (Get-Date -Format 'yyyyMMddHHmmss')
-$databaseUrl = "postgres://postgres:synthetic-only@127.0.0.1:55442/$database"
+$databaseUrl = $null
 $cliDirectory = Join-Path ([System.IO.Path]::GetTempPath()) "geops-spec03-e2e-$PID"
 $testFile = Join-Path $root 'apps/web/test/client-catalog.e2e.js'
 $routeTestFile = Join-Path $root 'apps/web/test/route-catalog.e2e.js'
 $scheduleTestFile = Join-Path $root 'apps/web/test/visit-schedule.e2e.js'
 $complianceTestFile = Join-Path $root 'apps/web/test/compliance-dashboard.e2e.js'
 $postB30TestFile = Join-Path $root 'apps/web/test/post-b30-adjustments.e2e.js'
+$spec06R1TestFile = Join-Path $root 'apps/web/test/spec06-r1-map.e2e.js'
 $apiProcess = $null
 $webProcess = $null
 $containerStarted = $false
@@ -45,17 +47,20 @@ function Wait-Endpoint([string]$url, [System.Diagnostics.Process]$process) {
 
 Push-Location -LiteralPath $root
 try {
-  foreach ($port in @(3500, 3501, 55442)) { Assert-PortFree $port }
+  foreach ($port in @(3500, 3501)) { Assert-PortFree $port }
   & docker image inspect 'postgis/postgis:18-3.6' *> $null
   if ($LASTEXITCODE -ne 0) { throw 'The PostGIS image is not cached locally.' }
-  & docker run --rm --name $container -e POSTGRES_PASSWORD=synthetic-only -p '127.0.0.1:55442:5432' -d 'postgis/postgis:18-3.6' | Out-Null
+  & docker run --rm --name $container -e POSTGRES_PASSWORD=synthetic-only -p '127.0.0.1::5432' -d 'postgis/postgis:18-3.6' | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Could not start disposable PostGIS.' }
   $containerStarted = $true
+  $mappedPort = (& docker port $container '5432/tcp' | Out-String).Trim()
+  if ($LASTEXITCODE -ne 0 -or $mappedPort -notmatch '^127\.0\.0\.1:([0-9]+)$') { throw 'Could not resolve disposable PostGIS loopback port.' }
+  $databaseUrl = "postgres://postgres:synthetic-only@127.0.0.1:$($Matches[1])/$database"
   $ready = $false
-  for ($attempt = 0; $attempt -lt 60; $attempt++) {
+  for ($attempt = 0; $attempt -lt 360; $attempt++) {
     & docker exec $container pg_isready -h 127.0.0.1 -U postgres *> $null
     if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-    Start-Sleep -Milliseconds 250
+    Start-Sleep -Milliseconds 500
   }
   if (-not $ready) { throw 'Disposable PostGIS did not become ready.' }
   & docker exec $container psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE $database" | Out-Null
@@ -65,6 +70,7 @@ try {
   $env:GEOPS_DATA_MODE = 'synthetic'
   & node --import tsx apps/api/test/client-catalog.integration.mjs
   if ($LASTEXITCODE -ne 0) { throw 'Catalog integration fixture failed.' }
+  if (-not $OnlyR1) {
   & node --import tsx apps/api/test/route-catalog.integration.mjs
   if ($LASTEXITCODE -ne 0) { throw 'Route integration fixture failed.' }
   & node --import tsx apps/api/test/visit-schedule.integration.mjs
@@ -73,9 +79,10 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Visit evaluation integration fixture failed.' }
   & node --import tsx apps/api/test/agent-device-links.integration.mjs
   if ($LASTEXITCODE -ne 0) { throw 'Agent-device and persisted-GPS integration fixture failed.' }
+  }
 
   $node = (Get-Command node).Source
-  $apiProcess = Start-Process -FilePath $node -ArgumentList @('--import', 'tsx', 'apps/api/test/client-catalog-browser-server.mjs') -WorkingDirectory $root -Environment @{ DATABASE_URL = $databaseUrl; GEOPS_DATA_MODE = 'synthetic' } -WindowStyle Hidden -PassThru
+  $apiProcess = Start-Process -FilePath $node -ArgumentList @('--import', 'tsx', 'apps/api/test/client-catalog-browser-server.mjs') -WorkingDirectory $root -WindowStyle Hidden -PassThru
   Wait-Endpoint 'http://127.0.0.1:3500/health/live' $apiProcess
   $vite = Join-Path $root 'node_modules/vite/bin/vite.js'
   $webRoot = Join-Path $root 'apps/web'
@@ -88,6 +95,7 @@ try {
   & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" open 'http://127.0.0.1:3501/' --browser chrome *> $null
   if ($LASTEXITCODE -ne 0) { throw 'Cached Playwright CLI could not open Chrome.' }
   $browserStarted = $true
+  if (-not $OnlyR1) {
   $output = & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" --raw run-code --filename $testFile
   if ($LASTEXITCODE -ne 0) { throw "Browser E2E failed: $output" }
   $result = ($output | Out-String).Trim() | ConvertFrom-Json
@@ -113,6 +121,14 @@ try {
   $complianceResult = ($complianceOutput | Out-String).Trim() | ConvertFrom-Json
   if ($complianceResult.result -ne 'PASS' -or $complianceResult.checks -ne 25) { throw "Unexpected compliance browser E2E result: $complianceOutput" }
   Write-Output "SPEC-03 Wave 5 browser E2E: $($complianceResult.checks) checks passed (desktop and 390 px mobile)."
+  }
+  New-Item -ItemType Directory -Force -Path (Join-Path $root 'output/playwright/spec06-r1') | Out-Null
+  $r1Output = & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" --raw run-code --filename $spec06R1TestFile
+  if ($LASTEXITCODE -ne 0) { throw "SPEC-06 R1 browser E2E failed: $r1Output" }
+  $r1Result = ($r1Output | Out-String).Trim() | ConvertFrom-Json
+  if ($r1Result.result -ne 'PASS' -or $r1Result.checks -ne 9) { throw "Unexpected SPEC-06 R1 browser result: $r1Output" }
+  Write-Output "SPEC-06 R1 real-API map E2E: $($r1Result.checks) checks passed; three screenshots saved."
+  if (-not $OnlyR1) {
   Push-Location -LiteralPath $root
   try {
     & node --import tsx apps/api/test/gps-policy.integration.mjs
@@ -123,6 +139,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'GPS operations regression failed.' }
   } finally {
     Pop-Location
+  }
   }
 } finally {
   if ($browserStarted) {
