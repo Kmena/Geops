@@ -1,6 +1,6 @@
 # Matriz MAP → tareas → waves → pruebas
 
-`PENDIENTE` significa una wave futura; `PASS LAB` indica comprobación con datos sintéticos en W1/W2. Las partes W5/W6 siguen pendientes aunque la funcionalidad W1/W2 haya pasado.
+La primera tabla registra el estado histórico al cierre de W2. Las secciones posteriores actualizan R1, R2 y W5; `PASS LAB` significa comprobación con datos sintéticos. W5 está parcial y W6 sigue pendiente.
 
 | Requisito | Tareas | Wave | Pruebas | Estado al cierre de W2 |
 | --- | --- | --- | --- | --- |
@@ -53,3 +53,15 @@ R1 no inicia W5 ni modifica el APK, el servicio GPS operativo, MDM o las bases o
 | Mapa comercial | `/commercial-extra-visits` + adaptador Leaflet y tarjeta. | Prueba Web y capturas reales R2 según informe. |
 
 Los estados individuales y pruebas omitidas constan en [r2-lab-report.md](r2-lab-report.md); W3/W4-R2 cierran como `PARTIAL` de laboratorio, sin habilitación operativa.
+
+## Trazabilidad W5
+
+| Requisito o gate | Implementación W5 | Evidencia y límite |
+| --- | --- | --- |
+| MAP-001, MAP-003, MAP-005 | Proyección GPS visual completa por intervalo de hasta 24 h, cortes, inicio/final y originales paginados. | API PostGIS, prueba geométrica y Chromium con más de 6.000 posiciones; detalle por zoom y última posición incremental aún no se implementan. |
+| MAP-007–MAP-011 | Sedes multisitio, geozonas y pines conservados. | Catálogo PostGIS, plan espacial de 5.000 geozonas y dos capturas R2 faltantes. La matriz de cinco escalas no se reprodujo completa en el navegador. |
+| MAP-008, MAP-012–MAP-014 | Evaluación automática de visita adicional y lectura comercial por contexto; ruta y cumplimiento siguen independientes. | Worker PostGIS, cambio de dispositivo/jornada, sin ruta, evidencia insuficiente, recepción tardía, idempotencia y E2E real. La geometría planificada sigue siendo esquemática. |
+| F01–F05 y W5-B–H | Escalas API, concurrencia, estados visuales, costo, accesibilidad y regresiones. | [Informe W5](w5-lab-report.md), [auditoría técnica](w5-architecture-audit.md) y [costos](w5-cost-analysis.md); algunas métricas de ingestión y navegador quedan pendientes. |
+| W5-I / W6 | Recuperación supervisada de esquema 0043/0044. | [Auditoría de recuperación](w5-recovery-audit.md): el manifiesto sigue en 0042; gate de W6 sin ejecutar. |
+
+W5 aporta nueva evidencia a W3 y W4, pero sus criterios de medición integral y geometría/detalle todavía impiden declarar cierre completo. Mantener `SPEC06_W3_PARTIAL` y `SPEC06_W4_PARTIAL` hasta los gates indicados en el informe W5.

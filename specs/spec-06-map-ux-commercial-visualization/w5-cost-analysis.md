@@ -1,0 +1,15 @@
+# SPEC-06 W5 — factores de costo operativo
+
+Fecha: 2026-12-04. Estimación técnica, sin datos de facturación ni cambio de infraestructura. Las cifras de laboratorio no representan una carga operativa confirmada.
+
+| Factor | Evidencia de laboratorio / causa | Medición para correlacionar con AWS |
+| --- | --- | --- |
+| Recepción y almacenamiento GPS | 100.000 capturas por intervalo de 24 h son un escenario sintético. La marca comercial pendiente añade un índice parcial y una actualización por captura escaneada, solo si el worker de laboratorio está habilitado. | Posiciones aceptadas/min, duplicados, bytes de `position_event` e índices, WAL, IOPS, retención y purga por día; latencia de persistencia/ACK. |
+| Evaluación comercial | Una cola PostgreSQL consolida por vendedor y jornada. Reintentos, posiciones tardías y cambios de jornada producen revisiones adicionales inmutables y auditoría. | Trabajos creados/terminados/reintentados por hora, edad máxima/p95, tiempo SQL y CPU por evaluación, revisiones por sede, filas de cola y de auditoría. |
+| Selección espacial | `geography(Point,4326)`, GiST y `ST_DWithin` en metros. El costo crece con sedes activas, zonas amplias y capturas nuevas; un plan deficiente puede leer muchas páginas. | `EXPLAIN (ANALYZE, BUFFERS)` por cardinalidad, lecturas hit/read, CPU DB, cache hit, locks y conexiones. |
+| Mapa y API | Con 5.000 sedes y 100.000 posiciones, la respuesta sintética del catálogo completo fue ~1,36 MB; la proyección completa del recorrido fue ~1,27 MB, con 3.450 puntos visuales. La primera página GPS fue ~27,7 KB y es otra operación. | Solicitudes y bytes por endpoint, usuarios concurrentes, cache fría/caliente, tamaño de respuesta, compresión, transferencias de salida y errores 4xx/5xx. |
+| Navegador y teselas | Cambios de dispositivo, fecha, zoom o filtros pueden repetir lecturas y solicitar teselas. Las posiciones originales se obtienen en páginas de 100 al abrir diagnóstico. | Solicitudes de teselas por vista/zoom, cache hit, transferencia, tiempo a trazo completo, heap JS, frecuencia de refresco y sesiones simultáneas. |
+| Logs y observabilidad | Lecturas GPS sensibles y evaluaciones dejan auditoría; errores/reintentos generan logs. | Eventos de log y bytes ingeridos, retención, cardinalidad de etiquetas, métricas y alarmas CloudWatch. |
+| Reconexiones y reprocesamiento | Capturas tardías y duplicadas elevan tráfico y trabajo si ocurren en campo; W5 no modifica frecuencia GPS. | Ratio duplicado/aceptado, backlog de dispositivo, retraso captura→recepción, lotes reintentados y revisiones creadas por recepción tardía. |
+
+Antes de estimar dinero, correlacionar estas series con AWS Cost Explorer por servicio y etiqueta de entorno, CloudWatch (API, base, red y logs), configuración real de cómputo/almacenamiento y facturas del proveedor cartográfico aplicable. Separar carga base de prueba de campo, consultas de supervisores y trabajo de evaluación. No se afirma ahorro monetario ni se recomienda cambiar frecuencia de captura o transmisión con esta evidencia.
