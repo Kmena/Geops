@@ -99,6 +99,22 @@ function revisionCursor(value: string | undefined): number | undefined {
     throw invalid();
   }
 }
+function mapCursor(value: string | undefined): [string, string] | null {
+  if (value === undefined) return null;
+  if (value.length > 200) throw invalid();
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
+    if (
+      !Array.isArray(parsed) ||
+      parsed.length !== 2 ||
+      !parsed.every((part) => typeof part === 'string' && UUID.test(part))
+    )
+      throw invalid();
+    return [parsed[0] as string, parsed[1] as string];
+  } catch {
+    throw invalid();
+  }
+}
 function page(limit: number): number {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw invalid();
   return limit;
@@ -289,6 +305,64 @@ export class ClientCatalogService {
         next_cursor: hasMore
           ? Buffer.from(JSON.stringify(items.at(-1)?.code)).toString('base64url')
           : null,
+      };
+    });
+  }
+
+  async listMapSites(
+    actorId: string,
+    query: { cursor?: string; limit: number },
+  ): Promise<{ items: Json[]; next_cursor: string | null }> {
+    const limit = query.limit;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw invalid();
+    const after = mapCursor(query.cursor);
+    return this.read(actorId, async (db, tenant) => {
+      const rows = await db.query<Json>(
+        `SELECT s.id AS site_id,s.client_id,c.code AS client_code,c.name AS client_name,
+          s.code AS site_code,s.name AS site_name,
+          ST_Y(s.center::geometry) AS latitude,ST_X(s.center::geometry) AS longitude,
+          g.revision AS zone_revision,g.state AS zone_state,
+          ST_Y(g.center::geometry) AS zone_latitude,ST_X(g.center::geometry) AS zone_longitude,
+          g.radius_m AS zone_radius_m
+         FROM client_site s JOIN client c ON c.tenant_id=s.tenant_id AND c.id=s.client_id
+         LEFT JOIN LATERAL (
+           SELECT revision,state,center,radius_m FROM client_geofence_revision
+           WHERE tenant_id=s.tenant_id AND client_id=s.client_id AND site_id=s.id
+           ORDER BY revision DESC LIMIT 1
+         ) g ON true
+         WHERE s.tenant_id=$1 AND s.state='ACTIVE' AND c.state='ACTIVE'
+           AND ($2::uuid IS NULL OR (s.client_id,s.id)>($2::uuid,$3::uuid))
+         ORDER BY s.client_id,s.id LIMIT $4`,
+        [tenant, after?.[0] ?? null, after?.[1] ?? null, limit + 1],
+      );
+      const hasMore = rows.rows.length > limit;
+      const pageRows = rows.rows.slice(0, limit);
+      const items = pageRows.map((row) => ({
+        site_id: row.site_id,
+        client_id: row.client_id,
+        client_code: row.client_code,
+        client_name: row.client_name,
+        site_code: row.site_code,
+        site_name: row.site_name,
+        latitude: Number(row.latitude),
+        longitude: Number(row.longitude),
+        zone:
+          row.zone_state === 'ACTIVE' && row.zone_revision !== null
+            ? {
+                revision: Number(row.zone_revision),
+                latitude: Number(row.zone_latitude),
+                longitude: Number(row.zone_longitude),
+                radius_m: Number(row.zone_radius_m),
+              }
+            : null,
+      }));
+      const last = pageRows.at(-1);
+      return {
+        items,
+        next_cursor:
+          hasMore && last
+            ? Buffer.from(JSON.stringify([last.client_id, last.site_id])).toString('base64url')
+            : null,
       };
     });
   }
