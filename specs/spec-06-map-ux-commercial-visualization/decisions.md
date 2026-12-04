@@ -36,3 +36,19 @@ El responsable aprobó implementar W1 y W2 en el worktree de SPEC-06, sin W3 ni 
 | D-14 | Preferencias de capas se guardan en `localStorage` con versión y clave de usuario, sin posiciones ni coordenadas. | Si el almacenamiento falla se usan defaults. La vista GPS sigue funcionando sin datos comerciales. |
 
 W1/W2 conservarán Leaflet, el polling y el contrato de posiciones existentes. W3 sigue pendiente de autorización. El label “actual” no se usa: incluso ≤120 s es observación reciente, no transmisión continua probada.
+
+## Auditoría y decisiones W3/W4 — 2026-12-04
+
+El responsable aprobó W3/W4 solo en el worktree y laboratorio aislado. Se auditaron `ClientCatalog`, `RouteCatalog`, `ComplianceDashboard`, `CatalogMap`, `RouteMap`, `ComplianceMap` y sus rutas API. El catálogo permite paginar clientes, pero cada cliente expone solo su sede inicial; las demás sedes requieren `GET /clients/:id/sites` individual. No existe una lectura masiva de sedes o geozonas. El dashboard de cumplimiento da visitas, geozona histórica, contexto de ruta y `device_id` solamente con `visit.device.read`; sus visitas se paginan a 100. El vínculo de un GPS con un agente no tiene consulta directa por `device_id`, por lo que se identifica por `agents[].device_ids` del resultado autorizado y se vuelve a consultar el dashboard filtrado por agente. La fuente KMZ no tiene una lista global de candidatos autorizada para el mapa.
+
+| ID | Decisión W3/W4 | Condición |
+| --- | --- | --- |
+| D-15 | El catálogo comercial se carga por páginas de clientes, sin consultas N+1 de sedes. La primera sede de cada cliente y las sedes de visitas autorizadas pueden dibujarse; las sedes adicionales requieren selección o un contrato masivo futuro. | No representar cobertura completa de establecimientos si el catálogo solo devuelve la sede inicial. |
+| D-16 | Los estados de una visita se vinculan al GPS solo si el dashboard entrega `device_id` coincidente, agente y ventana/fecha compatibles. | Sin `visit.result.read` y `visit.device.read`, el mapa puede mostrar catálogo con estado desconocido; no inferir asignación. |
+| D-17 | Una ruta seleccionable proviene de una asignación del dashboard para ese dispositivo y período. Sus paradas son snapshots autorizados. La línea entre paradas es esquemática, morada y discontinua. | No llamar itinerario vial ni calcular distancia de recorrido. |
+| D-18 | `COMPLETED` se muestra como verificada con sello provisional si aplica. `NOT_VISITED` solo puede ser `MISSED` cuando `provisional=false` y `non_compliance_enabled=true`. `INCOMPLETE` conserva el resultado original y no se convierte en incumplimiento definitivo. | `OFF_ROUTE_VERIFIED` no tiene fuente explícita hoy; solo fixture rotulado. |
+| D-19 | Las geozonas reales se dibujan desde `radius_m` de snapshots de visita y, para la sede seleccionada, desde revisión activa consultada a demanda. No se consulta una geozona por cada cliente. | Diferenciar historia de catálogo vigente. |
+| D-20 | Agrupación local en píxeles con Leaflet, sin dependencia nueva. El grupo muestra cantidad y abre una lista si hay coordenadas coincidentes; zoom y filtros recalculan el grupo, no la instancia del mapa. | No almacenar identificadores ni coordenadas comerciales en preferencias. |
+| D-21 | Los indicadores solo se muestran si el dashboard responde para el contexto autorizado. Catálogo, estado y rutas nunca se guardan en `localStorage`. | La fecha del dashboard es civil; un intervalo GPS más corto se rotula y filtra por intersección de ventana. |
+
+La ausencia de lectura masiva de sedes y de candidato KMZ global limita el alcance operativo de W3. El resultado visual en fixtures no sustituye una integración comercial completa ni una validación de campo.

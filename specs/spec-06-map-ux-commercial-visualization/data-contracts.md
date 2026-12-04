@@ -30,3 +30,11 @@ Los tokens y etiquetas no sustituyen el `status` original. Los valores `INCOMPLE
 ## Contratos futuros que no se inventan en W0
 
 Velocidad/diagnóstico por punto, búsqueda/viewport de clientes, geometría vial planificada, resultado fuera de ruta y frescura aprobada requieren revisión de fuente, permisos y versionado antes de uso. Fixtures pueden modelar esos campos en pruebas, siempre etiquetados sintéticos y sin publicarse en ambientes operativos.
+
+## Hallazgos de implementación W3/W4
+
+- `GET /v1/admin/client-capabilities` confirma `visit.catalog.read`; `GET /clients?limit=100&cursor=...` entrega cliente y **solo su sede inicial** (`site_id`, latitud, longitud). Las sedes adicionales necesitan `GET /clients/:id/sites` por cliente. No hay endpoint masivo de sedes ni catálogo espacial, por lo que W3 evita N+1 y declara cobertura parcial.
+- `GET /v1/admin/compliance?from&to&limit&offset` entrega visitas con sede, coordenada, radio histórico, ruta, agente, ventana, permanencia, provisionalidad y evaluación. `device_id` se omite sin `visit.device.read`. `agents[].device_ids` permite identificar el agente del dispositivo con esa capacidad; luego `agent_id` acota el resultado. La lectura es paginada y no sustituye `gps.location.read`.
+- La ruta planificada se representa únicamente como secuencia de paradas del snapshot de visitas de una asignación. `suggested_order` puede ordenar cuando está disponible; el dashboard actual no lo entrega, por lo que se conserva el orden de respuesta del backend. Una línea morada discontinua se rotula **conexión esquemática entre paradas**.
+- El catálogo de geozonas es por sede. La geozona histórica de una visita viene en el snapshot del dashboard (`radius_m`, `geofence_revision`); una revisión vigente puede leerse a demanda para una sede seleccionada. No se fabrican radios.
+- No existe en estos contratos un estado explícito de visita verificada fuera de ruta ni una lista global de puntos KMZ candidatos. Ambas representaciones quedan solo para fixtures, sin capa operativa activa.
