@@ -1,0 +1,171 @@
+{
+  "source": "SYNTHETIC_POSTGIS",
+  "method": "5 scenarios, 3 repetitions each, first cold and 2 warm; p95 exploratory only",
+  "scenarios": [
+    {
+      "sites": 50,
+      "positions_persisted_in_window": 1000,
+      "catalog_requests": 1,
+      "catalog_response_bytes": 13307,
+      "catalog_http_ms": {
+        "median": 137.9,
+        "p95": 170.8
+      },
+      "catalog_sql_statements": {
+        "median": 4,
+        "p95": 4
+      },
+      "gps_first_page_bytes": 27710,
+      "gps_first_page_http_ms": {
+        "median": 389.3,
+        "p95": 766.4
+      },
+      "gps_preview_complete_http_ms": {
+        "cold_ms": 568.5,
+        "warm_median_ms": 1120.4,
+        "exploratory_p95_ms": 1767.5,
+        "samples": 3
+      },
+      "gps_preview_sql_statements": [
+        8,
+        8,
+        8
+      ],
+      "gps_preview_bytes": 368134,
+      "gps_preview_displayed": 1000,
+      "api_rss_mib": 94.1
+    },
+    {
+      "sites": 650,
+      "positions_persisted_in_window": 10000,
+      "catalog_requests": 2,
+      "catalog_response_bytes": 175724,
+      "catalog_http_ms": {
+        "median": 349.4,
+        "p95": 1419.9
+      },
+      "catalog_sql_statements": {
+        "median": 8,
+        "p95": 8
+      },
+      "gps_first_page_bytes": 27710,
+      "gps_first_page_http_ms": {
+        "median": 363.1,
+        "p95": 628.4
+      },
+      "gps_preview_complete_http_ms": {
+        "cold_ms": 1722.3,
+        "warm_median_ms": 435.1,
+        "exploratory_p95_ms": 1603.2,
+        "samples": 3
+      },
+      "gps_preview_sql_statements": [
+        8,
+        8,
+        8
+      ],
+      "gps_preview_bytes": 1223714,
+      "gps_preview_displayed": 3334,
+      "api_rss_mib": 122
+    },
+    {
+      "sites": 650,
+      "positions_persisted_in_window": 100000,
+      "catalog_requests": 2,
+      "catalog_response_bytes": 175724,
+      "catalog_http_ms": {
+        "median": 41.2,
+        "p95": 41.9
+      },
+      "catalog_sql_statements": {
+        "median": 8,
+        "p95": 8
+      },
+      "gps_first_page_bytes": 27710,
+      "gps_first_page_http_ms": {
+        "median": 73.8,
+        "p95": 74.7
+      },
+      "gps_preview_complete_http_ms": {
+        "cold_ms": 771.9,
+        "warm_median_ms": 715,
+        "exploratory_p95_ms": 766.3,
+        "samples": 3
+      },
+      "gps_preview_sql_statements": [
+        8,
+        8,
+        8
+      ],
+      "gps_preview_bytes": 1266288,
+      "gps_preview_displayed": 3450,
+      "api_rss_mib": 288.4
+    },
+    {
+      "sites": 2000,
+      "positions_persisted_in_window": 50000,
+      "catalog_requests": 4,
+      "catalog_response_bytes": 543580,
+      "catalog_http_ms": {
+        "median": 99.2,
+        "p95": 106.4
+      },
+      "catalog_sql_statements": {
+        "median": 16,
+        "p95": 16
+      },
+      "gps_first_page_bytes": 27710,
+      "gps_first_page_http_ms": {
+        "median": 83.3,
+        "p95": 92.3
+      },
+      "gps_preview_complete_http_ms": {
+        "cold_ms": 508.3,
+        "warm_median_ms": 478.5,
+        "exploratory_p95_ms": 529,
+        "samples": 3
+      },
+      "gps_preview_sql_statements": [
+        8,
+        8,
+        8
+      ],
+      "gps_preview_bytes": 1224081,
+      "gps_preview_displayed": 3335,
+      "api_rss_mib": 247.8
+    },
+    {
+      "sites": 5000,
+      "positions_persisted_in_window": 100000,
+      "catalog_requests": 10,
+      "catalog_response_bytes": 1362724,
+      "catalog_http_ms": {
+        "median": 388.6,
+        "p95": 521.8
+      },
+      "catalog_sql_statements": {
+        "median": 40,
+        "p95": 40
+      },
+      "gps_first_page_bytes": 27710,
+      "gps_first_page_http_ms": {
+        "median": 148.1,
+        "p95": 155.3
+      },
+      "gps_preview_complete_http_ms": {
+        "cold_ms": 876,
+        "warm_median_ms": 899.7,
+        "exploratory_p95_ms": 933.8,
+        "samples": 3
+      },
+      "gps_preview_sql_statements": [
+        8,
+        8,
+        8
+      ],
+      "gps_preview_bytes": 1266288,
+      "gps_preview_displayed": 3450,
+      "api_rss_mib": 344.2
+    }
+  ]
+}

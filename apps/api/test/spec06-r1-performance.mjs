@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
+import { mkdir, writeFile } from 'node:fs/promises';
 import pg from 'pg';
 import { createApp } from '../src/app.ts';
 import { AdminAuthService } from '../src/admin-auth/service.ts';
@@ -61,6 +62,7 @@ pg.Client.prototype.query = function (...args) {
   return originalQuery.apply(this, args);
 };
 const baseTime = '2028-01-01T00:00:00.000Z';
+const w5Benchmark = process.env.GEOPS_W5_BENCH === '1';
 const scenarios = [
   [50, 1000],
   [650, 10000],
@@ -131,10 +133,14 @@ try {
     );
     const catalogSamples = [];
     const positionSamples = [];
+    const previewSamples = [];
+    const previewSql = [];
     const sqlSamples = [];
     let catalogBytes = 0;
     let catalogRequests = 0;
     let positionBytes = 0;
+    let previewBytes = 0,
+      previewDisplayed = 0;
     for (let repetition = 0; repetition < 3; repetition++) {
       let cursor = null;
       let rows = 0;
@@ -180,6 +186,36 @@ try {
       assert.equal(gps.status, 200, `GPS HTTP ${gps.status}: ${gpsBody.slice(0, 200)}`);
       assert.equal(JSON.parse(gpsBody).items.length, 100, 'GPS first page');
       positionBytes = Buffer.byteLength(gpsBody);
+      if (w5Benchmark) {
+        sqlCount = 0;
+        counting = true;
+        const previewStart = performance.now();
+        const previewResponse = await fetch(
+          `${address}/v1/admin/devices/${source}/locations/preview?from=${encodeURIComponent(baseTime)}&to=2028-01-02T00%3A00%3A00.000Z`,
+          {
+            headers: {
+              origin,
+              cookie,
+              'x-geops-access-reason': 'Synthetic W5 map performance verification',
+            },
+          },
+        );
+        const previewBody = await previewResponse.text();
+        previewSamples.push(performance.now() - previewStart);
+        counting = false;
+        previewSql.push(sqlCount);
+        assert.equal(
+          previewResponse.status,
+          200,
+          `preview HTTP ${previewResponse.status}: ${previewBody.slice(0, 200)}`,
+        );
+        const preview = JSON.parse(previewBody);
+        assert.equal(preview.complete, true, 'complete W5 preview');
+        assert.equal(preview.total_count, positionCount, 'exact W5 preview count');
+        assert.ok(preview.items.length <= 5000, 'bounded W5 visual geometry');
+        previewBytes = Buffer.byteLength(previewBody);
+        previewDisplayed = preview.items.length;
+      }
     }
     results.push({
       sites: siteCount,
@@ -190,10 +226,38 @@ try {
       catalog_sql_statements: stats(sqlSamples),
       gps_first_page_bytes: positionBytes,
       gps_first_page_http_ms: stats(positionSamples),
+      ...(w5Benchmark
+        ? {
+            gps_preview_complete_http_ms: {
+              cold_ms: Number(previewSamples[0].toFixed(1)),
+              warm_median_ms: stats(previewSamples.slice(1)).median,
+              exploratory_p95_ms: stats(previewSamples).p95,
+              samples: previewSamples.length,
+            },
+            gps_preview_sql_statements: previewSql,
+            gps_preview_bytes: previewBytes,
+            gps_preview_displayed: previewDisplayed,
+          }
+        : {}),
       api_rss_mib: Number((process.memoryUsage().rss / 1048576).toFixed(1)),
     });
     console.log(
       `R1 performance ${siteCount} sites / ${positionCount} GPS: ${JSON.stringify(results.at(-1))}`,
+    );
+  }
+  if (w5Benchmark) {
+    await mkdir('output/performance', { recursive: true });
+    await writeFile(
+      'output/performance/spec06-w5-scale.json',
+      JSON.stringify(
+        {
+          source: 'SYNTHETIC_POSTGIS',
+          method: '5 scenarios, 3 repetitions each, first cold and 2 warm; p95 exploratory only',
+          scenarios: results,
+        },
+        null,
+        2,
+      ),
     );
   }
 } finally {

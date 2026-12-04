@@ -1,5 +1,5 @@
 # Disposable SPEC-06 R1 commercial regression. Never use an operational database.
-param([switch]$WithPerformance, [switch]$WithR2, [switch]$WithW5, [switch]$OnlyR2, [switch]$OnlyUpgrade, [switch]$OnlyMdm)
+param([switch]$WithPerformance, [switch]$WithR2, [switch]$WithW5, [switch]$OnlyR2, [switch]$OnlyR2Performance, [switch]$OnlyConcurrency, [switch]$OnlySpatial, [switch]$OnlyUpgrade, [switch]$OnlyMdm, [switch]$OnlyGps, [switch]$SkipConcurrency)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec06-r1-$PID"
@@ -36,7 +36,8 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Could not create disposable verification database.' }
   $env:DATABASE_URL = "postgres://postgres:synthetic-only@127.0.0.1:$port/$database"
   $env:GEOPS_DATA_MODE = 'synthetic'
-  if ($WithW5) { $env:GEOPS_COMMERCIAL_AUTO_EVALUATION = 'lab' }
+  if ($WithW5 -or $OnlyConcurrency) { $env:GEOPS_COMMERCIAL_AUTO_EVALUATION = 'lab' }
+  if ($WithW5 -and $WithPerformance) { $env:GEOPS_W5_BENCH = '1' }
   if ($OnlyUpgrade) {
     & node --import tsx apps/api/test/spec06-r2-migration-upgrade.mjs
     if ($LASTEXITCODE -ne 0) { throw 'SPEC-06 R2 0042-to-0043 migration upgrade failed.' }
@@ -55,33 +56,60 @@ try {
     'apps/api/test/agent-device-links.integration.mjs',
     'apps/api/test/compliance-dashboard.integration.mjs'
   )
-  if ($OnlyR2) { $tests = @('apps/api/test/client-catalog.integration.mjs') }
+  if ($OnlyR2 -or $OnlyConcurrency -or $OnlyR2Performance -or $OnlySpatial -or $OnlyGps) { $tests = @('apps/api/test/client-catalog.integration.mjs') }
   foreach ($test in $tests) {
     & node --import tsx $test
     if ($LASTEXITCODE -ne 0) { throw "Integration failed: $test" }
   }
   Write-Output "SPEC-06 R1: $($tests.Count) PostGIS integration scripts passed in disposable $database."
-  if ($WithR2 -or $OnlyR2 -or $WithW5) {
+  if ($OnlyGps) {
+    foreach ($test in @('apps/api/test/gps-policy.integration.mjs', 'apps/api/test/gps-health.integration.mjs', 'apps/api/test/gps-operations.integration.mjs', 'apps/api/test/gps-events.integration.mjs')) {
+      & node --import tsx $test
+      if ($LASTEXITCODE -ne 0) { throw "GPS regression failed: $test" }
+    }
+    return
+  }
+  if ($WithR2 -or $OnlyR2 -or $WithW5 -or $OnlyConcurrency -or $OnlyR2Performance -or $OnlySpatial) {
     & node --import tsx apps/api/test/spec06-r2-extra-visits.integration.mjs
     if ($LASTEXITCODE -ne 0) { throw 'SPEC-06 R2 extra-visit integration failed.' }
+    if ($OnlyR2Performance) {
+      & node --import tsx apps/api/test/spec06-r2-performance.mjs
+      if ($LASTEXITCODE -ne 0) { throw 'SPEC-06 R2 SQL benchmark failed.' }
+      return
+    }
+    if ($OnlySpatial) {
+      & node --import tsx apps/api/test/spec06-w5-spatial-plan.mjs
+      if ($LASTEXITCODE -ne 0) { throw 'SPEC-06 W5 spatial EXPLAIN failed.' }
+      return
+    }
     if ($WithPerformance) {
       & node --import tsx apps/api/test/spec06-r2-performance.mjs
       if ($LASTEXITCODE -ne 0) { throw 'SPEC-06 R2 SQL benchmark failed.' }
     }
-    if ($WithW5) {
+    if ($WithW5 -and -not $OnlyConcurrency) {
       & node --import tsx apps/api/test/spec06-w5-worker.integration.mjs
       if ($LASTEXITCODE -ne 0) { throw 'SPEC-06 W5 commercial worker integration failed.' }
+    }
+    if ($OnlyConcurrency) {
+      & node --import tsx apps/api/test/spec06-w5-concurrency.mjs
+      if ($LASTEXITCODE -ne 0) { throw 'SPEC-06 W5 concurrency benchmark failed.' }
+      return
     }
   }
   if ($WithPerformance) {
     & node --import tsx apps/api/test/spec06-r1-performance.mjs
     if ($LASTEXITCODE -ne 0) { throw 'SPEC-06 R1 API/PostGIS performance benchmark failed.' }
+    if ($WithW5 -and -not $SkipConcurrency) {
+      & node --import tsx apps/api/test/spec06-w5-concurrency.mjs
+      if ($LASTEXITCODE -ne 0) { throw 'SPEC-06 W5 concurrency benchmark failed.' }
+    }
     & docker stats --no-stream --format 'R1 PostGIS container: CPU {{.CPUPerc}}, memory {{.MemUsage}}' $container
   }
 } finally {
   Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
   Remove-Item Env:GEOPS_DATA_MODE -ErrorAction SilentlyContinue
   Remove-Item Env:GEOPS_COMMERCIAL_AUTO_EVALUATION -ErrorAction SilentlyContinue
+  Remove-Item Env:GEOPS_W5_BENCH -ErrorAction SilentlyContinue
   if ($started) { & docker stop $container *> $null }
   Pop-Location
 }

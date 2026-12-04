@@ -2,17 +2,59 @@
   "source": "SYNTHETIC_POSTGIS",
   "sample_count": 7,
   "recompute_warm_ms": {
-    "median": 22.56,
-    "p95": 63
+    "median": 350.58,
+    "p95": 616.5
   },
-  "sql_statements_total": 84,
+  "sql_statements_total": 91,
   "sql_statement_ms": {
-    "median": 1.32,
-    "p95": 6.62,
-    "aggregate": 212.85
+    "median": 2.44,
+    "p95": 317.3,
+    "aggregate": 2849.43
   },
-  "api_cpu_ms": 63,
-  "api_rss_mib": 53.4,
+  "slowest_sql": [
+    {
+      "ms": 673.55,
+      "statement": "COMMIT"
+    },
+    {
+      "ms": 365.79,
+      "statement": "COMMIT"
+    },
+    {
+      "ms": 348.69,
+      "statement": "COMMIT"
+    },
+    {
+      "ms": 329.55,
+      "statement": "COMMIT"
+    },
+    {
+      "ms": 321.89,
+      "statement": "COMMIT"
+    },
+    {
+      "ms": 312.71,
+      "statement": "COMMIT"
+    },
+    {
+      "ms": 301.06,
+      "statement": "COMMIT"
+    },
+    {
+      "ms": 8.7,
+      "statement": "WITH fixes AS ( SELECT p.*,l.id AS link_id, ST_Distance(p.geom,LAG(p.geom) OVER(PARTITION BY p.device_id ORDER BY p.captured_at,p.event_id)) AS move_distance_m FROM position_event "
+    },
+    {
+      "ms": 8.34,
+      "statement": "WITH fixes AS ( SELECT p.*,l.id AS link_id, ST_Distance(p.geom,LAG(p.geom) OVER(PARTITION BY p.device_id ORDER BY p.captured_at,p.event_id)) AS move_distance_m FROM position_event "
+    },
+    {
+      "ms": 6.13,
+      "statement": "WITH latest AS ( SELECT DISTINCT ON (g.site_id) g.site_id,g.client_id,g.revision,g.center,g.radius_m,g.state FROM client_geofence_revision g WHERE g.tenant_id=$1 ORDER BY g.site_id"
+    }
+  ],
+  "api_cpu_ms": 15,
+  "api_rss_mib": 53.5,
   "candidate_plan": {
     "Plan": {
       "Node Type": "Nested Loop",
@@ -23,15 +65,15 @@
       "Total Cost": 38.39,
       "Plan Rows": 1,
       "Plan Width": 16,
-      "Actual Startup Time": 11.89,
-      "Actual Total Time": 11.934,
+      "Actual Startup Time": 10.943,
+      "Actual Total Time": 11.027,
       "Actual Rows": 1,
       "Actual Loops": 1,
       "Disabled": false,
       "Inner Unique": false,
       "Join Filter": "st_dwithin(p.geom, g.center, (g.radius_m)::double precision, true)",
-      "Rows Removed by Join Filter": 22,
-      "Shared Hit Blocks": 499,
+      "Rows Removed by Join Filter": 33,
+      "Shared Hit Blocks": 523,
       "Shared Read Blocks": 0,
       "Shared Dirtied Blocks": 0,
       "Shared Written Blocks": 0,
@@ -52,9 +94,9 @@
           "Total Cost": 9.55,
           "Plan Rows": 1,
           "Plan Width": 64,
-          "Actual Startup Time": 0.076,
-          "Actual Total Time": 0.084,
-          "Actual Rows": 3,
+          "Actual Startup Time": 0.042,
+          "Actual Total Time": 0.05,
+          "Actual Rows": 4,
           "Actual Loops": 1,
           "Disabled": false,
           "Filter": "(g.state = 'ACTIVE'::text)",
@@ -79,9 +121,9 @@
               "Total Cost": 9.52,
               "Plan Rows": 2,
               "Plan Width": 100,
-              "Actual Startup Time": 0.075,
-              "Actual Total Time": 0.081,
-              "Actual Rows": 4,
+              "Actual Startup Time": 0.041,
+              "Actual Total Time": 0.047,
+              "Actual Rows": 5,
               "Actual Loops": 1,
               "Disabled": false,
               "Shared Hit Blocks": 8,
@@ -104,9 +146,9 @@
                   "Total Cost": 9.52,
                   "Plan Rows": 2,
                   "Plan Width": 100,
-                  "Actual Startup Time": 0.074,
-                  "Actual Total Time": 0.077,
-                  "Actual Rows": 6,
+                  "Actual Startup Time": 0.04,
+                  "Actual Total Time": 0.043,
+                  "Actual Rows": 7,
                   "Actual Loops": 1,
                   "Disabled": false,
                   "Sort Key": [
@@ -138,9 +180,9 @@
                       "Total Cost": 9.5,
                       "Plan Rows": 2,
                       "Plan Width": 100,
-                      "Actual Startup Time": 0.014,
-                      "Actual Total Time": 0.015,
-                      "Actual Rows": 6,
+                      "Actual Startup Time": 0.012,
+                      "Actual Total Time": 0.014,
+                      "Actual Rows": 7,
                       "Actual Loops": 1,
                       "Disabled": false,
                       "Recheck Cond": "(tenant_id = 'synthetic'::text)",
@@ -168,9 +210,9 @@
                           "Total Cost": 4.16,
                           "Plan Rows": 2,
                           "Plan Width": 0,
-                          "Actual Startup Time": 0.006,
-                          "Actual Total Time": 0.006,
-                          "Actual Rows": 6,
+                          "Actual Startup Time": 0.004,
+                          "Actual Total Time": 0.004,
+                          "Actual Rows": 7,
                           "Actual Loops": 1,
                           "Disabled": false,
                           "Index Cond": "(tenant_id = 'synthetic'::text)",
@@ -204,15 +246,15 @@
           "Total Cost": 16.33,
           "Plan Rows": 1,
           "Plan Width": 32,
-          "Actual Startup Time": 0.136,
-          "Actual Total Time": 0.16,
-          "Actual Rows": 7.67,
-          "Actual Loops": 3,
+          "Actual Startup Time": 0.097,
+          "Actual Total Time": 0.116,
+          "Actual Rows": 8.5,
+          "Actual Loops": 4,
           "Disabled": false,
           "Inner Unique": false,
-          "Join Filter": "((p.captured_at >= l.valid_from) AND (p.captured_at < COALESCE(l.valid_to, 'infinity'::timestamp with time zone)) AND (p.device_id = l.device_id))",
+          "Join Filter": "((p.captured_at >= l.valid_from) AND (p.captured_at < COALESCE(l.valid_to, 'infinity'::timestamp with time zone)) AND (l.device_id = p.device_id))",
           "Rows Removed by Join Filter": 0,
-          "Shared Hit Blocks": 119,
+          "Shared Hit Blocks": 143,
           "Shared Read Blocks": 0,
           "Shared Dirtied Blocks": 0,
           "Shared Written Blocks": 0,
@@ -236,15 +278,15 @@
               "Total Cost": 8.17,
               "Plan Rows": 1,
               "Plan Width": 88,
-              "Actual Startup Time": 0.018,
-              "Actual Total Time": 0.022,
-              "Actual Rows": 7.67,
-              "Actual Loops": 3,
+              "Actual Startup Time": 0.011,
+              "Actual Total Time": 0.015,
+              "Actual Rows": 8.5,
+              "Actual Loops": 4,
               "Disabled": false,
               "Index Cond": "((tenant_id = 'synthetic'::text) AND (captured_at >= '2026-12-02 14:00:00+00'::timestamp with time zone) AND (captured_at < '2026-12-02 14:30:00+00'::timestamp with time zone))",
               "Rows Removed by Index Recheck": 0,
-              "Index Searches": 3,
-              "Shared Hit Blocks": 9,
+              "Index Searches": 4,
+              "Shared Hit Blocks": 11,
               "Shared Read Blocks": 0,
               "Shared Dirtied Blocks": 0,
               "Shared Written Blocks": 0,
@@ -268,15 +310,15 @@
               "Total Cost": 8.14,
               "Plan Rows": 1,
               "Plan Width": 64,
-              "Actual Startup Time": 0.016,
-              "Actual Total Time": 0.017,
+              "Actual Startup Time": 0.011,
+              "Actual Total Time": 0.011,
               "Actual Rows": 1,
-              "Actual Loops": 23,
+              "Actual Loops": 34,
               "Disabled": false,
-              "Index Cond": "((tenant_id = 'synthetic'::text) AND (agent_id = '7bb66038-3f81-4d1f-baba-4657ae6fc95d'::uuid))",
+              "Index Cond": "((tenant_id = 'synthetic'::text) AND (agent_id = 'c5771020-87dc-4b45-912e-b882b664ed95'::uuid))",
               "Rows Removed by Index Recheck": 0,
-              "Index Searches": 23,
-              "Shared Hit Blocks": 110,
+              "Index Searches": 34,
+              "Shared Hit Blocks": 132,
               "Shared Read Blocks": 0,
               "Shared Dirtied Blocks": 0,
               "Shared Written Blocks": 0,
@@ -292,7 +334,7 @@
       ]
     },
     "Planning": {
-      "Shared Hit Blocks": 629,
+      "Shared Hit Blocks": 657,
       "Shared Read Blocks": 0,
       "Shared Dirtied Blocks": 0,
       "Shared Written Blocks": 0,
@@ -303,8 +345,8 @@
       "Temp Read Blocks": 0,
       "Temp Written Blocks": 0
     },
-    "Planning Time": 16.635,
+    "Planning Time": 14.812,
     "Triggers": [],
-    "Execution Time": 12.013
+    "Execution Time": 11.101
   }
 }
