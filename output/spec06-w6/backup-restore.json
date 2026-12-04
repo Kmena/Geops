@@ -1,0 +1,23 @@
+[
+  {
+    "restore_ms": 4869,
+    "schema": 42,
+    "backup_ms": 2375,
+    "bytes": 397764,
+    "dump_sha256": "c5ef886d3de23f3371927e820b03a7694b30e9632a77dae9ef1d53a93339f530"
+  },
+  {
+    "restore_ms": 3078,
+    "schema": 43,
+    "backup_ms": 804,
+    "bytes": 417373,
+    "dump_sha256": "954b2cc9962805ab03efe08aba9440501024f4c605592e9effd83a50edbb191a"
+  },
+  {
+    "schema": 44,
+    "dump_sha256": "0e3d79d5ed5359e4aafe3ea1fa1f6893e56d76b9f9c3d611f867bb63c4ece16a",
+    "bytes": 435917,
+    "restore_ms": 7971,
+    "backup_ms": 1332
+  }
+]
