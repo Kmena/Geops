@@ -1,0 +1,2472 @@
+{
+  "transport": "HTTP loopback, signed canonical v1 batches",
+  "pair_rounds": 1,
+  "worker_budget": {
+    "scanLimit": 100,
+    "jobLimit": 1
+  },
+  "soak_target_s": 0,
+  "soak_elapsed_s": 0,
+  "soak_finished": false,
+  "comparisons": [
+    {
+      "count": 25,
+      "repeat": 0,
+      "off": {
+        "count": 25,
+        "active": false,
+        "supervisorCount": 0,
+        "debounce": 1,
+        "requests": 100,
+        "accepted": 275,
+        "duplicates": 50,
+        "errors": 0,
+        "ack_ms": {
+          "n": 100,
+          "median": 8018.021099999998,
+          "p95": 13177.8341,
+          "max": 14546.5221
+        },
+        "transaction_ms": {
+          "n": 100,
+          "median": 2208.2024,
+          "p95": 5636.3609,
+          "max": 6818.107400000001
+        },
+        "capture_to_persist_ms": {
+          "n": 325,
+          "median": 10595459,
+          "p95": 10843015,
+          "max": 10845812
+        },
+        "positions_per_s": 6.516459479510428,
+        "api_sql": {
+          "statements": 3425,
+          "ms": 155253.92769999994
+        },
+        "node_cpu_ms": 1970,
+        "elapsed_ms": 42200.830200000004,
+        "resource": [
+          {
+            "rss_mib": 93.890625,
+            "connections": 2,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 22.11878
+              }
+            ]
+          },
+          {
+            "rss_mib": 93.9609375,
+            "connections": 10,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 23.143871
+              }
+            ]
+          },
+          {
+            "rss_mib": 93.98046875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 24.162498
+              }
+            ]
+          },
+          {
+            "rss_mib": 93.98046875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 25.177687
+              }
+            ]
+          },
+          {
+            "rss_mib": 94.0078125,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 26.186679
+              }
+            ]
+          },
+          {
+            "rss_mib": 94.1953125,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 27.215931
+              }
+            ]
+          },
+          {
+            "rss_mib": 94.27734375,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 28.231268
+              }
+            ]
+          },
+          {
+            "rss_mib": 94.69921875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 29.247599
+              }
+            ]
+          },
+          {
+            "rss_mib": 79.8046875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 30.267455
+              }
+            ]
+          },
+          {
+            "rss_mib": 80.328125,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 31.275652
+              }
+            ]
+          },
+          {
+            "rss_mib": 82.171875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 32.291931
+              }
+            ]
+          },
+          {
+            "rss_mib": 82.296875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 33.308521
+              }
+            ]
+          },
+          {
+            "rss_mib": 82.296875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 34.314525
+              }
+            ]
+          },
+          {
+            "rss_mib": 82.296875,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 35.330386
+              }
+            ]
+          },
+          {
+            "rss_mib": 82.30859375,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 36.351964
+              }
+            ]
+          },
+          {
+            "rss_mib": 82.30859375,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 37.368301
+              }
+            ]
+          },
+          {
+            "rss_mib": 82.30859375,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 38.384746
+              }
+            ]
+          },
+          {
+            "rss_mib": 82.94921875,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 39.393023
+              }
+            ]
+          },
+          {
+            "rss_mib": 82.94921875,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 40.404162
+              }
+            ]
+          },
+          {
+            "rss_mib": 83.10546875,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 41.423019
+              }
+            ]
+          },
+          {
+            "rss_mib": 84.9140625,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 42.440772
+              }
+            ]
+          },
+          {
+            "rss_mib": 85.78125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 43.447569
+              }
+            ]
+          },
+          {
+            "rss_mib": 86.2578125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 44.453874
+              }
+            ]
+          },
+          {
+            "rss_mib": 86.26953125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 45.473485
+              }
+            ]
+          },
+          {
+            "rss_mib": 88.515625,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 46.530262
+              }
+            ]
+          },
+          {
+            "rss_mib": 88.515625,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 47.609352
+              }
+            ]
+          },
+          {
+            "rss_mib": 88.515625,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 48.626679
+              }
+            ]
+          },
+          {
+            "rss_mib": 88.51953125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 49.642867
+              }
+            ]
+          },
+          {
+            "rss_mib": 88.51953125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 50.660741
+              }
+            ]
+          },
+          {
+            "rss_mib": 88.5234375,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 51.676956
+              }
+            ]
+          },
+          {
+            "rss_mib": 89.49609375,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 52.683927
+              }
+            ]
+          },
+          {
+            "rss_mib": 90.375,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 53.696641
+              }
+            ]
+          },
+          {
+            "rss_mib": 89.7734375,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 54.706591
+              }
+            ]
+          },
+          {
+            "rss_mib": 91.00390625,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 55.717157
+              }
+            ]
+          },
+          {
+            "rss_mib": 91.00390625,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 56.725495
+              }
+            ]
+          },
+          {
+            "rss_mib": 91.00390625,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 57.73779
+              }
+            ]
+          },
+          {
+            "rss_mib": 91.0390625,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 58.750924
+              }
+            ]
+          },
+          {
+            "rss_mib": 91.0390625,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 59.764876
+              }
+            ]
+          },
+          {
+            "rss_mib": 91.328125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 60.77414
+              }
+            ]
+          },
+          {
+            "rss_mib": 91.64453125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 61.782714
+              }
+            ]
+          },
+          {
+            "rss_mib": 91.6484375,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 62.796266
+              }
+            ]
+          },
+          {
+            "rss_mib": 91.19921875,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "PENDING",
+                "jobs": 2,
+                "oldest_s": 63.806082
+              }
+            ]
+          }
+        ],
+        "ticks": [],
+        "commercial": []
+      },
+      "on": {
+        "count": 25,
+        "active": true,
+        "supervisorCount": 0,
+        "debounce": 1,
+        "requests": 100,
+        "accepted": 275,
+        "duplicates": 50,
+        "errors": 0,
+        "ack_ms": {
+          "n": 100,
+          "median": 8521.471400000002,
+          "p95": 10855.573099999994,
+          "max": 11919.676599999992
+        },
+        "transaction_ms": {
+          "n": 100,
+          "median": 2120.5283000000054,
+          "p95": 2781.0515000000014,
+          "max": 3529.2762000000075
+        },
+        "capture_to_persist_ms": {
+          "n": 325,
+          "median": 10640702,
+          "p95": 10890617,
+          "max": 10893301
+        },
+        "positions_per_s": 6.684165893997346,
+        "api_sql": {
+          "statements": 3400,
+          "ms": 104807.6319
+        },
+        "node_cpu_ms": 1765,
+        "elapsed_ms": 41142.00699999999,
+        "resource": [
+          {
+            "rss_mib": 91.8125,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 1,
+                "oldest_s": 74.744126
+              },
+              {
+                "state": "PENDING",
+                "jobs": 1,
+                "oldest_s": 60.545418
+              }
+            ]
+          },
+          {
+            "rss_mib": 91.828125,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 77.382289
+              }
+            ]
+          },
+          {
+            "rss_mib": 91.25390625,
+            "connections": 14,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 78.406052
+              }
+            ]
+          },
+          {
+            "rss_mib": 92.18359375,
+            "connections": 14,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 3,
+                "oldest_s": 84.691585
+              },
+              {
+                "state": "PENDING",
+                "jobs": 9,
+                "oldest_s": 5.277278
+              }
+            ]
+          },
+          {
+            "rss_mib": 93.12109375,
+            "connections": 14,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 4,
+                "oldest_s": 90.468056
+              },
+              {
+                "state": "PENDING",
+                "jobs": 23,
+                "oldest_s": 11.053749
+              }
+            ]
+          },
+          {
+            "rss_mib": 92.484375,
+            "connections": 14,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 3,
+                "oldest_s": 95.725812
+              },
+              {
+                "state": "PENDING",
+                "jobs": 24,
+                "oldest_s": 4.244471
+              }
+            ]
+          },
+          {
+            "rss_mib": 92.859375,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 4,
+                "oldest_s": 99.130255
+              },
+              {
+                "state": "PENDING",
+                "jobs": 23,
+                "oldest_s": 7.648914
+              }
+            ]
+          },
+          {
+            "rss_mib": 92.92578125,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 3,
+                "oldest_s": 105.852355
+              },
+              {
+                "state": "PENDING",
+                "jobs": 24,
+                "oldest_s": 5.712296
+              }
+            ]
+          },
+          {
+            "rss_mib": 93.05859375,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 4,
+                "oldest_s": 111.762639
+              },
+              {
+                "state": "PENDING",
+                "jobs": 23,
+                "oldest_s": 11.62258
+              }
+            ]
+          }
+        ],
+        "ticks": [
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 1,
+            "failed": 0,
+            "pending": 1,
+            "running": 0,
+            "done": 1,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 61.28713,
+            "scan_ms": 85.65619999999763,
+            "processing_ms": 4000.6915999999983,
+            "last_evaluation_ms": 2696.0099999999998,
+            "last_update_delay_s": 73.402411,
+            "backpressure": false,
+            "duration_ms": 4086.7616000000053
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 1,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 5.973899999997229,
+            "processing_ms": 1613.506300000001,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 1619.5499999999956
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 5.656299999995099,
+            "processing_ms": 5.22780000000057,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 10.903900000004796
+          },
+          {
+            "scanned": 40,
+            "queued_contexts": 10,
+            "processed": 1,
+            "failed": 0,
+            "pending": 9,
+            "running": 0,
+            "done": 3,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 5.267855,
+            "scan_ms": 1203.5515000000014,
+            "processing_ms": 4071.4424999999974,
+            "last_evaluation_ms": 2374.971,
+            "last_update_delay_s": 3.581834,
+            "backpressure": false,
+            "duration_ms": 5275.042600000008
+          },
+          {
+            "scanned": 60,
+            "queued_contexts": 15,
+            "processed": 1,
+            "failed": 0,
+            "pending": 23,
+            "running": 0,
+            "done": 4,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 11.000454,
+            "scan_ms": 1428.0926999999938,
+            "processing_ms": 3306.0193,
+            "last_evaluation_ms": 2373.831,
+            "last_update_delay_s": 10.097425,
+            "backpressure": false,
+            "duration_ms": 4734.142499999987
+          },
+          {
+            "scanned": 100,
+            "queued_contexts": 25,
+            "processed": 1,
+            "failed": 0,
+            "pending": 24,
+            "running": 0,
+            "done": 3,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 16.298655,
+            "scan_ms": 795.6742000000086,
+            "processing_ms": 3441.5750999999873,
+            "last_evaluation_ms": 2600.206,
+            "last_update_delay_s": 15.462421,
+            "backpressure": false,
+            "duration_ms": 4237.280200000008
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 1,
+            "failed": 0,
+            "pending": 23,
+            "running": 0,
+            "done": 4,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 19.713174,
+            "scan_ms": 7.033400000000256,
+            "processing_ms": 2390.322899999999,
+            "last_evaluation_ms": 1490.028,
+            "last_update_delay_s": 18.815817,
+            "backpressure": false,
+            "duration_ms": 2397.3861000000034
+          },
+          {
+            "scanned": 75,
+            "queued_contexts": 25,
+            "processed": 1,
+            "failed": 0,
+            "pending": 24,
+            "running": 0,
+            "done": 3,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 26.423269,
+            "scan_ms": 1217.0630999999994,
+            "processing_ms": 4486.471999999994,
+            "last_evaluation_ms": 2463.476,
+            "last_update_delay_s": 24.409896,
+            "backpressure": false,
+            "duration_ms": 5703.66780000001
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 1,
+            "failed": 0,
+            "pending": 23,
+            "running": 0,
+            "done": 4,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 32.34393,
+            "scan_ms": 4.0988000000070315,
+            "processing_ms": 4894.547500000001,
+            "last_evaluation_ms": 3811.436,
+            "last_update_delay_s": 31.26308,
+            "backpressure": false,
+            "duration_ms": 4898.6888000000035
+          }
+        ],
+        "commercial": []
+      }
+    },
+    {
+      "count": 50,
+      "repeat": 0,
+      "off": {
+        "count": 50,
+        "active": false,
+        "supervisorCount": 0,
+        "debounce": 1,
+        "requests": 200,
+        "accepted": 550,
+        "duplicates": 100,
+        "errors": 0,
+        "ack_ms": {
+          "n": 200,
+          "median": 7477.340000000011,
+          "p95": 17607.99579999999,
+          "max": 18404.642699999997
+        },
+        "transaction_ms": {
+          "n": 200,
+          "median": 1613.309500000003,
+          "p95": 5251.675599999988,
+          "max": 6105.00930000002
+        },
+        "capture_to_persist_ms": {
+          "n": 650,
+          "median": 10672911,
+          "p95": 10930936,
+          "max": 10934738
+        },
+        "positions_per_s": 14.405731842686874,
+        "api_sql": {
+          "statements": 6825,
+          "ms": 157208.87280000024
+        },
+        "node_cpu_ms": 2375,
+        "elapsed_ms": 38179.24739999999,
+        "resource": [
+          {
+            "rss_mib": 93.3359375,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 114.836281
+              }
+            ]
+          },
+          {
+            "rss_mib": 93.14453125,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 115.869373
+              }
+            ]
+          },
+          {
+            "rss_mib": 93.1484375,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 116.892926
+              }
+            ]
+          },
+          {
+            "rss_mib": 93.265625,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 117.919325
+              }
+            ]
+          },
+          {
+            "rss_mib": 93.265625,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 118.924845
+              }
+            ]
+          },
+          {
+            "rss_mib": 93.64453125,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 119.935466
+              }
+            ]
+          },
+          {
+            "rss_mib": 93.64453125,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 120.951495
+              }
+            ]
+          },
+          {
+            "rss_mib": 93.64453125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 121.969732
+              }
+            ]
+          },
+          {
+            "rss_mib": 93.98828125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 122.977045
+              }
+            ]
+          },
+          {
+            "rss_mib": 96.45703125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 123.997708
+              }
+            ]
+          },
+          {
+            "rss_mib": 96.70703125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 125.022235
+              }
+            ]
+          },
+          {
+            "rss_mib": 102.12890625,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 126.036518
+              }
+            ]
+          },
+          {
+            "rss_mib": 104.09765625,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 127.046233
+              }
+            ]
+          },
+          {
+            "rss_mib": 104.45703125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 128.062541
+              }
+            ]
+          },
+          {
+            "rss_mib": 105.04296875,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 129.080955
+              }
+            ]
+          },
+          {
+            "rss_mib": 105.7578125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 130.102677
+              }
+            ]
+          },
+          {
+            "rss_mib": 110.30859375,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 131.119701
+              }
+            ]
+          },
+          {
+            "rss_mib": 110.6328125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 132.129556
+              }
+            ]
+          },
+          {
+            "rss_mib": 113.875,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 133.132877
+              }
+            ]
+          },
+          {
+            "rss_mib": 113.953125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 134.150952
+              }
+            ]
+          },
+          {
+            "rss_mib": 117.18359375,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 135.165664
+              }
+            ]
+          },
+          {
+            "rss_mib": 117.24609375,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 136.173587
+              }
+            ]
+          },
+          {
+            "rss_mib": 117.4921875,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 137.204529
+              }
+            ]
+          },
+          {
+            "rss_mib": 117.67578125,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 138.212676
+              }
+            ]
+          },
+          {
+            "rss_mib": 117.67578125,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 139.226242
+              }
+            ]
+          },
+          {
+            "rss_mib": 117.74609375,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 140.244988
+              }
+            ]
+          },
+          {
+            "rss_mib": 117.76953125,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 141.257995
+              }
+            ]
+          },
+          {
+            "rss_mib": 117.921875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 142.271583
+              }
+            ]
+          },
+          {
+            "rss_mib": 117.984375,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 143.287374
+              }
+            ]
+          },
+          {
+            "rss_mib": 118.16796875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 144.293972
+              }
+            ]
+          },
+          {
+            "rss_mib": 118.2734375,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 145.307249
+              }
+            ]
+          },
+          {
+            "rss_mib": 118.4765625,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 146.321774
+              }
+            ]
+          },
+          {
+            "rss_mib": 118.4765625,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 147.338125
+              }
+            ]
+          },
+          {
+            "rss_mib": 120.94921875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 148.350161
+              }
+            ]
+          },
+          {
+            "rss_mib": 122.13671875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 149.373607
+              }
+            ]
+          },
+          {
+            "rss_mib": 120.99609375,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 150.391423
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.19140625,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 151.405383
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.19140625,
+            "connections": 12,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 152.424089
+              }
+            ]
+          }
+        ],
+        "ticks": [],
+        "commercial": []
+      },
+      "on": {
+        "count": 50,
+        "active": true,
+        "supervisorCount": 0,
+        "debounce": 1,
+        "requests": 200,
+        "accepted": 550,
+        "duplicates": 100,
+        "errors": 0,
+        "ack_ms": {
+          "n": 200,
+          "median": 17681.440299999987,
+          "p95": 20620.435200000007,
+          "max": 21460.353000000003
+        },
+        "transaction_ms": {
+          "n": 200,
+          "median": 5021.1875,
+          "p95": 6040.020300000004,
+          "max": 7072.397499999992
+        },
+        "capture_to_persist_ms": {
+          "n": 650,
+          "median": 10752716,
+          "p95": 11013278,
+          "max": 11016851
+        },
+        "positions_per_s": 6.862650574508041,
+        "api_sql": {
+          "statements": 6800,
+          "ms": 248424.44659999842
+        },
+        "node_cpu_ms": 2406,
+        "elapsed_ms": 80143.96100000001,
+        "resource": [
+          {
+            "rss_mib": 121.5078125,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 155.055216
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.5234375,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 156.081037
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.53515625,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 157.105121
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.5390625,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 158.128286
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.546875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 159.150232
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.6171875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 160.167719
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.63671875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 161.278078
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.63671875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 162.355777
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.63671875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 163.391209
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.63671875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 164.418411
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.63671875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 165.460402
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.640625,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 166.476305
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.640625,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 167.523579
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.640625,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 168.544317
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.6640625,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 2,
+                "oldest_s": 169.559604
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.72265625,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 3,
+                "oldest_s": 174.800396
+              },
+              {
+                "state": "PENDING",
+                "jobs": 6,
+                "oldest_s": 4.239377
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.89453125,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 4,
+                "oldest_s": 181.319361
+              },
+              {
+                "state": "PENDING",
+                "jobs": 30,
+                "oldest_s": 10.758342
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.484375,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 5,
+                "oldest_s": 186.275743
+              },
+              {
+                "state": "PENDING",
+                "jobs": 47,
+                "oldest_s": 15.714724
+              }
+            ]
+          },
+          {
+            "rss_mib": 121.76171875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 6,
+                "oldest_s": 190.426469
+              },
+              {
+                "state": "PENDING",
+                "jobs": 46,
+                "oldest_s": 19.86545
+              }
+            ]
+          },
+          {
+            "rss_mib": 122.58984375,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 4,
+                "oldest_s": 195.680016
+              },
+              {
+                "state": "PENDING",
+                "jobs": 48,
+                "oldest_s": 19.837
+              }
+            ]
+          },
+          {
+            "rss_mib": 123.125,
+            "connections": 14,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 4,
+                "oldest_s": 200.579097
+              },
+              {
+                "state": "PENDING",
+                "jobs": 48,
+                "oldest_s": 24.736081
+              }
+            ]
+          },
+          {
+            "rss_mib": 123.2109375,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 5,
+                "oldest_s": 205.314172
+              },
+              {
+                "state": "PENDING",
+                "jobs": 47,
+                "oldest_s": 13.879478
+              }
+            ]
+          },
+          {
+            "rss_mib": 123.41796875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 6,
+                "oldest_s": 209.505358
+              },
+              {
+                "state": "PENDING",
+                "jobs": 46,
+                "oldest_s": 18.070664
+              }
+            ]
+          },
+          {
+            "rss_mib": 123.390625,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 4,
+                "oldest_s": 215.932792
+              },
+              {
+                "state": "PENDING",
+                "jobs": 48,
+                "oldest_s": 24.498098
+              }
+            ]
+          },
+          {
+            "rss_mib": 123.4609375,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 3,
+                "oldest_s": 221.794465
+              },
+              {
+                "state": "PENDING",
+                "jobs": 49,
+                "oldest_s": 11.271047
+              }
+            ]
+          },
+          {
+            "rss_mib": 123.4609375,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 4,
+                "oldest_s": 226.523011
+              },
+              {
+                "state": "PENDING",
+                "jobs": 48,
+                "oldest_s": 15.999593
+              }
+            ]
+          },
+          {
+            "rss_mib": 123.46875,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 5,
+                "oldest_s": 230.698128
+              },
+              {
+                "state": "PENDING",
+                "jobs": 47,
+                "oldest_s": 20.17471
+              }
+            ]
+          },
+          {
+            "rss_mib": 123.6953125,
+            "connections": 13,
+            "waiting_on_lock": 0,
+            "oldest_lock_wait_s": 0,
+            "queue": [
+              {
+                "state": "DONE",
+                "jobs": 6,
+                "oldest_s": 235.475622
+              },
+              {
+                "state": "PENDING",
+                "jobs": 46,
+                "oldest_s": 24.952204
+              }
+            ]
+          }
+        ],
+        "ticks": [
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 84.5460000000021,
+            "processing_ms": 4.637999999977183,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 89.19989999997779
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 9.941800000000512,
+            "processing_ms": 9.052300000010291,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 19.005299999989802
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 5.6929999999993015,
+            "processing_ms": 7.264100000000326,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 12.965900000010151
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 5.236999999993714,
+            "processing_ms": 6.0873999999894295,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 11.3350999999966
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 5.620199999975739,
+            "processing_ms": 5.809999999997672,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 11.43839999998454
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 6.2136999999929685,
+            "processing_ms": 5.954800000006799,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 12.178099999990081
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 40.1024000000034,
+            "processing_ms": 29.029000000009546,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 69.14329999999609
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 58.305400000012014,
+            "processing_ms": 13.511400000017602,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 71.8287999999884
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 16.871799999993527,
+            "processing_ms": 14.076699999975972,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 30.969000000011874
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 6.0143000000098255,
+            "processing_ms": 6.7282000000122935,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 12.752999999996973
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 13.861499999999069,
+            "processing_ms": 11.078100000013364,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 24.952699999994365
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 5.326900000014575,
+            "processing_ms": 5.0543000000179745,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 10.388899999990826
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 10.006200000003446,
+            "processing_ms": 14.120199999975739,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 24.138200000015786
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 5.169900000008056,
+            "processing_ms": 5.591899999999441,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 10.772400000016205
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 0,
+            "failed": 0,
+            "pending": 0,
+            "running": 0,
+            "done": 2,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 0,
+            "scan_ms": 4.978399999992689,
+            "processing_ms": 5.715100000001257,
+            "last_evaluation_ms": 951.468,
+            "last_update_delay_s": 63.309278,
+            "backpressure": false,
+            "duration_ms": 10.702000000019325
+          },
+          {
+            "scanned": 28,
+            "queued_contexts": 7,
+            "processed": 1,
+            "failed": 0,
+            "pending": 6,
+            "running": 0,
+            "done": 3,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 4.231874,
+            "scan_ms": 996.0254999999888,
+            "processing_ms": 3240.991800000018,
+            "last_evaluation_ms": 2204.038,
+            "last_update_delay_s": 3.209319,
+            "backpressure": false,
+            "duration_ms": 4237.026500000007
+          },
+          {
+            "scanned": 100,
+            "queued_contexts": 25,
+            "processed": 1,
+            "failed": 0,
+            "pending": 30,
+            "running": 0,
+            "done": 4,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 10.75349,
+            "scan_ms": 710.6583000000101,
+            "processing_ms": 4763.700299999997,
+            "last_evaluation_ms": 3596.53,
+            "last_update_delay_s": 9.588653,
+            "backpressure": false,
+            "duration_ms": 5474.371199999994
+          },
+          {
+            "scanned": 72,
+            "queued_contexts": 18,
+            "processed": 1,
+            "failed": 0,
+            "pending": 47,
+            "running": 0,
+            "done": 5,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 15.711008,
+            "scan_ms": 745.170700000017,
+            "processing_ms": 3196.977500000008,
+            "last_evaluation_ms": 2157.683,
+            "last_update_delay_s": 14.673941,
+            "backpressure": false,
+            "duration_ms": 3942.159100000019
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 1,
+            "failed": 0,
+            "pending": 46,
+            "running": 0,
+            "done": 6,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 19.852669,
+            "scan_ms": 20.33320000002277,
+            "processing_ms": 3106.5626000000047,
+            "last_evaluation_ms": 1418.481,
+            "last_update_delay_s": 18.174026,
+            "backpressure": false,
+            "duration_ms": 3126.9171999999962
+          },
+          {
+            "scanned": 72,
+            "queued_contexts": 18,
+            "processed": 1,
+            "failed": 0,
+            "pending": 48,
+            "running": 0,
+            "done": 4,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 25.115062,
+            "scan_ms": 1219.0345999999845,
+            "processing_ms": 3026.6443000000145,
+            "last_evaluation_ms": 2428.386,
+            "last_update_delay_s": 24.524794,
+            "backpressure": false,
+            "duration_ms": 4245.688699999999
+          },
+          {
+            "scanned": 100,
+            "queued_contexts": 25,
+            "processed": 1,
+            "failed": 0,
+            "pending": 48,
+            "running": 0,
+            "done": 4,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 30.013117,
+            "scan_ms": 806.3288999999932,
+            "processing_ms": 3080.24470000001,
+            "last_evaluation_ms": 2209.342,
+            "last_update_delay_s": 29.154142,
+            "backpressure": false,
+            "duration_ms": 3886.5899999999965
+          },
+          {
+            "scanned": 28,
+            "queued_contexts": 7,
+            "processed": 1,
+            "failed": 0,
+            "pending": 47,
+            "running": 0,
+            "done": 5,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 29.465655,
+            "scan_ms": 866.4501000000164,
+            "processing_ms": 2850.6369000000122,
+            "last_evaluation_ms": 1925.711,
+            "last_update_delay_s": 33.826055,
+            "backpressure": false,
+            "duration_ms": 3717.099099999992
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 1,
+            "failed": 0,
+            "pending": 46,
+            "running": 0,
+            "done": 6,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 33.657423,
+            "scan_ms": 4.889599999994971,
+            "processing_ms": 3168.460300000006,
+            "last_evaluation_ms": 1631.3249999999998,
+            "last_update_delay_s": 32.122679,
+            "backpressure": false,
+            "duration_ms": 3173.3643000000156
+          },
+          {
+            "scanned": 54,
+            "queued_contexts": 18,
+            "processed": 1,
+            "failed": 0,
+            "pending": 48,
+            "running": 0,
+            "done": 4,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 40.077998,
+            "scan_ms": 837.4088999999803,
+            "processing_ms": 4570.937199999986,
+            "last_evaluation_ms": 2915.533,
+            "last_update_delay_s": 38.429449,
+            "backpressure": false,
+            "duration_ms": 5408.371299999999
+          },
+          {
+            "scanned": 96,
+            "queued_contexts": 32,
+            "processed": 1,
+            "failed": 0,
+            "pending": 49,
+            "running": 0,
+            "done": 3,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 45.948127,
+            "scan_ms": 1082.2995999999985,
+            "processing_ms": 3775.2091000000073,
+            "last_evaluation_ms": 2309.142,
+            "last_update_delay_s": 44.484022,
+            "backpressure": false,
+            "duration_ms": 4857.51860000001
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 1,
+            "failed": 0,
+            "pending": 48,
+            "running": 0,
+            "done": 4,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 50.676041,
+            "scan_ms": 6.4707000000053085,
+            "processing_ms": 3714.8810999999987,
+            "last_evaluation_ms": 2607.681,
+            "last_update_delay_s": 49.571414,
+            "backpressure": false,
+            "duration_ms": 3721.361200000014
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 1,
+            "failed": 0,
+            "pending": 47,
+            "running": 0,
+            "done": 5,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 54.848254,
+            "scan_ms": 8.601699999999255,
+            "processing_ms": 3149.9838000000163,
+            "last_evaluation_ms": 1998.475,
+            "last_update_delay_s": 53.702831,
+            "backpressure": false,
+            "duration_ms": 3158.594299999997
+          },
+          {
+            "scanned": 0,
+            "queued_contexts": 0,
+            "processed": 1,
+            "failed": 0,
+            "pending": 46,
+            "running": 0,
+            "done": 6,
+            "failed_terminal": 0,
+            "current_job_retries": 0,
+            "oldest_pending_s": 59.627369,
+            "scan_ms": 17.661399999982677,
+            "processing_ms": 3749.615700000024,
+            "last_evaluation_ms": 2718.473,
+            "last_update_delay_s": 58.602865,
+            "backpressure": false,
+            "duration_ms": 3767.294099999999
+          }
+        ],
+        "commercial": []
+      }
+    }
+  ],
+  "mixed": [],
+  "soak": [],
+  "soak_telemetry": [],
+  "connection_errors": [],
+  "cumulativeEvents": 1650,
+  "samples_note": "p95 shown from n>=20. Same four waves per pair. Short comparisons use a 1 s worker debounce to create overlap. Resource samples combine API, load generator and worker Node CPU."
+}
