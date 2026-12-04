@@ -159,12 +159,20 @@ try {
     );
   }
   const assignmentPage = (await call(cookie, urlFor(`&assignment_id=${sample.id}`))).json();
-  const clientPage = (await call(cookie, urlFor(`&assignment_id=${sample.id}&client_id=${sample.client_id}`))).json();
+  const clientPage = (
+    await call(cookie, urlFor(`&assignment_id=${sample.id}&client_id=${sample.client_id}`))
+  ).json();
   check(
     JSON.stringify(clientPage.routes) === JSON.stringify(assignmentPage.routes),
     'client filter cannot change the complete assignment route verdict',
   );
-  const statusPage = (await call(cookie, urlFor(`&assignment_id=${sample.id}&status=${page.items[0].status}`))).json();
+  // The day includes other assignments. Use a status present in this assignment
+  // so filtering tests its verdict while it is still visible.
+  const assignmentStatus = assignmentPage.items[0]?.status;
+  assert.ok(assignmentStatus);
+  const statusPage = (
+    await call(cookie, urlFor(`&assignment_id=${sample.id}&status=${assignmentStatus}`))
+  ).json();
   check(
     JSON.stringify(statusPage.routes) === JSON.stringify(assignmentPage.routes),
     'status filter cannot change the complete assignment route verdict',

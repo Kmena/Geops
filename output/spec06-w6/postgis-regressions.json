@@ -1,0 +1,50 @@
+[
+  {
+    "test": "apps/api/test/gps-policy.integration.mjs",
+    "result": "PASS"
+  },
+  {
+    "test": "apps/api/test/gps-health.integration.mjs",
+    "result": "PASS"
+  },
+  {
+    "test": "apps/api/test/gps-operations.integration.mjs",
+    "result": "PASS"
+  },
+  {
+    "test": "apps/api/test/gps-events.integration.mjs",
+    "result": "PASS"
+  },
+  {
+    "test": "apps/api/test/gps-mixed.integration.mjs",
+    "result": "PASS"
+  },
+  {
+    "test": "apps/api/test/mdm-inventory.integration.mjs",
+    "result": "PASS"
+  },
+  {
+    "test": "apps/api/test/mdm-policy.integration.mjs",
+    "result": "PASS"
+  },
+  {
+    "test": "apps/api/test/mdm-managed-enrollment.integration.mjs",
+    "result": "PASS"
+  },
+  {
+    "test": "apps/api/test/device-diagnostics.integration.mjs",
+    "result": "PASS"
+  },
+  {
+    "test": "apps/api/test/spec03-b32-upgrade.integration.mjs",
+    "result": "PASS"
+  },
+  {
+    "test": "apps/api/test/spec03-maintenance-recovery.integration.mjs",
+    "result": "PASS"
+  },
+  {
+    "test": "apps/api/test/spec06-r2-migration-upgrade.mjs",
+    "result": "PASS"
+  }
+]

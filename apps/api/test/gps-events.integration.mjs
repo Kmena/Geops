@@ -222,10 +222,23 @@ try {
     url: `/v1/admin/devices/${deviceId}/locations?from=${encodeURIComponent(iso(-60_000))}&to=${encodeURIComponent(iso(60_000))}`,
     headers: { cookie, 'x-geops-access-reason': 'Synthetic review' } });
   check(missingGrant.statusCode === 404, 'tenant grant required');
+  const previewPath = `/v1/admin/devices/${deviceId}/locations/preview?from=${encodeURIComponent(iso(-60_000))}&to=${encodeURIComponent(iso(60_000))}`;
+  check((await app.inject({ method: 'GET', url: previewPath,
+    headers: { cookie, 'x-geops-access-reason': 'Synthetic review' } })).statusCode === 404,
+    'visual preview also requires the tenant grant');
+  check((await app.inject({ method: 'GET', url: previewPath,
+    headers: { 'x-geops-access-reason': 'Synthetic review' } })).statusCode === 401,
+    'visual preview does not allow anonymous reads');
   const missingLatestGrant = await app.inject({ method: 'GET',
     url: `/v1/admin/devices/${deviceId}/locations/latest`, headers: { cookie } });
   check(missingLatestGrant.statusCode === 404, 'latest location requires tenant grant');
   await pool.query("INSERT INTO gps_data_tenant_access(admin_id,tenant_id,granted_by,reason) VALUES($1,'tenant-a',$1,'Synthetic tenant grant')", [adminId]);
+  check((await app.inject({ method: 'GET', url: previewPath, headers: { cookie } })).statusCode === 422,
+    'visual preview requires an audit reason');
+  const preview = await app.inject({ method: 'GET', url: previewPath,
+    headers: { cookie, 'x-geops-access-reason': 'Synthetic review' } });
+  check(preview.statusCode === 200 && preview.json().complete === true && preview.json().total_count === 2,
+    'authorized visual preview matches the original interval');
   const latest = await app.inject({ method: 'GET',
     url: `/v1/admin/devices/${deviceId}/locations/latest`, headers: { cookie } });
   check(latest.statusCode === 200 && latest.json().position?.latitude === 14.61 &&

@@ -1,5 +1,5 @@
 # Disposable SPEC-06 R1 commercial regression. Never use an operational database.
-param([switch]$WithPerformance, [switch]$WithR2, [switch]$WithW5, [switch]$OnlyR2, [switch]$OnlyR2Performance, [switch]$OnlyConcurrency, [switch]$OnlySpatial, [switch]$OnlyUpgrade, [switch]$OnlyMdm, [switch]$OnlyGps, [switch]$SkipConcurrency)
+param([switch]$WithPerformance, [switch]$WithR2, [switch]$WithW5, [switch]$OnlyR2, [switch]$OnlyR2Performance, [switch]$OnlyConcurrency, [switch]$OnlySpatial, [switch]$OnlyUpgrade, [switch]$OnlyMdm, [switch]$OnlyGps, [switch]$SkipConcurrency, [switch]$W6Regressions)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec06-r1-$PID"
@@ -19,18 +19,18 @@ Push-Location -LiteralPath $root
 try {
   & docker image inspect 'postgis/postgis:18-3.6' *> $null
   if ($LASTEXITCODE -ne 0) { throw 'The PostGIS image is not cached.' }
-  & docker run --rm --name $container --cpus 1 --memory 1g -e POSTGRES_PASSWORD=synthetic-only -p "127.0.0.1:${port}:5432" -d 'postgis/postgis:18-3.6' | Out-Null
+  & docker run --rm --name $container --cpus 1 --memory 1g -e POSTGRES_PASSWORD=synthetic-only -e PGCTLTIMEOUT=300 -p "127.0.0.1:${port}:5432" -d 'postgis/postgis:18-3.6' | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Could not start disposable PostGIS.' }
   $started = $true
   $ready = $false
-  for ($attempt = 0; $attempt -lt 360; $attempt++) {
+  for ($attempt = 0; $attempt -lt 600; $attempt++) {
     & docker exec $container pg_isready -h 127.0.0.1 -U postgres *> $null
     if ($LASTEXITCODE -eq 0) { $ready = $true; break }
     Start-Sleep -Milliseconds 500
   }
   if (-not $ready) {
     & docker logs --tail 80 $container
-    throw 'Disposable PostGIS did not become ready within 180 seconds.'
+    throw 'Disposable PostGIS did not become ready.'
   }
   & docker exec $container psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE $database" | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Could not create disposable verification database.' }
@@ -104,6 +104,44 @@ try {
       if ($LASTEXITCODE -ne 0) { throw 'SPEC-06 W5 concurrency benchmark failed.' }
     }
     & docker stats --no-stream --format 'R1 PostGIS container: CPU {{.CPUPerc}}, memory {{.MemUsage}}' $container
+  }
+  if ($W6Regressions) {
+    $regressions = @()
+    $separateTests = @(
+      'apps/api/test/mdm-inventory.integration.mjs',
+      'apps/api/test/mdm-policy.integration.mjs',
+      'apps/api/test/mdm-managed-enrollment.integration.mjs',
+      'apps/api/test/device-diagnostics.integration.mjs',
+      'apps/api/test/spec03-b32-upgrade.integration.mjs',
+      'apps/api/test/spec03-maintenance-recovery.integration.mjs',
+      'apps/api/test/spec06-r2-migration-upgrade.mjs'
+    )
+    $gps = @(
+      'apps/api/test/gps-policy.integration.mjs',
+      'apps/api/test/gps-health.integration.mjs',
+      'apps/api/test/gps-operations.integration.mjs',
+      'apps/api/test/gps-events.integration.mjs',
+      'apps/api/test/gps-mixed.integration.mjs'
+    )
+    for ($i=0; $i -le $separateTests.Count; $i++) {
+      $nextDatabase = "$database$i"
+      & docker exec $container createdb -U postgres $nextDatabase
+      if ($LASTEXITCODE -ne 0) { throw 'Could not create isolated W6 regression database.' }
+      $env:DATABASE_URL = "postgres://postgres:synthetic-only@127.0.0.1:$port/$nextDatabase"
+      if ($i -eq 0) {
+        & node --import tsx apps/api/test/prepare-disposable-migrations.mjs
+        if ($LASTEXITCODE -ne 0) { throw 'GPS test setup failed.' }
+        $group = $gps
+      } else { $group = @($separateTests[$i-1]) }
+      foreach ($test in $group) {
+        & node --import tsx $test
+        $result = if ($LASTEXITCODE -eq 0) { 'PASS' } else { 'FAIL' }
+        $regressions += @{test=$test; result=$result}
+        New-Item -ItemType Directory -Path 'output/spec06-w6' -Force | Out-Null
+        ConvertTo-Json -InputObject $regressions | Set-Content -LiteralPath 'output/spec06-w6/postgis-regressions.json'
+      }
+    }
+    if ($regressions.result -contains 'FAIL') { throw 'One or more W6 regressions failed. See postgis-regressions.json.' }
   }
 } finally {
   Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
