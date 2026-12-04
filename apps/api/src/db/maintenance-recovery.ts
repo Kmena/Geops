@@ -50,6 +50,8 @@ const versions = [
   '0040_kmz_retention.sql',
   '0041_device_diagnostics.sql',
   '0042_mdm_policy_workflow.sql',
+  '0043_spec06_commercial_workdays.sql',
+  '0044_spec06_commercial_queue.sql',
 ] as const;
 type SchemaVersion =
   | 14
@@ -80,8 +82,10 @@ type SchemaVersion =
   | 39
   | 40
   | 41
-  | 42;
-export const RECOVERY_TARGET_SCHEMA = 42;
+  | 42
+  | 43
+  | 44;
+export const RECOVERY_TARGET_SCHEMA = 44;
 
 async function recoveryCatalog(): Promise<Migration[]> {
   const catalog = await loadMigrations();
@@ -245,6 +249,15 @@ async function schemaState(db: PoolClient, expected: Migration[]): Promise<Schem
     ['mdm_remediation_pending', 42, 'i'],
     ['mdm_remediation_event', 42, 'r'],
     ['mdm_remediation_event_request', 42, 'i'],
+    ['commercial_workday_window', 43, 'r'],
+    ['commercial_workday_agent_date', 43, 'i'],
+    ['commercial_extra_visit_evaluation', 43, 'r'],
+    ['commercial_extra_visit_current', 43, 'r'],
+    ['commercial_extra_visit_interval', 43, 'r'],
+    ['commercial_extra_visit_job', 44, 'r'],
+    ['commercial_extra_visit_job_pending', 44, 'i'],
+    ['commercial_extra_visit_job_running', 44, 'i'],
+    ['position_event_commercial_pending', 44, 'i'],
   ];
   for (const [name, introduced, kind] of objects) {
     const found = await db.query<{ relkind: string }>(
@@ -340,6 +353,15 @@ async function schemaState(db: PoolClient, expected: Migration[]): Promise<Schem
     ['mdm_remediation_request', 'preview_digest', 42, true],
     ['mdm_remediation_request', 'idempotency_key', 42, true],
     ['mdm_remediation_event', 'request_id', 42, true],
+    ['commercial_workday_window', 'starts_at', 43, true],
+    ['commercial_workday_window', 'ends_at', 43, true],
+    ['commercial_extra_visit_evaluation', 'source_digest', 43, true],
+    ['commercial_extra_visit_current', 'evaluation_id', 43, true],
+    ['commercial_extra_visit_interval', 'operational_link_id', 43, true],
+    ['commercial_extra_visit_job', 'generation', 44, true],
+    ['commercial_extra_visit_job', 'attempt_token', 44, false],
+    ['commercial_extra_visit_job', 'lease_until', 44, false],
+    ['position_event', 'commercial_scan_at', 44, false],
   ];
   for (const [table, column, introduced, notNull] of columns) {
     const found = await db.query<{ attnotnull: boolean; type: string }>(
@@ -354,7 +376,7 @@ async function schemaState(db: PoolClient, expected: Migration[]): Promise<Schem
       throw new Error('Migration column state mismatch');
     if (
       state >= introduced &&
-      column === 'evaluated_at' &&
+      (column === 'evaluated_at' || column === 'commercial_scan_at') &&
       found.rows[0]?.type !== 'timestamp with time zone'
     )
       throw new Error('Evaluation timestamp type mismatch');
@@ -648,6 +670,48 @@ async function schemaState(db: PoolClient, expected: Migration[]): Promise<Schem
     if (workflow.rows[0]?.immutable !== 1 || workflow.rows[0].unique_request !== 1)
       throw new Error('MDM remediation guards missing');
   }
+  if (state >= 43) {
+    const guards = await db.query<{ scope: boolean; overlap: boolean; immutable: number }>(
+      `SELECT
+       EXISTS(SELECT FROM pg_constraint WHERE conrelid='commercial_extra_visit_current'::regclass
+         AND contype='f' AND convalidated AND pg_get_constraintdef(oid) LIKE
+         'FOREIGN KEY (tenant_id, agent_id, local_date, site_id, evaluation_id)%') AS scope,
+       EXISTS(SELECT FROM pg_constraint WHERE conrelid='commercial_workday_window'::regclass
+         AND contype='x' AND conname='commercial_workday_no_overlap') AS overlap,
+       (SELECT count(*)::int FROM pg_trigger WHERE
+         (tgrelid,tgname) IN (
+           ('commercial_extra_visit_evaluation'::regclass,'commercial_extra_visit_no_change'),
+           ('commercial_extra_visit_interval'::regclass,'commercial_extra_visit_interval_no_change')
+         ) AND tgfoid='visit_evaluation_immutable()'::regprocedure
+         AND tgenabled IN ('O','A') AND NOT tgisinternal) AS immutable`,
+    );
+    if (
+      guards.rows[0]?.scope !== true ||
+      !guards.rows[0]?.overlap ||
+      guards.rows[0]?.immutable !== 2
+    )
+      throw new Error('Commercial evidence guards missing');
+  }
+  if (state >= 44) {
+    const queue = await db.query<{ key: boolean; seller: boolean; indexes: number }>(
+      `SELECT
+       EXISTS(SELECT FROM pg_constraint WHERE conrelid='commercial_extra_visit_job'::regclass
+         AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (tenant_id, agent_id, local_date)') AS key,
+       EXISTS(SELECT FROM pg_constraint WHERE conrelid='commercial_extra_visit_job'::regclass
+         AND contype='f' AND convalidated AND pg_get_constraintdef(oid) LIKE
+         'FOREIGN KEY (tenant_id, agent_id) REFERENCES agent%') AS seller,
+       (SELECT count(*)::int FROM pg_index WHERE indisvalid AND indisready AND (
+         (indexrelid='position_event_commercial_pending'::regclass AND
+           pg_get_expr(indpred,indrelid)='(commercial_scan_at IS NULL)') OR
+         (indexrelid='commercial_extra_visit_job_pending'::regclass AND
+           pg_get_expr(indpred,indrelid) LIKE '%PENDING%') OR
+         (indexrelid='commercial_extra_visit_job_running'::regclass AND
+           pg_get_expr(indpred,indrelid) LIKE '%RUNNING%')
+       )) AS indexes`,
+    );
+    if (queue.rows[0]?.key !== true || !queue.rows[0]?.seller || queue.rows[0]?.indexes !== 3)
+      throw new Error('Commercial queue guards missing');
+  }
   return state;
 }
 
@@ -685,6 +749,15 @@ async function identityFingerprint(db: PoolClient, baseline: SchemaVersion): Pro
     ...(baseline >= 34 ? ['gps_device_ownership', 'gps_device_ownership_history'] : []),
     ...(baseline >= 41 ? ['device_diagnostic_snapshot'] : []),
     ...(baseline >= 42 ? ['mdm_remediation_request', 'mdm_remediation_event'] : []),
+    ...(baseline >= 43
+      ? [
+          'commercial_workday_window',
+          'commercial_extra_visit_evaluation',
+          'commercial_extra_visit_current',
+          'commercial_extra_visit_interval',
+        ]
+      : []),
+    ...(baseline >= 44 ? ['commercial_extra_visit_job'] : []),
   ];
   const digest = createHash('sha256');
   for (const table of tables) {
@@ -827,7 +900,7 @@ export async function recoverMaintenance(
     }
     await checkIdentity(db, path, auth);
     if ((await schemaState(db, catalog)) !== RECOVERY_TARGET_SCHEMA)
-      throw new Error('Schema 42 not committed');
+      throw new Error(`Schema ${RECOVERY_TARGET_SCHEMA} not committed`);
     if (identities !== (await identityFingerprint(db, before)))
       throw new Error('Identity or permission inventory changed during recovery');
     await db.query('BEGIN');

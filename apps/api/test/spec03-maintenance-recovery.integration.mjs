@@ -26,13 +26,13 @@ const pool = new pg.Pool({ connectionString: url, max: 1 });
 const root = await mkdtemp(join(tmpdir(), 'geops-spec03-recovery-'));
 const gate = join(root, 'security-gate.json');
 try {
-  assert.equal(RECOVERY_TARGET_SCHEMA, 42);
+  assert.equal(RECOVERY_TARGET_SCHEMA, 44);
   assert.equal(
     (await pool.query("SELECT to_regclass('geops_schema_migrations') AS name")).rows[0].name,
     null,
   );
   const migrations = await loadMigrations();
-  assert.equal(migrations.length, 42);
+  assert.equal(migrations.length, RECOVERY_TARGET_SCHEMA);
   await pool.query('BEGIN');
   await pool.query(
     'CREATE TABLE geops_schema_migrations(version text PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())',
@@ -106,14 +106,14 @@ try {
   ]);
   await assert.rejects(
     recoverMaintenance(pool, gate, request(), async (stage, migration) => {
-      if (stage === 'before_commit' && migration === '0036_kmz_staging.sql')
+      if (stage === 'before_commit' && migration === migrations[initialVersion].version)
         throw new Error('induced failure before commit');
     }),
     /induced failure before commit/,
   );
   assert.equal(
     (await pool.query('SELECT count(*)::int AS n FROM geops_schema_migrations')).rows[0].n,
-    35,
+    initialVersion,
   );
   assert.equal((await readGate(gate)).phase, 'maintenance');
   await pool.query('CREATE TABLE catalog_revision (collision boolean)');
@@ -121,12 +121,12 @@ try {
   assert.equal((await readGate(gate)).phase, 'maintenance');
   await pool.query('DROP TABLE catalog_revision');
   const approved = request();
-  assert.equal(await recoverMaintenance(pool, gate, approved), 35);
+  assert.equal(await recoverMaintenance(pool, gate, approved), initialVersion);
   assert.equal((await readGate(gate)).phase, 'open');
   assert.equal(await checkReadiness(pool), true);
   assert.equal(
     (await pool.query('SELECT count(*)::int AS n FROM geops_schema_migrations')).rows[0].n,
-    42,
+    RECOVERY_TARGET_SCHEMA,
   );
   assert.deepEqual(
     (await pool.query('SELECT id,name,code,address FROM client WHERE id=$1', [clientId])).rows,
@@ -139,8 +139,8 @@ try {
   assert.equal(
     (
       await pool.query(
-        "SELECT count(*)::int AS n FROM audit_event WHERE correlation_id=$1 AND action='maintenance.recovery.validated' AND metadata_redacted->>'schema'='42'",
-        [approved.requestId],
+        "SELECT count(*)::int AS n FROM audit_event WHERE correlation_id=$1 AND action='maintenance.recovery.validated' AND metadata_redacted->>'schema'=$2",
+        [approved.requestId, String(RECOVERY_TARGET_SCHEMA)],
       )
     ).rows[0].n,
     1,
@@ -160,10 +160,10 @@ try {
   await assert.rejects(recoverMaintenance(pool, gate, request()));
   assert.equal((await readGate(gate)).phase, 'maintenance');
   await pool.query(`CREATE VIEW catalog_source AS ${sourceView}`);
-  assert.equal(await recoverMaintenance(pool, gate, request()), 42);
+  assert.equal(await recoverMaintenance(pool, gate, request()), RECOVERY_TARGET_SCHEMA);
   assert.equal((await readGate(gate)).phase, 'open');
   console.log(
-    `SPEC-05 recovery ${String(initialVersion).padStart(4, '0')}→0042, checksum, rollback, unknown ledger, structural guard: PASS`,
+    `Supervised recovery ${String(initialVersion).padStart(4, '0')}→0044, checksum, rollback, unknown ledger, structural guard: PASS`,
   );
 } finally {
   await pool.end();
