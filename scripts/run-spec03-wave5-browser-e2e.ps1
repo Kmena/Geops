@@ -1,6 +1,6 @@
 # SPEC-03 Waves 1-3 and 5 browser verification on synthetic PostGIS.
 # Everything runs on loopback and uses a temporary, synthetic database inside a volume-free container.
-param([switch]$OnlyR1, [switch]$OnlyR2, [switch]$WithW5)
+param([switch]$OnlyR1, [switch]$OnlyR2, [switch]$WithW5, [switch]$WithW6)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec03-e2e-$PID"
@@ -16,6 +16,7 @@ $postB30TestFile = Join-Path $root 'apps/web/test/post-b30-adjustments.e2e.js'
 $spec06R1TestFile = Join-Path $root 'apps/web/test/spec06-r1-map.e2e.js'
 $spec06R2TestFile = Join-Path $root 'apps/web/test/spec06-r2-map.e2e.js'
 $spec06W5TestFile = Join-Path $root 'apps/web/test/spec06-w5-map.e2e.js'
+$spec06W6TestFile = Join-Path $root 'apps/web/test/spec06-w6-map.e2e.js'
 $apiProcess = $null
 $webProcess = $null
 $containerStarted = $false
@@ -49,17 +50,20 @@ function Wait-Endpoint([string]$url, [System.Diagnostics.Process]$process) {
 
 Push-Location -LiteralPath $root
 try {
+  if ($WithW6 -and (-not $OnlyR2 -or $WithW5)) { throw 'Use -OnlyR2 -WithW6 for the W6 browser matrix.' }
   foreach ($port in @(3500, 3501)) { Assert-PortFree $port }
   & docker image inspect 'postgis/postgis:18-3.6' *> $null
   if ($LASTEXITCODE -ne 0) { throw 'The PostGIS image is not cached locally.' }
-  & docker run --rm --name $container -e POSTGRES_PASSWORD=synthetic-only -p '127.0.0.1::5432' -d 'postgis/postgis:18-3.6' | Out-Null
+  $startup = if ($WithW6) { @('-e', 'PGCTLTIMEOUT=300') } else { @() }
+  & docker run --rm --name $container -e POSTGRES_PASSWORD=synthetic-only @startup -p '127.0.0.1::5432' -d 'postgis/postgis:18-3.6' | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Could not start disposable PostGIS.' }
   $containerStarted = $true
   $mappedPort = (& docker port $container '5432/tcp' | Out-String).Trim()
   if ($LASTEXITCODE -ne 0 -or $mappedPort -notmatch '^127\.0\.0\.1:([0-9]+)$') { throw 'Could not resolve disposable PostGIS loopback port.' }
   $databaseUrl = "postgres://postgres:synthetic-only@127.0.0.1:$($Matches[1])/$database"
   $ready = $false
-  for ($attempt = 0; $attempt -lt 360; $attempt++) {
+  $readyAttempts = if ($WithW6) { 600 } else { 360 }
+  for ($attempt = 0; $attempt -lt $readyAttempts; $attempt++) {
     & docker exec $container pg_isready -h 127.0.0.1 -U postgres *> $null
     if ($LASTEXITCODE -eq 0) { $ready = $true; break }
     Start-Sleep -Milliseconds 500
@@ -133,7 +137,28 @@ try {
   Write-Output "SPEC-03 Wave 5 browser E2E: $($complianceResult.checks) checks passed (desktop and 390 px mobile)."
   }
   if ($OnlyR2) {
-    if (-not $WithW5) {
+    if ($WithW6) {
+      $evidence = Join-Path $root 'output/spec06-w6/browser'
+      New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+      $results = @()
+      for ($index=0; $index -lt 5; $index++) {
+        Push-Location -LiteralPath $root
+        try {
+          & node --import tsx apps/api/test/spec06-w6-browser-fixture.mjs $index
+          if ($LASTEXITCODE -ne 0) { throw "W6 browser fixture failed: $index" }
+        } finally { Pop-Location }
+        $code = (Get-Content -Raw -LiteralPath $spec06W6TestFile).Replace('__W6_INDEX__', "$index").Replace('__W6_OUTPUT__', (ConvertTo-Json -Compress $evidence))
+        $runFile = Join-Path $cliDirectory 'spec06-w6-map.js'
+        Set-Content -LiteralPath $runFile -Value $code
+        $output = & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" --raw run-code --filename $runFile
+        if ($LASTEXITCODE -ne 0) { throw "W6 browser scenario failed: $output" }
+        $result = ($output | Out-String).Trim() | ConvertFrom-Json
+        if ($result.result -ne 'PASS') { throw "Unexpected W6 browser result: $output" }
+        $results += $result
+        ConvertTo-Json -Depth 10 -InputObject $results | Set-Content -LiteralPath (Join-Path $evidence 'results.json')
+        Write-Output "W6 Chromium: $($result.sites_in_W6_catalog) sites / $($result.positions) positions PASS"
+      }
+    } elseif (-not $WithW5) {
     New-Item -ItemType Directory -Force -Path (Join-Path $root 'output/playwright/spec06-r2') | Out-Null
     $r2Output = & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" --raw run-code --filename $spec06R2TestFile
     if ($LASTEXITCODE -ne 0) { throw "SPEC-06 R2 browser E2E failed: $r2Output" }

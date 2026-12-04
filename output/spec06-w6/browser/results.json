@@ -1,0 +1,157 @@
+[
+  {
+    "result": "PASS",
+    "sites_in_W6_catalog": 50,
+    "positions": 1000,
+    "vertices": 1000,
+    "complete": true,
+    "original_pages": 2,
+    "samples": [
+      {
+        "download_ms": 1283,
+        "complete_ms": 9588,
+        "bytes": 385679
+      },
+      {
+        "download_ms": 7160,
+        "complete_ms": 19047,
+        "bytes": 385679
+      },
+      {
+        "download_ms": 5222,
+        "complete_ms": 14676,
+        "bytes": 385679
+      }
+    ],
+    "zoom_action_ms": 35,
+    "pan_action_ms": 428,
+    "http_requests": 88,
+    "api_requests": 49,
+    "heap_mib": 38.4,
+    "rendered_paths": 5
+  },
+  {
+    "result": "PASS",
+    "sites_in_W6_catalog": 650,
+    "positions": 10000,
+    "vertices": 3336,
+    "complete": true,
+    "original_pages": 2,
+    "samples": [
+      {
+        "download_ms": 5996,
+        "complete_ms": 6070,
+        "bytes": 1282981
+      },
+      {
+        "download_ms": 3380,
+        "complete_ms": 3463,
+        "bytes": 1282981
+      },
+      {
+        "download_ms": 3758,
+        "complete_ms": 3815,
+        "bytes": 1282981
+      }
+    ],
+    "zoom_action_ms": 29,
+    "pan_action_ms": 491,
+    "http_requests": 44,
+    "api_requests": 17,
+    "heap_mib": 37.9,
+    "rendered_paths": 5
+  },
+  {
+    "result": "PASS",
+    "sites_in_W6_catalog": 650,
+    "positions": 100000,
+    "vertices": 3452,
+    "complete": true,
+    "original_pages": 2,
+    "samples": [
+      {
+        "download_ms": 5289,
+        "complete_ms": 5360,
+        "bytes": 1327643
+      },
+      {
+        "download_ms": 3368,
+        "complete_ms": 3415,
+        "bytes": 1327643
+      },
+      {
+        "download_ms": 5777,
+        "complete_ms": 5855,
+        "bytes": 1327643
+      }
+    ],
+    "zoom_action_ms": 35,
+    "pan_action_ms": 146,
+    "http_requests": 115,
+    "api_requests": 17,
+    "heap_mib": 22.6,
+    "rendered_paths": 5
+  },
+  {
+    "result": "PASS",
+    "sites_in_W6_catalog": 2000,
+    "positions": 50000,
+    "vertices": 3337,
+    "complete": true,
+    "original_pages": 2,
+    "samples": [
+      {
+        "download_ms": 5039,
+        "complete_ms": 5131,
+        "bytes": 1280112
+      },
+      {
+        "download_ms": 3042,
+        "complete_ms": 3082,
+        "bytes": 1280112
+      },
+      {
+        "download_ms": 2472,
+        "complete_ms": 2527,
+        "bytes": 1280112
+      }
+    ],
+    "zoom_action_ms": 26,
+    "pan_action_ms": 121,
+    "http_requests": 64,
+    "api_requests": 19,
+    "heap_mib": 36.8,
+    "rendered_paths": 5
+  },
+  {
+    "result": "PASS",
+    "sites_in_W6_catalog": 5000,
+    "positions": 100000,
+    "vertices": 3452,
+    "complete": true,
+    "original_pages": 2,
+    "samples": [
+      {
+        "download_ms": 5339,
+        "complete_ms": 5414,
+        "bytes": 1327643
+      },
+      {
+        "download_ms": 5027,
+        "complete_ms": 5082,
+        "bytes": 1327643
+      },
+      {
+        "download_ms": 2308,
+        "complete_ms": 2393,
+        "bytes": 1327643
+      }
+    ],
+    "zoom_action_ms": 24,
+    "pan_action_ms": 139,
+    "http_requests": 104,
+    "api_requests": 24,
+    "heap_mib": 37.4,
+    "rendered_paths": 5
+  }
+]
