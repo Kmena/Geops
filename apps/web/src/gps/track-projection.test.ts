@@ -71,6 +71,25 @@ test('empty and single point projections remain valid', () => {
   assert.equal(single.segments.length, 1);
 });
 
+test('visual sampling preserves continuity and explicit breaks', () => {
+  const projected = projectTrack([
+    point('start', 0),
+    point('sampled', 600, { visual_simplified_continuity: true }),
+    point('break', 660, { visual_break_before: true, visual_break_reason: 'TEMPORAL' }),
+    point('end', 1260, { visual_simplified_continuity: true }),
+  ]);
+  assert.deepEqual(
+    projected.segments.map((part) => part.map((item) => item.event_id)),
+    [
+      ['start', 'sampled'],
+      ['break', 'end'],
+    ],
+  );
+  assert.equal(projected.start?.event_id, 'start');
+  assert.equal(projected.end?.event_id, 'end');
+  assert.equal(projected.temporalGaps.length, 1);
+});
+
 test('freshness uses capture time at authorized 120/300 second boundaries', () => {
   const now = Date.UTC(2026, 11, 4, 15, 10, 0);
   const iso = (age: number) => new Date(now - age * 1000).toISOString();

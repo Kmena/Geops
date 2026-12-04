@@ -1,0 +1,58 @@
+openapi: 3.1.0
+info:
+  title: GEOPS SPEC-06 W5 GPS cartographic projection
+  version: 0.1.0-lab
+  description: Vista visual aditiva. La evidencia original permanece en /locations con paginación.
+paths:
+  /v1/admin/devices/{device_id}/locations/preview:
+    get:
+      operationId: previewDeviceTrack
+      summary: Obtener proyección visual acotada de un recorrido GPS
+      description: Requiere gps.location.read, tenant autorizado y motivo auditado. Máximo 24 horas. La simplificación no modifica posiciones ni evaluaciones.
+      security: [{adminCookie: []}]
+      parameters:
+        - {name: device_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: x-geops-access-reason, in: header, required: true, schema: {type: string, minLength: 8, maxLength: 240}}
+        - {name: from, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: session_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Trazo completo o parcial del intervalo seleccionado, con integridad explícita.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total_count, at_least_count, display_count, complete, simplified, limited_by_interval]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 5000
+                    items:
+                      type: object
+                      required: [event_id, session_id, captured_at, received_at, latitude, longitude, accuracy_m, route_classification, visual_break_before, visual_break_reason, visual_simplified_continuity]
+                      properties:
+                        event_id: {type: string, format: uuid}
+                        session_id: {type: string, format: uuid}
+                        captured_at: {type: string, format: date-time}
+                        received_at: {type: string, format: date-time}
+                        latitude: {type: number}
+                        longitude: {type: number}
+                        accuracy_m: {type: number}
+                        route_classification: {type: string, enum: [EN_RUTA, FUERA_DE_RUTA]}
+                        visual_break_before: {type: boolean}
+                        visual_break_reason: {type: [string, 'null'], enum: [TEMPORAL, SPATIAL, SESSION, QUALITY, null]}
+                        visual_simplified_continuity: {type: boolean}
+                  total_count: {type: [integer, 'null'], minimum: 0}
+                  at_least_count: {type: integer, minimum: 0}
+                  display_count: {type: integer, minimum: 0, maximum: 5000}
+                  complete: {type: boolean}
+                  simplified: {type: boolean}
+                  limited_by_interval: {type: boolean}
+        '403': {description: Sin capacidad de lectura.}
+        '404': {description: Dispositivo fuera del tenant autorizado.}
+        '422': {description: 'Intervalo, identificador o motivo inválido.'}
+        '503': {description: Servicio o gate de restauración no disponible.}
+components:
+  securitySchemes:
+    adminCookie: {type: apiKey, in: cookie, name: geops_admin_session}

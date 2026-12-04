@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { CommercialExtraWorker } from '../src/commercial-extra-worker.ts';
 import { CommercialExtraVisitService } from '../src/commercial-extra-visits.ts';
+import { GpsEventService } from '../src/gps-event-service.ts';
 
 const url = process.env.DATABASE_URL;
 if (
@@ -188,6 +189,121 @@ try {
     (await restarted.scan()).scanned === 1,
     'late commit with older received_at is still scanned',
   );
+  const secondDevice = randomUUID(),
+    secondBinding = randomUUID(),
+    secondInstallation = randomUUID();
+  const secondAnchor = randomUUID(),
+    secondBoot = randomUUID(),
+    secondSchedule = randomUUID(),
+    secondSession = randomUUID();
+  const switchAt = new Date(Date.parse(start) + 13 * 60000);
+  await pool.query(
+    `UPDATE agent_device_link SET state='ENDED',valid_to=$2,version=version+1,
+    ended_by=$3,ended_at=now(),end_reason='Synthetic W5 device change'
+    WHERE agent_id=$1 AND device_id=$4 AND state='ACTIVE'`,
+    [agent, switchAt, owner, device],
+  );
+  await pool.query(
+    "INSERT INTO geops_device(id,status,display_label) VALUES($1,'ACTIVE','W5 replacement device')",
+    [secondDevice],
+  );
+  await pool.query(
+    "INSERT INTO geops_device_tenant(device_id,tenant_id,established_by,source) VALUES($1,'synthetic',$2,'GEOPS_ENROLLMENT')",
+    [secondDevice, owner],
+  );
+  await pool.query(
+    "INSERT INTO mdm_binding(id,geops_device_id,provider,customer_id,mdm_device_id,state) VALUES($1,$2,'fake','synthetic',$3,'ACTIVE')",
+    [secondBinding, secondDevice, `w5-${secondDevice}`],
+  );
+  await pool.query(
+    "INSERT INTO gps_device_installation(installation_id,device_id,activated_at,activation_binding_id,activation_tenant_id) VALUES($1,$2,$3,$4,'synthetic')",
+    [secondInstallation, secondDevice, new Date(switchAt.getTime() - 60000), secondBinding],
+  );
+  await pool.query(
+    `INSERT INTO gps_policy_delivery(capture_anchor_id,device_id,installation_id,
+    assignment_version,server_time,offline_not_after,health_mdm_binding_id,health_tenant_id)
+    VALUES($1,$2,$3,1,$4,$5,$6,'synthetic')`,
+    [
+      secondAnchor,
+      secondDevice,
+      secondInstallation,
+      switchAt,
+      new Date(switchAt.getTime() + 12 * 3600000),
+      secondBinding,
+    ],
+  );
+  const policy = (await pool.query("SELECT id FROM gps_policy WHERE name='R2 synthetic' LIMIT 1"))
+    .rows[0].id;
+  await pool.query(
+    `INSERT INTO gps_scheduled_session(id,device_id,policy_id,revision,assignment_version,
+    local_date,start_at,end_at,state) VALUES($1,$2,$3,1,1,'2026-12-02',$4,$5,'SCHEDULED')`,
+    [secondSchedule, secondDevice, policy, switchAt, new Date('2026-12-02T16:00:00Z')],
+  );
+  await pool.query(
+    `INSERT INTO gps_effective_session(id,device_id,installation_id,client_session_id,
+    scheduled_session_id,assignment_version,started_at,start_event_id,state,evidence_state,
+    tenant_id,mdm_binding_id,start_boot_id,start_anchor_id)
+    VALUES($1,$2,$3,$4,$5,1,$6,$7,'OPEN','DEVICE_REPORTED','synthetic',$8,$9,$10)`,
+    [
+      secondSession,
+      secondDevice,
+      secondInstallation,
+      randomUUID(),
+      secondSchedule,
+      switchAt,
+      randomUUID(),
+      secondBinding,
+      secondBoot,
+      secondAnchor,
+    ],
+  );
+  await pool.query(
+    "INSERT INTO agent_device_link(id,tenant_id,agent_id,device_id,valid_from,state,created_by,create_reason) VALUES($1,'synthetic',$2,$3,$4,'ACTIVE',$5,'Synthetic W5 replacement')",
+    [randomUUID(), agent, secondDevice, switchAt, owner],
+  );
+  await pool.query(
+    `INSERT INTO position_event(device_id,event_id,session_id,assignment_version,
+    captured_at,received_at,capture_anchor_id,boot_id,anchor_elapsed_realtime_ms,
+    elapsed_realtime_ms,geom,accuracy_m,payload_digest,quality_state,tenant_id,mdm_binding_id,installation_id)
+    SELECT $1,gen_random_uuid(),$2,1,$3::timestamptz+i*interval '1 minute',now(),$4,$5,0,
+      i*60000,ST_SetSRID(ST_MakePoint(-90.1,15.212),4326)::geography,5,
+      decode(repeat('ad',32),'hex'),'DEVICE_REPORTED','synthetic',$6,$7
+    FROM generate_series(0,5) AS i`,
+    [
+      secondDevice,
+      secondSession,
+      switchAt,
+      secondAnchor,
+      secondBoot,
+      secondBinding,
+      secondInstallation,
+    ],
+  );
+  check(
+    (await restarted.scan()).scanned === 6,
+    'replacement device positions enter same workday queue',
+  );
+  await pool.query(
+    "UPDATE commercial_extra_visit_job SET next_attempt_at=now()-interval '1 second' WHERE agent_id=$1 AND local_date=$2",
+    [agent, date],
+  );
+  check(
+    (await restarted.processNext()) === 'DONE',
+    'device-change evidence reconciles automatically',
+  );
+  const multi = (
+    await pool.query(
+      'SELECT status,credited_s,device_ids FROM commercial_extra_visit_evaluation WHERE site_id=$1 ORDER BY evaluation_no DESC LIMIT 1',
+      [site],
+    )
+  ).rows[0];
+  check(
+    multi.status === 'COMPLETED' &&
+      Number(multi.credited_s) >= 600 &&
+      multi.device_ids.includes(device) &&
+      multi.device_ids.includes(secondDevice),
+    'one verified visit accumulates evidence across two authorized devices',
+  );
   await service.revokeWorkday(owner, workday.id, { reason: 'Synthetic W5 workday correction' });
   await pool.query(
     "UPDATE commercial_extra_visit_job SET next_attempt_at=now()-interval '1 second' WHERE agent_id=$1 AND local_date=$2",
@@ -202,6 +318,45 @@ try {
       )
     ).rows[0].n === 0,
     'revoked window removes stale commercial projection',
+  );
+  await pool.query(
+    `INSERT INTO position_event(device_id,event_id,session_id,assignment_version,
+    captured_at,received_at,capture_anchor_id,boot_id,anchor_elapsed_realtime_ms,
+    elapsed_realtime_ms,geom,accuracy_m,payload_digest,quality_state,tenant_id,mdm_binding_id,installation_id)
+    SELECT $1,gen_random_uuid(),$2,1,'2026-12-02T14:00:00Z'::timestamptz+i*interval '1 second',
+      now(),$3,$4,0,i*1000,
+      ST_SetSRID(ST_MakePoint(-90.1+i*0.000002,15.2+sin(i/200.0)*0.002),4326)::geography,
+      5,decode(repeat('ab',32),'hex'),'DEVICE_REPORTED','synthetic',$5,$6
+    FROM generate_series(0,5999) AS i`,
+    [
+      device,
+      context.session_id,
+      context.anchor_id,
+      context.boot_id,
+      context.mdm_binding_id,
+      context.installation_id,
+    ],
+  );
+  const gps = new GpsEventService(pool, { requireCapability: async () => {} }, Buffer.alloc(32, 7));
+  const preview = await gps.readTrackPreview(
+    owner,
+    randomUUID(),
+    device,
+    'Synthetic W5 long track inspection',
+    '2026-12-02T14:00:00.000Z',
+    '2026-12-02T16:00:00.000Z',
+  );
+  check(
+    preview.complete === true &&
+      preview.simplified === true &&
+      preview.total_count > 5000 &&
+      preview.items.length <= 5000,
+    'long track preview includes complete interval with bounded geometry',
+  );
+  check(
+    preview.items[0].captured_at === '2026-12-02T14:00:00.000Z' &&
+      preview.items.at(-1).captured_at === '2026-12-02T15:39:59.000Z',
+    'long track preview preserves first and last capture',
   );
   console.log(`SPEC-06 W5 worker: ${checks} checks passed (synthetic PostGIS)`);
 } finally {

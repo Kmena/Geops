@@ -87,3 +87,69 @@ export async function loadGpsPositions(
   }
   throw new ApiClientError(502, 'position_history_limit');
 }
+
+export async function loadGpsMapData(
+  remote: GpsRemote,
+  deviceId: string,
+  reason: string,
+  period: Period,
+  signal: AbortSignal,
+  sessionId?: string,
+  onProgress?: (count: number) => void,
+): Promise<{
+  items: RemotePosition[];
+  totalCount: number | null;
+  atLeastCount: number;
+  complete: boolean;
+  simplified: boolean;
+}> {
+  const preview = await remote.trackPreview(
+    deviceId,
+    reason,
+    period.from,
+    period.to,
+    signal,
+    sessionId,
+  );
+  if (
+    !Array.isArray(preview.items) ||
+    !Number.isInteger(preview.at_least_count) ||
+    preview.at_least_count < 0 ||
+    preview.items.length > 5000 ||
+    preview.display_count !== preview.items.length ||
+    (preview.total_count !== null &&
+      (!Number.isInteger(preview.total_count) || preview.total_count < 0)) ||
+    (preview.complete && preview.total_count === null) ||
+    typeof preview.complete !== 'boolean' ||
+    typeof preview.simplified !== 'boolean'
+  )
+    throw new ApiClientError(502, 'invalid_response');
+  if (signal.aborted)
+    return { items: [], totalCount: null, atLeastCount: 0, complete: false, simplified: false };
+  onProgress?.(preview.at_least_count);
+  if (preview.complete && preview.total_count !== null && preview.total_count <= 5000) {
+    const items = await loadGpsPositions(
+      remote,
+      deviceId,
+      reason,
+      period,
+      signal,
+      sessionId,
+      onProgress,
+    );
+    return {
+      items,
+      totalCount: items.length,
+      atLeastCount: items.length,
+      complete: true,
+      simplified: false,
+    };
+  }
+  return {
+    items: preview.items,
+    totalCount: preview.total_count,
+    atLeastCount: preview.at_least_count,
+    complete: preview.complete,
+    simplified: preview.simplified,
+  };
+}

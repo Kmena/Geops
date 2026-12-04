@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiClientError } from '../api/client.js';
 import { useAuth } from '../auth.js';
@@ -7,7 +7,7 @@ import { useCommercialCatalog } from './useCommercialCatalog.js';
 import { useCommercialContext } from './useCommercialContext.js';
 import { projectCommercialMapSites } from './commercial-visit.js';
 import { projectTrack } from './track-projection.js';
-import { gpsReadErrorMessage, loadGpsPositions } from './load.js';
+import { gpsReadErrorMessage, loadGpsMapData } from './load.js';
 import {
   GpsRemote,
   type RemoteGpsDevice,
@@ -152,7 +152,18 @@ export function GpsDeviceWorkspace() {
     items: RemotePosition[];
     period: Period;
     queriedAt: string;
+    totalCount: number | null;
+    atLeastCount: number;
+    complete: boolean;
+    simplified: boolean;
   } | null>(null);
+  const [originalPage, setOriginalPage] = useState<{
+    items: RemotePosition[];
+    next: string | null;
+  } | null>(null);
+  const [originalLoading, setOriginalLoading] = useState(false);
+  const [originalError, setOriginalError] = useState<unknown>(null);
+  const originalRequest = useRef<AbortController | null>(null);
   const [positionError, setPositionError] = useState<unknown>(null);
   const [positionLoading, setPositionLoading] = useState(false);
   const [positionProgress, setPositionProgress] = useState(0);
@@ -202,7 +213,10 @@ export function GpsDeviceWorkspace() {
   );
   const positions = useMemo(() => sortAndDedupe(visible?.items ?? []), [visible]);
   const latest = positions.at(-1);
-  const selectedPosition = positions.find((item) => item.event_id === selectedPoint) ?? latest;
+  const selectedPosition =
+    positions.find((item) => item.event_id === selectedPoint) ??
+    originalPage?.items.find((item) => item.event_id === selectedPoint) ??
+    latest;
   const track = useMemo(() => projectTrack(positions), [positions]);
   const mapContextKey = `${selected}|${preset}|${zone}|${filterSession}|${customPeriod?.from ?? ''}|${customPeriod?.to ?? ''}`;
   useEffect(() => {
@@ -427,6 +441,9 @@ export function GpsDeviceWorkspace() {
     setResult(null);
     setPositionError(null);
     setSelectedPoint(null);
+    originalRequest.current?.abort();
+    setOriginalPage(null);
+    setOriginalError(null);
     let period: Period;
     try {
       period = preset === 'custom' ? (customPeriod as Period) : presetPeriod(preset, zone);
@@ -442,7 +459,7 @@ export function GpsDeviceWorkspace() {
       setPositionLoading(false);
       return;
     }
-    void loadGpsPositions(
+    void loadGpsMapData(
       remote,
       selected,
       LOCATION_REASON,
@@ -453,13 +470,17 @@ export function GpsDeviceWorkspace() {
         if (!controller.signal.aborted) setPositionProgress(count);
       },
     )
-      .then((items) => {
+      .then((data) => {
         if (!controller.signal.aborted)
           setResult({
             key: queryKey,
-            items: sortAndDedupe(items),
+            items: sortAndDedupe(data.items),
             period,
             queriedAt: new Date().toISOString(),
+            totalCount: data.totalCount,
+            atLeastCount: data.atLeastCount,
+            complete: data.complete,
+            simplified: data.simplified,
           });
       })
       .catch((error: unknown) => {
@@ -478,6 +499,33 @@ export function GpsDeviceWorkspace() {
     }, 120_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  async function readOriginalPage(cursor?: string) {
+    if (!visible || !selected) return;
+    originalRequest.current?.abort();
+    const controller = new AbortController();
+    originalRequest.current = controller;
+    setOriginalLoading(true);
+    setOriginalError(null);
+    try {
+      const page = await remote.positions(
+        selected,
+        LOCATION_REASON,
+        visible.period.from,
+        visible.period.to,
+        cursor,
+        controller.signal,
+        filterSession || undefined,
+        100,
+      );
+      if (!controller.signal.aborted)
+        setOriginalPage({ items: page.items, next: page.next_cursor });
+    } catch (error) {
+      if (!controller.signal.aborted) setOriginalError(error);
+    } finally {
+      if (!controller.signal.aborted) setOriginalLoading(false);
+    }
+  }
 
   function changeDevice(value: string) {
     setSelected(value);
@@ -845,8 +893,8 @@ export function GpsDeviceWorkspace() {
               {filterError && <p role="alert">{filterError}</p>}
               {positionLoading && (
                 <p role="status">
-                  Cargando todas las ubicaciones del período…
-                  {positionProgress > 0 ? ` ${positionProgress} cargadas` : ''}
+                  Cargando recorrido del período…
+                  {positionProgress > 0 ? ` ${positionProgress} posiciones encontradas` : ''}
                 </p>
               )}
               {positionError !== null && <p role="alert">{gpsReadErrorMessage(positionError)}</p>}
@@ -855,7 +903,8 @@ export function GpsDeviceWorkspace() {
               <div className="gps-section-heading">
                 <h3>Mapa y recorrido</h3>
                 <span>
-                  {positions.length} posiciones recibidas
+                  {visible?.totalCount ?? (visible ? `al menos ${visible.atLeastCount}` : 0)}{' '}
+                  posiciones recibidas
                   {track.temporalGaps.length > 0
                     ? ` · ${track.temporalGaps.length} huecos de captura`
                     : ''}
@@ -866,6 +915,18 @@ export function GpsDeviceWorkspace() {
                   {track.sessionBreaks > 0 ? ` · ${track.sessionBreaks} cambios de sesión` : ''}
                 </span>
               </div>
+              {visible && (
+                <p
+                  role="status"
+                  className={`gps-track-integrity${visible.complete ? '' : ' is-partial'}`}
+                >
+                  {visible.complete
+                    ? visible.simplified
+                      ? `Recorrido completo del intervalo seleccionado; geometría visual simplificada a ${positions.length} puntos. Las posiciones originales siguen disponibles en el diagnóstico.`
+                      : 'Recorrido completo del intervalo seleccionado.'
+                    : `Recorrido parcialmente disponible: se muestran ${positions.length} puntos de ${visible.totalCount ?? `al menos ${visible.atLeastCount}`}. Acorta el intervalo para completar el trazo.`}
+                </p>
+              )}
               <GpsMap
                 positions={positions}
                 selectedId={selectedPosition?.event_id ?? null}
@@ -1171,10 +1232,41 @@ export function GpsDeviceWorkspace() {
               <summary>Posiciones y diagnóstico técnico</summary>
               <section className="gps-position-section">
                 <h3>Posiciones</h3>
+                {visible && (visible.simplified || !visible.complete) && (
+                  <div className="gps-original-pages">
+                    <p>
+                      El mapa usa una muestra visual. Consulta aquí las posiciones originales, 100
+                      por página.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void readOriginalPage()}
+                      disabled={originalLoading}
+                    >
+                      Primera página original
+                    </button>
+                    {originalPage?.next && (
+                      <button
+                        type="button"
+                        onClick={() => void readOriginalPage(originalPage.next ?? undefined)}
+                        disabled={originalLoading}
+                      >
+                        Siguiente página
+                      </button>
+                    )}
+                    {originalLoading && <span role="status">Cargando posiciones originales…</span>}
+                    {originalError !== null && (
+                      <span role="alert">{gpsReadErrorMessage(originalError)}</span>
+                    )}
+                  </div>
+                )}
                 <div className="gps-table-scroll">
                   <table>
                     <caption>
                       Ubicaciones autorizadas de {names.get(selected)} ordenadas por hora de captura
+                      {visible && (visible.simplified || !visible.complete)
+                        ? ' (página original)'
+                        : ''}
                     </caption>
                     <thead>
                       <tr>
@@ -1188,7 +1280,10 @@ export function GpsDeviceWorkspace() {
                       </tr>
                     </thead>
                     <tbody>
-                      {positions.map((item, index) => (
+                      {(visible && (visible.simplified || !visible.complete)
+                        ? (originalPage?.items ?? [])
+                        : positions
+                      ).map((item, index) => (
                         <tr
                           key={item.event_id}
                           className={

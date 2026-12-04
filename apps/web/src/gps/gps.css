@@ -1108,6 +1108,34 @@
   display: grid;
   gap: 0.65rem;
 }
+.gps-track-integrity {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid #287b79;
+  border-radius: 4px;
+  background: #edf6f4;
+  color: #184d4b;
+  font-size: 0.88rem;
+}
+.gps-track-integrity.is-partial {
+  border-left-color: #a96917;
+  background: #fff5e7;
+  color: #6a3f0b;
+}
+.gps-original-pages {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.gps-original-pages p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--gps-muted);
+}
+.gps-original-pages button {
+  min-height: 2.5rem;
+}
 .gps-section-heading span {
   color: var(--gps-muted);
   font-size: 0.85rem;

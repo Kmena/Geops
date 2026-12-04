@@ -151,6 +151,24 @@ export function registerGpsEventRoutes(
       );
     },
   );
+  app.get<{ Params: { device_id: string }; Querystring: Query }>(
+    '/v1/admin/devices/:device_id/locations/preview',
+    async (request) => {
+      const admin = await requireAdmin(request, adminAuth);
+      page(request.query, ['from', 'to', 'session_id']);
+      const reason = single(request.headers['x-geops-access-reason']);
+      if (!reason) throw new ApiError(422, 'access_reason_required', 'Invalid request');
+      return events.readTrackPreview(
+        admin.id,
+        request.id,
+        request.params.device_id,
+        reason,
+        request.query.from ?? '',
+        request.query.to ?? '',
+        request.query.session_id,
+      );
+    },
+  );
   app.get<{ Params: { device_id: string } }>(
     '/v1/admin/devices/:device_id/locations/latest',
     async (request) => {

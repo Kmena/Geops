@@ -87,6 +87,19 @@ export function projectTrack(source: RemotePosition[]): TrackProjection {
       previous = point;
       continue;
     }
+    if (point.visual_break_before) {
+      if (point.visual_break_reason === 'TEMPORAL') temporalGaps.push([previous, point]);
+      if (point.visual_break_reason === 'SPATIAL') spatialBreaks += 1;
+      if (point.visual_break_reason === 'SESSION') sessionBreaks += 1;
+      segments.push([point]);
+      previous = point;
+      continue;
+    }
+    if (point.visual_simplified_continuity) {
+      segments.at(-1)?.push(point);
+      previous = point;
+      continue;
+    }
     const elapsedMs = Date.parse(point.captured_at) - Date.parse(previous.captured_at);
     if (point.session_id !== previous.session_id) {
       sessionBreaks += 1;

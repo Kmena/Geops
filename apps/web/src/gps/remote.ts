@@ -111,6 +111,19 @@ export interface RemotePosition {
   longitude: number;
   accuracy_m: number;
   route_classification?: 'EN_RUTA' | 'FUERA_DE_RUTA';
+  visual_break_before?: boolean;
+  visual_break_reason?: 'TEMPORAL' | 'SPATIAL' | 'SESSION' | 'QUALITY' | null;
+  visual_simplified_continuity?: boolean;
+}
+
+export interface RemoteTrackPreview {
+  items: RemotePosition[];
+  total_count: number | null;
+  at_least_count: number;
+  display_count: number;
+  complete: boolean;
+  simplified: boolean;
+  limited_by_interval: boolean;
 }
 
 export interface RemoteContinuityAlert {
@@ -498,6 +511,36 @@ export class GpsRemote {
     if (limit) query.set('limit', String(limit));
     return this.get(
       `/v1/admin/devices/${deviceId}/locations?${query}`,
+      { 'x-geops-access-reason': reason.trim() },
+      signal,
+    );
+  }
+
+  trackPreview(
+    deviceId: string,
+    reason: string,
+    from: string,
+    to: string,
+    signal?: AbortSignal,
+    sessionId?: string,
+  ): Promise<RemoteTrackPreview> {
+    if (!uuid.test(deviceId) || reason.trim().length < 8 || reason.length > 240)
+      throw new ApiClientError(422, 'invalid_request');
+    const start = Date.parse(from),
+      end = Date.parse(to);
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start >= end ||
+      end - start > 86_400_000
+    )
+      throw new ApiClientError(422, 'invalid_period');
+    if (sessionId !== undefined && !uuid.test(sessionId))
+      throw new ApiClientError(422, 'invalid_session_id');
+    const query = new URLSearchParams({ from, to });
+    if (sessionId) query.set('session_id', sessionId);
+    return this.get(
+      `/v1/admin/devices/${deviceId}/locations/preview?${query}`,
       { 'x-geops-access-reason': reason.trim() },
       signal,
     );

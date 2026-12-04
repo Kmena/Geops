@@ -1504,6 +1504,195 @@ export class GpsEventService {
     };
   }
 
+  /** Bounded visual projection; original GPS evidence remains in paged /locations. */
+  async readTrackPreview(
+    adminId: string,
+    requestId: string,
+    deviceId: string,
+    reason: string,
+    from: string,
+    to: string,
+    sessionId?: string,
+  ): Promise<Record<string, unknown>> {
+    await this.policies.requireCapability(adminId, 'gps.location.read', requestId);
+    if (
+      !uuid.test(deviceId) ||
+      typeof reason !== 'string' ||
+      reason.trim().length < 8 ||
+      reason.length > 240 ||
+      !utc.test(from) ||
+      !utc.test(to) ||
+      !Number.isFinite(Date.parse(from)) ||
+      !Number.isFinite(Date.parse(to)) ||
+      Date.parse(from) >= Date.parse(to) ||
+      Date.parse(to) - Date.parse(from) > DAY ||
+      (sessionId !== undefined && !uuid.test(sessionId))
+    )
+      throw new GpsValidationError();
+    const tenantIds = await this.tenantIds(adminId);
+    const visible = await this.pool.query(
+      `SELECT 1 FROM mdm_binding WHERE geops_device_id=$1 AND state='ACTIVE'
+       AND customer_id=ANY($2::text[]) UNION
+       SELECT 1 FROM geops_device_tenant WHERE device_id=$1
+         AND tenant_id=ANY($2::text[]) UNION
+       SELECT 1 FROM position_event WHERE device_id=$1 AND tenant_id=ANY($2::text[]) LIMIT 1`,
+      [deviceId, tenantIds],
+    );
+    if (!visible.rowCount) {
+      await appendAudit(this.pool, {
+        actorType: 'ADMIN',
+        actorId: adminId,
+        deviceId,
+        action: 'gps.location.preview',
+        outcome: 'rejected',
+        correlationId: requestId,
+        metadata: { code: 'tenant_scope', access_reason: reason.trim() },
+      });
+      throw new ApiError(404, 'not_found', 'Not found');
+    }
+    type PreviewRow = {
+      event_id: string;
+      session_id: string;
+      captured_at: Date;
+      received_at: Date;
+      latitude: number;
+      longitude: number;
+      accuracy_m: number;
+    };
+    const rows = (
+      await this.pool.query<PreviewRow>(
+        `SELECT event_id,session_id,captured_at,received_at,
+        ST_Y(geom::geometry) AS latitude,ST_X(geom::geometry) AS longitude,accuracy_m
+       FROM position_event WHERE device_id=$1 AND tenant_id=ANY($2::text[])
+         AND captured_at>=$3 AND captured_at<$4
+         AND ($5::uuid IS NULL OR session_id=$5)
+       ORDER BY captured_at,event_id LIMIT 200001`,
+        [deviceId, tenantIds, from, to, sessionId ?? null],
+      )
+    ).rows;
+    const complete = rows.length <= 200000;
+    const source = rows.slice(0, 200000);
+    const stride = Math.max(1, Math.ceil(source.length / 3500));
+    const segments: number[] = [];
+    const breaks: Array<'TEMPORAL' | 'SPATIAL' | 'SESSION' | 'QUALITY' | null> = [];
+    let segment = 0;
+    for (let index = 0; index < source.length; index++) {
+      const point = source[index];
+      const previous = source[index - 1];
+      if (!point) continue;
+      let breakReason: 'TEMPORAL' | 'SPATIAL' | 'SESSION' | 'QUALITY' | null = null;
+      if (previous) {
+        const elapsed = (point.captured_at.getTime() - previous.captured_at.getTime()) / 1000;
+        const radians = Math.PI / 180;
+        const dLat = (point.latitude - previous.latitude) * radians;
+        const dLon = (point.longitude - previous.longitude) * radians;
+        const arc =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos(previous.latitude * radians) *
+            Math.cos(point.latitude * radians) *
+            Math.sin(dLon / 2) ** 2;
+        const distance = 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(arc)));
+        if (point.accuracy_m >= 100 || previous.accuracy_m >= 100) breakReason = 'QUALITY';
+        else if (point.session_id !== previous.session_id) breakReason = 'SESSION';
+        else if (elapsed <= 0 || distance / elapsed > 50) breakReason = 'SPATIAL';
+        else if (elapsed > 300) breakReason = 'TEMPORAL';
+        if (breakReason) segment++;
+      }
+      segments.push(segment);
+      breaks.push(breakReason);
+    }
+    const kept: Array<
+      PreviewRow & {
+        visual_break_before: boolean;
+        visual_break_reason: (typeof breaks)[number];
+        visual_simplified_continuity: boolean;
+      }
+    > = [];
+    let lastKeptIndex = -1;
+    for (let index = 0; index < source.length; index++) {
+      const point = source[index];
+      if (!point) continue;
+      const boundary =
+        index === 0 ||
+        index === source.length - 1 ||
+        segments[index] !== segments[index - 1] ||
+        segments[index] !== segments[index + 1];
+      if (!boundary && index % stride !== 0) continue;
+      const sameSegment = lastKeptIndex >= 0 && segments[index] === segments[lastKeptIndex];
+      kept.push({
+        ...point,
+        visual_break_before: !sameSegment,
+        visual_break_reason: sameSegment ? null : (breaks[index] ?? null),
+        visual_simplified_continuity: sameSegment && index - lastKeptIndex > 1,
+      });
+      lastKeptIndex = index;
+    }
+    const displayComplete = complete && kept.length <= 5000;
+    const selected = kept.slice(0, 5000);
+    const routeWindows = (
+      await this.pool.query<{
+        starts_at: Date;
+        ends_at: Date;
+        state: string;
+        cancelled_at: Date | null;
+        valid_from: Date;
+        valid_to: Date | null;
+      }>(
+        `SELECT a.starts_at,a.ends_at,a.state,a.cancelled_at,l.valid_from,l.valid_to
+      FROM agent_device_link l JOIN route_assignment a
+        ON a.tenant_id=l.tenant_id AND a.agent_id=l.agent_id
+      WHERE l.device_id=$1 AND l.tenant_id=ANY($2::text[]) AND l.state<>'REVOKED'
+        AND a.starts_at<$4 AND a.ends_at>$3`,
+        [deviceId, tenantIds, from, to],
+      )
+    ).rows;
+    await appendAudit(this.pool, {
+      actorType: 'ADMIN',
+      actorId: adminId,
+      deviceId,
+      action: 'gps.location.preview',
+      outcome: 'success',
+      correlationId: requestId,
+      metadata: {
+        count: source.length,
+        display_count: selected.length,
+        complete: displayComplete,
+        access_reason: reason.trim(),
+      },
+    });
+    return {
+      items: selected.map((row) => ({
+        event_id: row.event_id,
+        session_id: row.session_id,
+        captured_at: row.captured_at.toISOString(),
+        received_at: row.received_at.toISOString(),
+        latitude: row.latitude,
+        longitude: row.longitude,
+        accuracy_m: row.accuracy_m,
+        route_classification: routeWindows.some(
+          (window) =>
+            row.captured_at >= window.starts_at &&
+            row.captured_at < window.ends_at &&
+            row.captured_at >= window.valid_from &&
+            (window.valid_to === null || row.captured_at < window.valid_to) &&
+            (window.state === 'PLANNED' ||
+              (window.cancelled_at !== null && row.captured_at < window.cancelled_at)),
+        )
+          ? 'EN_RUTA'
+          : 'FUERA_DE_RUTA',
+        visual_break_before: row.visual_break_before,
+        visual_break_reason: row.visual_break_reason,
+        visual_simplified_continuity: row.visual_simplified_continuity,
+      })),
+      total_count: complete ? source.length : null,
+      at_least_count: source.length,
+      display_count: selected.length,
+      complete: displayComplete,
+      simplified: stride > 1,
+      limited_by_interval: true,
+    };
+  }
+
   private cursor(value: string | undefined): { at: string; id: string } | null {
     if (value === undefined) return null;
     if (value.length > 200) throw new GpsValidationError();
