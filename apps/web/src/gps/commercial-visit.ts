@@ -10,11 +10,13 @@ export type CommercialVisualState =
   | 'OFF_ROUTE_VERIFIED'
   | 'UNVERIFIABLE'
   | 'UNKNOWN';
+export type CommercialAssignmentState = 'ASSIGNED' | 'NOT_ASSIGNED' | 'UNKNOWN';
 
 export interface CommercialMapSite extends CommercialSite {
   visualState: CommercialVisualState;
   stateLabel: string;
   assigned: boolean;
+  assignmentState: CommercialAssignmentState;
   provisional: boolean;
   visit: ComplianceVisit | null;
 }
@@ -111,12 +113,14 @@ export function projectCommercialMapSites(
       visualState: routeSelected ? 'NOT_ASSIGNED' : 'UNKNOWN',
       stateLabel: routeSelected ? 'Fuera de la ruta seleccionada' : 'Estado de ruta no disponible',
       assigned: false,
+      assignmentState: routeSelected ? 'NOT_ASSIGNED' : 'UNKNOWN',
       provisional: false,
       visit: null,
     });
   for (const visit of visits) {
     if (!validCommercialCoordinate(visit.latitude, visit.longitude)) continue;
     const previous = sites.get(visit.site_id);
+    const assigned = visit.status !== 'OFF_ROUTE_VERIFIED';
     sites.set(visit.site_id, {
       siteId: visit.site_id,
       clientId: visit.client_id,
@@ -137,7 +141,8 @@ export function projectCommercialMapSites(
             }
           : null,
       ...visitVisualState(visit),
-      assigned: true,
+      assigned,
+      assignmentState: assigned ? 'ASSIGNED' : 'NOT_ASSIGNED',
       visit,
     });
   }
@@ -193,10 +198,13 @@ export function filterCommercialMapSites(
 }
 
 export function commercialIndicators(visits: ComplianceVisit[]) {
+  const assigned = visits.filter((visit) => visit.status !== 'OFF_ROUTE_VERIFIED');
   const count = (state: CommercialVisualState) =>
     visits.filter((visit) => visitVisualState(visit).visualState === state).length;
   return {
-    assigned: new Set(visits.map((visit) => visit.client_id)).size,
+    assignedClients: new Set(assigned.map((visit) => visit.client_id)).size,
+    assignedSites: new Set(assigned.map((visit) => visit.site_id)).size,
+    assignedStops: assigned.length,
     verified: count('VERIFIED'),
     pending: count('PENDING'),
     missed: count('MISSED'),

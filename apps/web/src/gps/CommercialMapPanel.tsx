@@ -115,7 +115,8 @@ export function CommercialMapPanel({
           aria-label="Indicadores de visitas de la ruta"
         >
           <span>
-            <b>{indicators.assigned}</b> clientes asignados
+            <b>{indicators.assignedClients}</b> clientes · <b>{indicators.assignedSites}</b> sedes ·{' '}
+            <b>{indicators.assignedStops}</b> paradas asignadas
           </span>
           <span>
             <b>{indicators.verified}</b> verificadas
