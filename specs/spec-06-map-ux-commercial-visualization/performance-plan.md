@@ -25,3 +25,7 @@ La API GPS actual permite máximo 24 h y el cargador Web actual termina en 5.000
 ## Criterios de salida W5
 
 Un reporte incluye baseline y versión optimizada, p50/p95, memoria, solicitudes y capturas de los cuatro escenarios. Producto e ingeniería aprueban umbrales medidos antes de declarar PASS. Si un escenario supera límites del contrato actual, registrar degradación explícita y tarea de API; no ocultar puntos ni afirmar mapa completo. La medición de SPEC-03 Wave 5 (25 agentes/31 días, 10.000 posiciones adicionales, p95 API local) sirve de contexto, **no** demuestra rendimiento de este mapa.
+
+## Medición R2 previa a W5
+
+Repetir los cinco tamaños R1 (50/1.000, 650/10.000, 650/100.000, 2.000/50.000, 5.000/100.000) y distinguir catálogo, página GPS, carga completa y render del navegador. Registrar muestra, mediana, p95, bytes, peticiones, SQL y recursos de API/PostGIS. El cargador actual limita a 5.000 posiciones en 50 páginas de 100; un período con 10.000–100.000 posiciones debe reportarse como límite de contrato, no como descarga completa ni PASS. Para evaluación adicional, registrar `EXPLAIN (ANALYZE, BUFFERS)` sobre consultas sintéticas y el límite explícito de candidatos/posiciones. No inferir costos AWS de estas pruebas.

@@ -52,3 +52,7 @@ La web solicita posiciones solo con `gps.location.read`, motivo auditado y tenan
 ## Migración visual
 
 W1 sustituye solo el render GPS dentro de la ruta actual, con feature flag de laboratorio y comparación del mismo DTO. W2 añade controles. W3 compone pines sintéticos únicamente en test/story/laboratorio. W4 conecta adaptadores a servicios reales según permisos, sin duplicar endpoint ni inventar campos; evalúa consolidar los mapas existentes tras regresión. Cada wave deja la UI funcional sin capa comercial. Véanse [SDD.md](SDD.md) para secuencia e interfaces y [rollout-rollback.md](rollout-rollback.md) para promoción.
+
+## Implementación acotada R2
+
+La migración 0043 registra intervalos comerciales `[starts_at, ends_at)` y resultados adicionales inmutables con puntero actual. La evaluación por vendedor/fecha requiere una invocación administrativa y una revisión de algoritmo aprobada; la revisión técnica 3 se admite únicamente en `geops_verify_*` sintético. Una consulta espacial de candidatos con `ST_DWithin` reduce sedes y la evaluación usa `evaluateDwell` con límite de 200 candidatos y 5.000 posiciones por ventana. La misma pareja GPS acreditada en varias sedes produce `AMBIGUOUS`. La proyección Web consulta una sola API por dispositivo/período, dibuja morado solo `COMPLETED` y conserva el porcentaje de ruta desde `/compliance`.

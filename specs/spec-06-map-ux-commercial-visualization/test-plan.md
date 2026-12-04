@@ -31,3 +31,7 @@
 ## CI/CD propuesto
 
 Reutilizar scripts `npm run lint`, `npm run typecheck`, `npm run test --workspace @geops/web`, `npm run contracts:check` y `npm run build`; añadir pruebas específicas de mapas y E2E al pipeline existente cuando se implemente. El gate visual compara capturas aprobadas por viewport/tema con revisión humana de cambios intencionales. Un job de benchmark aislado publica métricas, no despliega. `git diff --check` y lista de rutas modificadas verifican que no cambiaron Android, GPS backend, MDM o migraciones. Los gates de W7 se detallan en [rollout-rollback.md](rollout-rollback.md).
+
+## Gates R2
+
+Ejecutar `scripts/run-spec06-r1-integration.ps1 -OnlyR2` para migración limpia, jornada ausente, 9/10 min, idempotencia, RBAC, proyección y escenario A/B/C. Ejecutar `scripts/run-spec03-wave5-browser-e2e.ps1 -OnlyR2` para Chrome con API/PostGIS reales y capturas sin interceptores. Conservar la regresión de seis suites R1, pruebas Web/API, lint, typecheck, OpenAPI y build. El informe R2 enumera cada caso no cubierto como pendiente; ninguna captura fixture acredita integración real.

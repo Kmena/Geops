@@ -27,3 +27,9 @@ Todas las capas conservan procedencia y estado de disponibilidad. “Visible” 
 - La permanencia se muestra desde el snapshot: 600 s acumulados cuando así lo exige la visita concreta; puede variar entre visitas. Salida/reentrada conserva el acumulado según SPEC-03.
 - El seguimiento corporativo y las posiciones fuera de ruta continúan independientes de rutas y visitas. APK Corporate y Personal conservan políticas separadas.
 - Estados de carga, vacío, 401/403, 429, error de red/teselas y respuesta parcial distinguen falta de permiso de falta de datos. Ninguna cifra desconocida se sustituye por cero.
+
+## Adenda R2 — política comercial aprobada
+
+- R2 autoriza visitas adicionales en intervalos de jornada comercial explícitos por vendedor, fecha y zona IANA. No se deducen de horario de ruta ni de política de captura GPS. Sin jornada verificable no se acredita.
+- Una sede confirmada no asignada requiere 600 s de permanencia acumulada con pares GPS válidos atribuidos al vendedor y dispositivo vigentes en captura. Posiciones tardías se ordenan por `captured_at`.
+- Una presencia adicional por vendedor, sede y fecha comercial se proyecta independientemente de paradas programadas y de ventas. Superposición ambigua no acredita.

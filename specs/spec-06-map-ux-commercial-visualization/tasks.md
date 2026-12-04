@@ -43,3 +43,13 @@ Cada wave requiere revisión de alcance y autorización explícita posterior a W
 | Deuda B03 | Geometría de flechas extraída sin cambio visual y cubierta por pruebas de orientación, separación, huecos, repetición y zoom. |
 
 La medición y validación visual solicitadas en esta autorización se documentan en [w3-w4-lab-report.md](w3-w4-lab-report.md). No se inició W5 ni W6.
+
+## R2
+
+| Entrega | Estado |
+| --- | --- |
+| Auditoría de jornada y decisión D-22 | Implementada; fuente comercial explícita. |
+| Migración 0043, evaluación adicional y reconciliación | Implementada en rama; validación PostGIS en laboratorio. |
+| API aditiva, proyección morada y tarjeta | Implementada; 14 capturas reales, pendientes no verificable y sin ruta con adicional en navegador. |
+| Escenario A/B/C, límites temporales y RBAC | 27 checks R2 PostGIS y 15 E2E; resultado en [informe R2](r2-lab-report.md). |
+| Medición integral y 16 capturas | API/PostGIS en cinco escalas, SQL R2 y 14 capturas; render/GPS completo bloqueado por límite Web de 5.000 puntos. No iniciar W5. |

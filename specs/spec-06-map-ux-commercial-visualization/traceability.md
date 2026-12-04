@@ -42,3 +42,14 @@ El estado de laboratorio es `SPEC06_W3_PARTIAL` y `SPEC06_W4_PARTIAL`; las prueb
 | MAP-013 | Sin cambio de geometría planificada. | Regresión Web y suite de agenda. | No hay itinerario vial ni validación integral nueva de ruta planificada frente a GPS. |
 
 R1 no inicia W5 ni modifica el APK, el servicio GPS operativo, MDM o las bases operativas. El detalle de los gates y de las pruebas pendientes consta en [r1-lab-report.md](r1-lab-report.md).
+
+## Trazabilidad R2
+
+| Requisito | Implementación | Evidencia |
+| --- | --- | --- |
+| Jornada comercial autorizada | `commercial_workday_window`, API de autorización/revocación, D-22. | Prueba de ausencia de jornada, creación, lectura y RBAC PostGIS. |
+| Permanencia adicional de 600 s | `CommercialExtraVisitService` + `evaluateDwell`, vínculo temporal agente/dispositivo. | Caso de 9 y 10 minutos, captura tardía, repetición e historial. |
+| Multisedes y cumplimiento | `assignment_visit` A/B, evaluación C independiente y `/compliance`. | Escenario sintético A verde, B pendiente, C morado, 50% sobre 2 paradas. |
+| Mapa comercial | `/commercial-extra-visits` + adaptador Leaflet y tarjeta. | Prueba Web y capturas reales R2 según informe. |
+
+Los estados individuales y pruebas omitidas constan en [r2-lab-report.md](r2-lab-report.md); W3/W4-R2 cierran como `PARTIAL` de laboratorio, sin habilitación operativa.
