@@ -1,0 +1,1768 @@
+{
+  "transport": "HTTP loopback, signed canonical v1 batches",
+  "pair_rounds": 2,
+  "worker_budget": {
+    "scanLimit": 100,
+    "jobLimit": 1
+  },
+  "soak_target_s": 7200,
+  "soak_elapsed_s": 90.408,
+  "soak_finished": false,
+  "comparisons": [],
+  "mixed": [],
+  "soak": [
+    {
+      "count": 10,
+      "active": true,
+      "supervisorCount": 2,
+      "debounce": 60,
+      "requests": 40,
+      "accepted": 110,
+      "duplicates": 20,
+      "errors": 0,
+      "ack_ms": {
+        "n": 40,
+        "median": 5591.992300000013,
+        "p95": 6799.714399999997,
+        "max": 7352.918000000005
+      },
+      "transaction_ms": {
+        "n": 40,
+        "median": 1307.27429999999,
+        "p95": 1840.5666000000056,
+        "max": 2476.0022000000026
+      },
+      "capture_to_persist_ms": {
+        "n": 130,
+        "median": 10646097,
+        "p95": 10892580,
+        "max": 10893238
+      },
+      "positions_per_s": 3.3395850162438316,
+      "api_sql": {
+        "statements": 1370,
+        "ms": 48266.26930000003
+      },
+      "node_cpu_ms": 5767,
+      "elapsed_ms": 32938.224200000004,
+      "resource": [
+        {
+          "rss_mib": 75.515625,
+          "connections": 2,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "PENDING",
+              "jobs": 2,
+              "oldest_s": 72.601023
+            }
+          ]
+        },
+        {
+          "rss_mib": 75.73046875,
+          "connections": 11,
+          "waiting_on_lock": 1,
+          "oldest_lock_wait_s": 0.095939,
+          "queue": [
+            {
+              "state": "PENDING",
+              "jobs": 2,
+              "oldest_s": 73.60855
+            }
+          ]
+        },
+        {
+          "rss_mib": 75.7421875,
+          "connections": 13,
+          "waiting_on_lock": 3,
+          "oldest_lock_wait_s": 1.110455,
+          "queue": [
+            {
+              "state": "PENDING",
+              "jobs": 2,
+              "oldest_s": 74.621175
+            }
+          ]
+        },
+        {
+          "rss_mib": 83.234375,
+          "connections": 13,
+          "waiting_on_lock": 3,
+          "oldest_lock_wait_s": 2.023371,
+          "queue": [
+            {
+              "state": "PENDING",
+              "jobs": 1,
+              "oldest_s": 66.45224
+            },
+            {
+              "state": "RUNNING",
+              "jobs": 1,
+              "oldest_s": 75.634831
+            }
+          ]
+        },
+        {
+          "rss_mib": 77.30078125,
+          "connections": 13,
+          "waiting_on_lock": 2,
+          "oldest_lock_wait_s": 3.041373,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 1,
+              "oldest_s": 76.657404
+            },
+            {
+              "state": "PENDING",
+              "jobs": 1,
+              "oldest_s": 67.474813
+            }
+          ]
+        },
+        {
+          "rss_mib": 78.36328125,
+          "connections": 13,
+          "waiting_on_lock": 1,
+          "oldest_lock_wait_s": 3.058098,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 1,
+              "oldest_s": 77.690621
+            },
+            {
+              "state": "PENDING",
+              "jobs": 1,
+              "oldest_s": 68.50803
+            }
+          ]
+        },
+        {
+          "rss_mib": 79.51953125,
+          "connections": 14,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 1,
+              "oldest_s": 78.713578
+            },
+            {
+              "state": "PENDING",
+              "jobs": 1,
+              "oldest_s": 69.530987
+            }
+          ]
+        },
+        {
+          "rss_mib": 184.29296875,
+          "connections": 14,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 1,
+              "oldest_s": 80.474516
+            },
+            {
+              "state": "PENDING",
+              "jobs": 1,
+              "oldest_s": 71.291925
+            }
+          ]
+        },
+        {
+          "rss_mib": 184.29296875,
+          "connections": 14,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 1,
+              "oldest_s": 81.479144
+            },
+            {
+              "state": "PENDING",
+              "jobs": 1,
+              "oldest_s": 72.296553
+            }
+          ]
+        },
+        {
+          "rss_mib": 185.046875,
+          "connections": 14,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 1,
+              "oldest_s": 82.49975
+            },
+            {
+              "state": "PENDING",
+              "jobs": 1,
+              "oldest_s": 73.317159
+            }
+          ]
+        },
+        {
+          "rss_mib": 185.046875,
+          "connections": 14,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 1,
+              "oldest_s": 83.519392
+            },
+            {
+              "state": "PENDING",
+              "jobs": 1,
+              "oldest_s": 74.336801
+            }
+          ]
+        },
+        {
+          "rss_mib": 185.046875,
+          "connections": 14,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 1,
+              "oldest_s": 84.540048
+            },
+            {
+              "state": "PENDING",
+              "jobs": 1,
+              "oldest_s": 75.357457
+            }
+          ]
+        },
+        {
+          "rss_mib": 185.046875,
+          "connections": 14,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 1,
+              "oldest_s": 85.557352
+            },
+            {
+              "state": "PENDING",
+              "jobs": 1,
+              "oldest_s": 76.374761
+            }
+          ]
+        },
+        {
+          "rss_mib": 192.3984375,
+          "connections": 14,
+          "waiting_on_lock": 5,
+          "oldest_lock_wait_s": 0.28112,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 1,
+              "oldest_s": 86.566634
+            },
+            {
+              "state": "PENDING",
+              "jobs": 1,
+              "oldest_s": 77.384043
+            }
+          ]
+        },
+        {
+          "rss_mib": 192.3984375,
+          "connections": 13,
+          "waiting_on_lock": 4,
+          "oldest_lock_wait_s": 1.294366,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 1,
+              "oldest_s": 87.580568
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 6.104048
+            },
+            {
+              "state": "RUNNING",
+              "jobs": 1,
+              "oldest_s": 78.397977
+            }
+          ]
+        },
+        {
+          "rss_mib": 82.51953125,
+          "connections": 13,
+          "waiting_on_lock": 3,
+          "oldest_lock_wait_s": 2.31051,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 88.597384
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 7.120864
+            }
+          ]
+        },
+        {
+          "rss_mib": 77.7734375,
+          "connections": 13,
+          "waiting_on_lock": 1,
+          "oldest_lock_wait_s": 3.320646,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 89.606912
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 8.130392
+            }
+          ]
+        },
+        {
+          "rss_mib": 183.58984375,
+          "connections": 13,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 91.083682
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 9.607162
+            }
+          ]
+        },
+        {
+          "rss_mib": 190.6171875,
+          "connections": 13,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 92.186533
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 10.710013
+            }
+          ]
+        },
+        {
+          "rss_mib": 191.12109375,
+          "connections": 13,
+          "waiting_on_lock": 4,
+          "oldest_lock_wait_s": 0.970511,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 93.205373
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 11.728853
+            }
+          ]
+        },
+        {
+          "rss_mib": 191.13671875,
+          "connections": 13,
+          "waiting_on_lock": 4,
+          "oldest_lock_wait_s": 1.979704,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 94.210922
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 12.734402
+            }
+          ]
+        },
+        {
+          "rss_mib": 191.13671875,
+          "connections": 13,
+          "waiting_on_lock": 3,
+          "oldest_lock_wait_s": 2.993113,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 95.223746
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 13.747226
+            }
+          ]
+        },
+        {
+          "rss_mib": 191.1484375,
+          "connections": 13,
+          "waiting_on_lock": 2,
+          "oldest_lock_wait_s": 4.008572,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 96.239299
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 2.626278
+            }
+          ]
+        },
+        {
+          "rss_mib": 285.71875,
+          "connections": 13,
+          "waiting_on_lock": 1,
+          "oldest_lock_wait_s": 5.156616,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 97.389402
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 3.776381
+            }
+          ]
+        },
+        {
+          "rss_mib": 285.91015625,
+          "connections": 13,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 98.413597
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 4.800576
+            }
+          ]
+        },
+        {
+          "rss_mib": 285.92578125,
+          "connections": 13,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 99.425967
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 5.812946
+            }
+          ]
+        },
+        {
+          "rss_mib": 292.84375,
+          "connections": 13,
+          "waiting_on_lock": 5,
+          "oldest_lock_wait_s": 0.677295,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 100.437415
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 6.824394
+            }
+          ]
+        },
+        {
+          "rss_mib": 293.00390625,
+          "connections": 13,
+          "waiting_on_lock": 4,
+          "oldest_lock_wait_s": 1.691413,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 101.451541
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 7.83852
+            }
+          ]
+        },
+        {
+          "rss_mib": 293.01171875,
+          "connections": 13,
+          "waiting_on_lock": 3,
+          "oldest_lock_wait_s": 2.705342,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 102.466349
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 1.827723
+            }
+          ]
+        },
+        {
+          "rss_mib": 309.25,
+          "connections": 13,
+          "waiting_on_lock": 1,
+          "oldest_lock_wait_s": 4.222735,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 103.984141
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 3.345515
+            }
+          ]
+        },
+        {
+          "rss_mib": 316.79296875,
+          "connections": 13,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 104.99095
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 4.352324
+            }
+          ]
+        }
+      ],
+      "ticks": [],
+      "commercial": [
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 6242.964299999992,
+          "bytes": 127
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 5068.678700000004,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 5171.510100000007,
+          "bytes": 133
+        },
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 13834.605800000005,
+          "bytes": 1279243
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 6295.7163999999975,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 3143.350999999995,
+          "bytes": 133
+        },
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 5226.015200000009,
+          "bytes": 3053
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 3889.2724000000017,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 4922.352700000003,
+          "bytes": 133
+        },
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 5413.321299999996,
+          "bytes": 1279243
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 5420.112000000008,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 2698.7698999999993,
+          "bytes": 133
+        },
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 7350.878700000001,
+          "bytes": 1279243
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 3408.919099999999,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 7380.666100000002,
+          "bytes": 133
+        },
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 7519.000199999995,
+          "bytes": 4154
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 3822.109400000001,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 5275.636599999998,
+          "bytes": 133
+        },
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 5593.463199999998,
+          "bytes": 4154
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 3135.184600000008,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 4933.1744000000035,
+          "bytes": 133
+        },
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 5239.397200000007,
+          "bytes": 1279243
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 5608.717300000004,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 2249.9958000000042,
+          "bytes": 133
+        }
+      ]
+    },
+    {
+      "count": 10,
+      "active": true,
+      "supervisorCount": 2,
+      "debounce": 60,
+      "requests": 40,
+      "accepted": 110,
+      "duplicates": 20,
+      "errors": 0,
+      "ack_ms": {
+        "n": 40,
+        "median": 5402.118400000007,
+        "p95": 5934.492599999998,
+        "max": 6031.663299999986
+      },
+      "transaction_ms": {
+        "n": 40,
+        "median": 1131.2252000000153,
+        "p95": 1932.203600000008,
+        "max": 2129.901199999993
+      },
+      "capture_to_persist_ms": {
+        "n": 130,
+        "median": 9983545,
+        "p95": 10228037,
+        "max": 10229402
+      },
+      "positions_per_s": 4.638346539092461,
+      "api_sql": {
+        "statements": 1360,
+        "ms": 43781.827899999334
+      },
+      "node_cpu_ms": 5125,
+      "elapsed_ms": 23715.34749999999,
+      "resource": [
+        {
+          "rss_mib": 77.234375,
+          "connections": 3,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 138.26243
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 37.623804
+            }
+          ]
+        },
+        {
+          "rss_mib": 78.08984375,
+          "connections": 13,
+          "waiting_on_lock": 4,
+          "oldest_lock_wait_s": 0.967422,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 139.285108
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 38.646482
+            }
+          ]
+        },
+        {
+          "rss_mib": 78.359375,
+          "connections": 13,
+          "waiting_on_lock": 3,
+          "oldest_lock_wait_s": 1.980643,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 140.29875
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 39.660124
+            }
+          ]
+        },
+        {
+          "rss_mib": 78.421875,
+          "connections": 13,
+          "waiting_on_lock": 2,
+          "oldest_lock_wait_s": 2.98698,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 141.306402
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 40.667776
+            }
+          ]
+        },
+        {
+          "rss_mib": 182.25,
+          "connections": 13,
+          "waiting_on_lock": 1,
+          "oldest_lock_wait_s": 4.689298,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 143.02255
+            },
+            {
+              "state": "PENDING",
+              "jobs": 9,
+              "oldest_s": 42.383924
+            },
+            {
+              "state": "RUNNING",
+              "jobs": 1,
+              "oldest_s": 42.383924
+            }
+          ]
+        },
+        {
+          "rss_mib": 182.78515625,
+          "connections": 13,
+          "waiting_on_lock": 1,
+          "oldest_lock_wait_s": 0.930659,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 144.037755
+            },
+            {
+              "state": "PENDING",
+              "jobs": 9,
+              "oldest_s": 43.399129
+            },
+            {
+              "state": "RUNNING",
+              "jobs": 1,
+              "oldest_s": 43.399129
+            }
+          ]
+        },
+        {
+          "rss_mib": 190.29296875,
+          "connections": 13,
+          "waiting_on_lock": 5,
+          "oldest_lock_wait_s": 0.334458,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 145.055055
+            },
+            {
+              "state": "PENDING",
+              "jobs": 9,
+              "oldest_s": 44.416429
+            },
+            {
+              "state": "RUNNING",
+              "jobs": 1,
+              "oldest_s": 44.416429
+            }
+          ]
+        },
+        {
+          "rss_mib": 190.29296875,
+          "connections": 13,
+          "waiting_on_lock": 4,
+          "oldest_lock_wait_s": 1.347424,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 146.068097
+            },
+            {
+              "state": "PENDING",
+              "jobs": 9,
+              "oldest_s": 45.429471
+            },
+            {
+              "state": "RUNNING",
+              "jobs": 1,
+              "oldest_s": 45.429471
+            }
+          ]
+        },
+        {
+          "rss_mib": 190.296875,
+          "connections": 13,
+          "waiting_on_lock": 3,
+          "oldest_lock_wait_s": 2.361762,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 3,
+              "oldest_s": 147.083191
+            },
+            {
+              "state": "PENDING",
+              "jobs": 9,
+              "oldest_s": 46.444565
+            }
+          ]
+        },
+        {
+          "rss_mib": 190.296875,
+          "connections": 13,
+          "waiting_on_lock": 2,
+          "oldest_lock_wait_s": 3.367595,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 3,
+              "oldest_s": 148.089092
+            },
+            {
+              "state": "PENDING",
+              "jobs": 9,
+              "oldest_s": 47.450466
+            }
+          ]
+        },
+        {
+          "rss_mib": 273.25,
+          "connections": 13,
+          "waiting_on_lock": 1,
+          "oldest_lock_wait_s": 4.840826,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 3,
+              "oldest_s": 149.692043
+            },
+            {
+              "state": "PENDING",
+              "jobs": 9,
+              "oldest_s": 49.053417
+            }
+          ]
+        },
+        {
+          "rss_mib": 281.09375,
+          "connections": 13,
+          "waiting_on_lock": 5,
+          "oldest_lock_wait_s": 0.084843,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 3,
+              "oldest_s": 150.877029
+            },
+            {
+              "state": "PENDING",
+              "jobs": 9,
+              "oldest_s": 50.238403
+            }
+          ]
+        },
+        {
+          "rss_mib": 281.11328125,
+          "connections": 13,
+          "waiting_on_lock": 3,
+          "oldest_lock_wait_s": 1.097533,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 151.888911
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 0.600332
+            }
+          ]
+        },
+        {
+          "rss_mib": 281.125,
+          "connections": 13,
+          "waiting_on_lock": 3,
+          "oldest_lock_wait_s": 2.114133,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 152.903721
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 1.615142
+            }
+          ]
+        },
+        {
+          "rss_mib": 287.3828125,
+          "connections": 13,
+          "waiting_on_lock": 1,
+          "oldest_lock_wait_s": 3.389509,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 154.189347
+            },
+            {
+              "state": "PENDING",
+              "jobs": 9,
+              "oldest_s": 2.900768
+            },
+            {
+              "state": "RUNNING",
+              "jobs": 1,
+              "oldest_s": 2.900768
+            }
+          ]
+        },
+        {
+          "rss_mib": 287.40234375,
+          "connections": 13,
+          "waiting_on_lock": 1,
+          "oldest_lock_wait_s": 4.41182,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 155.211244
+            },
+            {
+              "state": "PENDING",
+              "jobs": 9,
+              "oldest_s": 3.922665
+            },
+            {
+              "state": "RUNNING",
+              "jobs": 1,
+              "oldest_s": 3.922665
+            }
+          ]
+        },
+        {
+          "rss_mib": 295.1640625,
+          "connections": 13,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 3,
+              "oldest_s": 156.229376
+            },
+            {
+              "state": "PENDING",
+              "jobs": 9,
+              "oldest_s": 4.940797
+            }
+          ]
+        },
+        {
+          "rss_mib": 295.6875,
+          "connections": 13,
+          "waiting_on_lock": 4,
+          "oldest_lock_wait_s": 0.90982,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 3,
+              "oldest_s": 157.239793
+            },
+            {
+              "state": "PENDING",
+              "jobs": 9,
+              "oldest_s": 5.951214
+            }
+          ]
+        },
+        {
+          "rss_mib": 295.69140625,
+          "connections": 13,
+          "waiting_on_lock": 3,
+          "oldest_lock_wait_s": 1.923048,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 3,
+              "oldest_s": 158.254725
+            },
+            {
+              "state": "PENDING",
+              "jobs": 9,
+              "oldest_s": 6.966146
+            }
+          ]
+        },
+        {
+          "rss_mib": 295.6953125,
+          "connections": 13,
+          "waiting_on_lock": 2,
+          "oldest_lock_wait_s": 2.93213,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 3,
+              "oldest_s": 159.262872
+            },
+            {
+              "state": "PENDING",
+              "jobs": 9,
+              "oldest_s": 7.974293
+            }
+          ]
+        },
+        {
+          "rss_mib": 334.27734375,
+          "connections": 13,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 3,
+              "oldest_s": 160.572926
+            },
+            {
+              "state": "PENDING",
+              "jobs": 9,
+              "oldest_s": 9.284347
+            }
+          ]
+        },
+        {
+          "rss_mib": 344.30859375,
+          "connections": 13,
+          "waiting_on_lock": 0,
+          "oldest_lock_wait_s": 0,
+          "queue": [
+            {
+              "state": "DONE",
+              "jobs": 2,
+              "oldest_s": 161.802257
+            },
+            {
+              "state": "PENDING",
+              "jobs": 10,
+              "oldest_s": 1.229519
+            }
+          ]
+        }
+      ],
+      "ticks": [],
+      "commercial": [
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 5929.698300000004,
+          "bytes": 1279243
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 3360.8146000000124,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 4839.926500000016,
+          "bytes": 133
+        },
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 6428.609400000001,
+          "bytes": 4154
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 1903.8580999999976,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 5427.247900000002,
+          "bytes": 133
+        },
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 5727.770700000023,
+          "bytes": 1279243
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 5173.345899999986,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 2337.039699999994,
+          "bytes": 133
+        },
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 5728.285499999998,
+          "bytes": 5618
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 3808.717100000009,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 5758.828500000003,
+          "bytes": 133
+        },
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 5182.516399999993,
+          "bytes": 1279243
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 1668.919200000004,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 3476.8150000000023,
+          "bytes": 133
+        },
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 5495.200000000012,
+          "bytes": 8180
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 2253.9066000000166,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 5541.941500000015,
+          "bytes": 133
+        },
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 5190.901799999992,
+          "bytes": 1279243
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 812.0303000000131,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 2668.9570999999996,
+          "bytes": 133
+        },
+        {
+          "endpoint": "/v1/admin/devices/:device/locations/preview",
+          "ms": 5665.312600000005,
+          "bytes": 8180
+        },
+        {
+          "endpoint": "/v1/admin/catalog-map/sites",
+          "ms": 4498.90399999998,
+          "bytes": 32244
+        },
+        {
+          "endpoint": "/v1/admin/commercial-extra-visits",
+          "ms": 2170.204000000027,
+          "bytes": 133
+        }
+      ]
+    }
+  ],
+  "soak_telemetry": [
+    {
+      "elapsed_s": 0,
+      "node_cpu_ms": 313,
+      "scanned": 0,
+      "queued_contexts": 0,
+      "processed": 1,
+      "failed": 0,
+      "pending": 1,
+      "running": 0,
+      "done": 1,
+      "failed_terminal": 0,
+      "current_job_retries": 0,
+      "oldest_pending_s": 67.705905,
+      "scan_ms": 76.49139999999898,
+      "processing_ms": 3966.0021999999954,
+      "last_evaluation_ms": 3028.555,
+      "last_update_delay_s": 75.520364,
+      "backpressure": false,
+      "rss_mib": 77.2265625,
+      "connections": 13,
+      "waiting_on_lock": 2,
+      "oldest_lock_wait_s": 2.846918,
+      "queue": [
+        {
+          "state": "DONE",
+          "jobs": 1,
+          "oldest_s": 76.458725
+        },
+        {
+          "state": "PENDING",
+          "jobs": 1,
+          "oldest_s": 67.276134
+        }
+      ]
+    },
+    {
+      "elapsed_s": 9.061,
+      "node_cpu_ms": 156,
+      "scanned": 40,
+      "queued_contexts": 10,
+      "processed": 1,
+      "failed": 0,
+      "pending": 10,
+      "running": 0,
+      "done": 2,
+      "failed_terminal": 0,
+      "current_job_retries": 0,
+      "oldest_pending_s": 7.121065,
+      "scan_ms": 5317.531600000002,
+      "processing_ms": 1806.9042000000045,
+      "last_evaluation_ms": 653.7760000000001,
+      "last_update_delay_s": 78.708756,
+      "backpressure": false,
+      "rss_mib": 82.51953125,
+      "connections": 13,
+      "waiting_on_lock": 3,
+      "oldest_lock_wait_s": 2.315055,
+      "queue": [
+        {
+          "state": "DONE",
+          "jobs": 2,
+          "oldest_s": 88.601492
+        },
+        {
+          "state": "PENDING",
+          "jobs": 10,
+          "oldest_s": 7.124972
+        }
+      ]
+    },
+    {
+      "elapsed_s": 21.197,
+      "node_cpu_ms": 16,
+      "scanned": 40,
+      "queued_contexts": 10,
+      "processed": 0,
+      "failed": 0,
+      "pending": 10,
+      "running": 0,
+      "done": 2,
+      "failed_terminal": 0,
+      "current_job_retries": 0,
+      "oldest_pending_s": 14.15034,
+      "scan_ms": 2010.5997000000061,
+      "processing_ms": 7.701500000010128,
+      "last_evaluation_ms": 653.7760000000001,
+      "last_update_delay_s": 78.708756,
+      "backpressure": false,
+      "rss_mib": 191.14453125,
+      "connections": 13,
+      "waiting_on_lock": 3,
+      "oldest_lock_wait_s": 3.399859,
+      "queue": [
+        {
+          "state": "DONE",
+          "jobs": 2,
+          "oldest_s": 95.630479
+        },
+        {
+          "state": "PENDING",
+          "jobs": 10,
+          "oldest_s": 2.017458
+        }
+      ]
+    },
+    {
+      "elapsed_s": 28.224,
+      "node_cpu_ms": 0,
+      "scanned": 30,
+      "queued_contexts": 10,
+      "processed": 0,
+      "failed": 0,
+      "pending": 10,
+      "running": 0,
+      "done": 2,
+      "failed_terminal": 0,
+      "current_job_retries": 0,
+      "oldest_pending_s": 20.121669,
+      "scan_ms": 955.7033999999985,
+      "processing_ms": 6.680899999992107,
+      "last_evaluation_ms": 653.7760000000001,
+      "last_update_delay_s": 78.708756,
+      "backpressure": false,
+      "rss_mib": 293.0078125,
+      "connections": 13,
+      "waiting_on_lock": 3,
+      "oldest_lock_wait_s": 1.84147,
+      "queue": [
+        {
+          "state": "DONE",
+          "jobs": 2,
+          "oldest_s": 101.601325
+        },
+        {
+          "state": "PENDING",
+          "jobs": 10,
+          "oldest_s": 0.962699
+        }
+      ]
+    },
+    {
+      "elapsed_s": 34.197,
+      "node_cpu_ms": 0,
+      "scanned": 0,
+      "queued_contexts": 0,
+      "processed": 0,
+      "failed": 0,
+      "pending": 10,
+      "running": 0,
+      "done": 2,
+      "failed_terminal": 0,
+      "current_job_retries": 0,
+      "oldest_pending_s": 25.14176,
+      "scan_ms": 5.087299999999232,
+      "processing_ms": 4.055199999987963,
+      "last_evaluation_ms": 653.7760000000001,
+      "last_update_delay_s": 78.708756,
+      "backpressure": false,
+      "rss_mib": 316.96875,
+      "connections": 13,
+      "waiting_on_lock": 0,
+      "oldest_lock_wait_s": 0,
+      "queue": [
+        {
+          "state": "DONE",
+          "jobs": 2,
+          "oldest_s": 106.620456
+        },
+        {
+          "state": "PENDING",
+          "jobs": 10,
+          "oldest_s": 5.98183
+        }
+      ]
+    },
+    {
+      "elapsed_s": 39.218,
+      "node_cpu_ms": 15,
+      "scanned": 0,
+      "queued_contexts": 0,
+      "processed": 0,
+      "failed": 0,
+      "pending": 10,
+      "running": 0,
+      "done": 2,
+      "failed_terminal": 0,
+      "current_job_retries": 0,
+      "oldest_pending_s": 30.166261,
+      "scan_ms": 6.083200000008219,
+      "processing_ms": 7.340199999991455,
+      "last_evaluation_ms": 653.7760000000001,
+      "last_update_delay_s": 78.708756,
+      "backpressure": false,
+      "rss_mib": 316.9765625,
+      "connections": 13,
+      "waiting_on_lock": 0,
+      "oldest_lock_wait_s": 0,
+      "queue": [
+        {
+          "state": "DONE",
+          "jobs": 2,
+          "oldest_s": 111.647283
+        },
+        {
+          "state": "PENDING",
+          "jobs": 10,
+          "oldest_s": 11.008657
+        }
+      ]
+    },
+    {
+      "elapsed_s": 44.245,
+      "node_cpu_ms": 16,
+      "scanned": 0,
+      "queued_contexts": 0,
+      "processed": 0,
+      "failed": 0,
+      "pending": 10,
+      "running": 0,
+      "done": 2,
+      "failed_terminal": 0,
+      "current_job_retries": 0,
+      "oldest_pending_s": 35.219831,
+      "scan_ms": 18.21360000000277,
+      "processing_ms": 22.5399000000034,
+      "last_evaluation_ms": 653.7760000000001,
+      "last_update_delay_s": 78.708756,
+      "backpressure": false,
+      "rss_mib": 75.67578125,
+      "connections": 1,
+      "waiting_on_lock": 0,
+      "oldest_lock_wait_s": 0,
+      "queue": [
+        {
+          "state": "DONE",
+          "jobs": 2,
+          "oldest_s": 116.70773
+        },
+        {
+          "state": "PENDING",
+          "jobs": 10,
+          "oldest_s": 16.069104
+        }
+      ]
+    },
+    {
+      "elapsed_s": 49.31,
+      "node_cpu_ms": 16,
+      "scanned": 0,
+      "queued_contexts": 0,
+      "processed": 0,
+      "failed": 0,
+      "pending": 10,
+      "running": 0,
+      "done": 2,
+      "failed_terminal": 0,
+      "current_job_retries": 0,
+      "oldest_pending_s": 40.265633,
+      "scan_ms": 13.568500000008498,
+      "processing_ms": 5.891400000007707,
+      "last_evaluation_ms": 653.7760000000001,
+      "last_update_delay_s": 78.708756,
+      "backpressure": false,
+      "rss_mib": 75.71484375,
+      "connections": 1,
+      "waiting_on_lock": 0,
+      "oldest_lock_wait_s": 0,
+      "queue": [
+        {
+          "state": "DONE",
+          "jobs": 2,
+          "oldest_s": 121.744871
+        },
+        {
+          "state": "PENDING",
+          "jobs": 10,
+          "oldest_s": 21.106245
+        }
+      ]
+    },
+    {
+      "elapsed_s": 54.341,
+      "node_cpu_ms": 15,
+      "scanned": 0,
+      "queued_contexts": 0,
+      "processed": 0,
+      "failed": 0,
+      "pending": 10,
+      "running": 0,
+      "done": 2,
+      "failed_terminal": 0,
+      "current_job_retries": 0,
+      "oldest_pending_s": 45.292249,
+      "scan_ms": 7.695999999996275,
+      "processing_ms": 9.790500000002794,
+      "last_evaluation_ms": 653.7760000000001,
+      "last_update_delay_s": 78.708756,
+      "backpressure": false,
+      "rss_mib": 75.86328125,
+      "connections": 1,
+      "waiting_on_lock": 0,
+      "oldest_lock_wait_s": 0,
+      "queue": [
+        {
+          "state": "DONE",
+          "jobs": 2,
+          "oldest_s": 126.775762
+        },
+        {
+          "state": "PENDING",
+          "jobs": 10,
+          "oldest_s": 26.137136
+        }
+      ]
+    },
+    {
+      "elapsed_s": 59.375,
+      "node_cpu_ms": 16,
+      "scanned": 0,
+      "queued_contexts": 0,
+      "processed": 0,
+      "failed": 0,
+      "pending": 10,
+      "running": 0,
+      "done": 2,
+      "failed_terminal": 0,
+      "current_job_retries": 0,
+      "oldest_pending_s": 50.326396,
+      "scan_ms": 8.721300000004703,
+      "processing_ms": 8.650899999993271,
+      "last_evaluation_ms": 653.7760000000001,
+      "last_update_delay_s": 78.708756,
+      "backpressure": false,
+      "rss_mib": 76.01953125,
+      "connections": 1,
+      "waiting_on_lock": 0,
+      "oldest_lock_wait_s": 0,
+      "queue": [
+        {
+          "state": "DONE",
+          "jobs": 2,
+          "oldest_s": 131.807922
+        },
+        {
+          "state": "PENDING",
+          "jobs": 10,
+          "oldest_s": 31.169296
+        }
+      ]
+    },
+    {
+      "elapsed_s": 64.409,
+      "node_cpu_ms": 15,
+      "scanned": 0,
+      "queued_contexts": 0,
+      "processed": 0,
+      "failed": 0,
+      "pending": 10,
+      "running": 0,
+      "done": 2,
+      "failed_terminal": 0,
+      "current_job_retries": 0,
+      "oldest_pending_s": 55.354695,
+      "scan_ms": 6.131400000012945,
+      "processing_ms": 4.93049999998766,
+      "last_evaluation_ms": 653.7760000000001,
+      "last_update_delay_s": 78.708756,
+      "backpressure": false,
+      "rss_mib": 77.15234375,
+      "connections": 1,
+      "waiting_on_lock": 0,
+      "oldest_lock_wait_s": 0,
+      "queue": [
+        {
+          "state": "DONE",
+          "jobs": 2,
+          "oldest_s": 136.833592
+        },
+        {
+          "state": "PENDING",
+          "jobs": 10,
+          "oldest_s": 36.194966
+        }
+      ]
+    },
+    {
+      "elapsed_s": 69.438,
+      "node_cpu_ms": 1453,
+      "scanned": 0,
+      "queued_contexts": 0,
+      "processed": 1,
+      "failed": 0,
+      "pending": 9,
+      "running": 0,
+      "done": 3,
+      "failed_terminal": 0,
+      "current_job_retries": 0,
+      "oldest_pending_s": 64.790273,
+      "scan_ms": 6.081900000019232,
+      "processing_ms": 4411.241399999999,
+      "last_evaluation_ms": 3527.044,
+      "last_update_delay_s": 63.908425,
+      "backpressure": false,
+      "rss_mib": 190.29296875,
+      "connections": 13,
+      "waiting_on_lock": 4,
+      "oldest_lock_wait_s": 1.549863,
+      "queue": [
+        {
+          "state": "DONE",
+          "jobs": 3,
+          "oldest_s": 146.270329
+        },
+        {
+          "state": "PENDING",
+          "jobs": 9,
+          "oldest_s": 45.631703
+        }
+      ]
+    },
+    {
+      "elapsed_s": 78.874,
+      "node_cpu_ms": 843,
+      "scanned": 80,
+      "queued_contexts": 10,
+      "processed": 1,
+      "failed": 0,
+      "pending": 9,
+      "running": 0,
+      "done": 3,
+      "failed_terminal": 0,
+      "current_job_retries": 0,
+      "oldest_pending_s": 73.882773,
+      "scan_ms": 562.4292000000132,
+      "processing_ms": 3514.3793000000005,
+      "last_evaluation_ms": 2337.141,
+      "last_update_delay_s": 72.711664,
+      "backpressure": false,
+      "rss_mib": 287.55859375,
+      "connections": 13,
+      "waiting_on_lock": 0,
+      "oldest_lock_wait_s": 0,
+      "queue": [
+        {
+          "state": "DONE",
+          "jobs": 3,
+          "oldest_s": 155.365681
+        },
+        {
+          "state": "PENDING",
+          "jobs": 9,
+          "oldest_s": 4.077102
+        }
+      ]
+    }
+  ],
+  "cumulativeEvents": 220,
+  "samples_note": "p95 shown from n>=20. Same four waves per pair. Short comparisons use a 1 s worker debounce to create overlap. Resource samples combine API, load generator and worker Node CPU."
+}

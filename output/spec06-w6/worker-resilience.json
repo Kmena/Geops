@@ -1,0 +1,29 @@
+{
+  "process_killed": [
+    "after_claim",
+    "before_commit",
+    "after_result"
+  ],
+  "postgres_restart": true,
+  "expired_lease_recovered": true,
+  "duplicate_revisions": 0,
+  "saturation_backpressure": true,
+  "retry_budget_reset": true,
+  "observed_tick": {
+    "scanned": 0,
+    "queued_contexts": 0,
+    "processed": 0,
+    "failed": 0,
+    "pending": 0,
+    "running": 0,
+    "done": 1,
+    "failed_terminal": 0,
+    "current_job_retries": 0,
+    "oldest_pending_s": 0,
+    "scan_ms": 8.35129999999981,
+    "processing_ms": 8.634399999999914,
+    "last_evaluation_ms": 2534.1040000000003,
+    "last_update_delay_s": 402.985493,
+    "backpressure": false
+  }
+}
