@@ -6,6 +6,9 @@ const layers: Array<{ key: keyof TrackLayerVisibility; label: string }> = [
   { key: 'direction', label: 'Dirección' },
   { key: 'endpoints', label: 'Inicio y final' },
   { key: 'latest', label: 'Última posición' },
+  { key: 'clients', label: 'Clientes y sedes' },
+  { key: 'geozones', label: 'Geozonas autorizadas' },
+  { key: 'names', label: 'Nombres de clientes' },
 ];
 
 export function GpsMapControls({
@@ -19,6 +22,7 @@ export function GpsMapControls({
   onFollow,
   hasPositions,
   fullscreen,
+  commercialStatus,
 }: {
   visibility: TrackLayerVisibility;
   onToggle: (key: keyof TrackLayerVisibility) => void;
@@ -30,6 +34,7 @@ export function GpsMapControls({
   onFollow: () => void;
   hasPositions: boolean;
   fullscreen: boolean;
+  commercialStatus?: 'loading' | 'ready' | 'empty' | 'forbidden' | 'error';
 }) {
   return (
     <div className="gps-map-toolbar">
@@ -53,7 +58,17 @@ export function GpsMapControls({
         <div className="gps-map-layers-panel">
           {layers.map(({ key, label }) => (
             <label key={key}>
-              <input type="checkbox" checked={visibility[key]} onChange={() => onToggle(key)} />
+              <input
+                type="checkbox"
+                checked={visibility[key]}
+                onChange={() => onToggle(key)}
+                disabled={
+                  ['clients', 'geozones', 'names'].includes(key) &&
+                  (!commercialStatus ||
+                    commercialStatus === 'forbidden' ||
+                    commercialStatus === 'error')
+                }
+              />
               <span>{label}</span>
             </label>
           ))}
@@ -70,10 +85,12 @@ export function GpsMapLegend({
   historical,
   hasGaps,
   visibility,
+  commercialAvailable,
 }: {
   historical: boolean;
   hasGaps: boolean;
   visibility: TrackLayerVisibility;
+  commercialAvailable?: boolean;
 }) {
   return (
     <fieldset className="gps-map-legend">
@@ -91,6 +108,11 @@ export function GpsMapLegend({
       {visibility.endpoints && (
         <span>
           <i className="gps-legend-start" /> Inicio
+        </span>
+      )}
+      {commercialAvailable && visibility.clients && (
+        <span>
+          <i className="gps-legend-client" /> Cliente / sede
         </span>
       )}
       {(historical ? visibility.endpoints : visibility.latest) && (

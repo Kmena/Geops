@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ApiClientError } from '../api/client.js';
 import { useAuth } from '../auth.js';
 import { GpsMap } from './GpsMap.js';
+import { useCommercialCatalog } from './useCommercialCatalog.js';
 import { projectTrack } from './track-projection.js';
 import { gpsReadErrorMessage, loadGpsPositions } from './load.js';
 import {
@@ -110,6 +111,7 @@ function sessionName(
 }
 export function GpsDeviceWorkspace() {
   const { profile } = useAuth();
+  const commercial = useCommercialCatalog(profile?.id);
   const [capabilities, setCapabilities] = useState<string[] | null>(null);
   const [tenantIds, setTenantIds] = useState<string[]>([]);
   const [devices, setDevices] = useState<RemoteGpsDevice[]>([]);
@@ -178,6 +180,10 @@ export function GpsDeviceWorkspace() {
   const selectedPosition = positions.find((item) => item.event_id === selectedPoint) ?? latest;
   const track = useMemo(() => projectTrack(positions), [positions]);
   const mapContextKey = `${selected}|${preset}|${zone}|${filterSession}|${customPeriod?.from ?? ''}|${customPeriod?.to ?? ''}`;
+  useEffect(() => {
+    void mapContextKey;
+    commercial.setSelectedId(null);
+  }, [mapContextKey, commercial.setSelectedId]);
   const historicalMap =
     preset === 'yesterday' ||
     (preset === 'custom' &&
@@ -843,6 +849,16 @@ export function GpsDeviceWorkspace() {
                 historical={historicalMap}
                 contextKey={mapContextKey}
                 userKey={profile?.id ?? ''}
+                commercial={{
+                  status: commercial.status,
+                  sites: commercial.catalog.sites,
+                  selectedId: commercial.selectedId,
+                  onSelect: (siteId) => {
+                    void commercial.selectSite(siteId);
+                  },
+                  onClose: () => commercial.setSelectedId(null),
+                  detailError: commercial.detailError,
+                }}
               />
               {visible && !positions.length && !positionLoading && !positionError && (
                 <p>

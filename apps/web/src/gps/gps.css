@@ -1707,6 +1707,131 @@
 .gps-legend-latest {
   background: #b5412c;
 }
+.gps-legend-client {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  outline: 1px solid #35465a;
+  border-radius: 3px;
+  background: #35465a;
+  transform: rotate(45deg);
+}
+.gps-map-frame {
+  --map-client-unknown: #35465a;
+  --map-client-zone: #7350a9;
+  position: relative;
+}
+.gps-commercial-pin {
+  background: transparent;
+  border: 0;
+}
+.gps-commercial-pin-core {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 3px solid #fff;
+  border-radius: 8px;
+  background: var(--map-client-unknown);
+  box-shadow: 0 1px 6px #152b3a99;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+}
+.gps-commercial-pin.is-cluster .gps-commercial-pin-core {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 13px;
+}
+.gps-commercial-pin.is-selected .gps-commercial-pin-core,
+.gps-commercial-pin:hover .gps-commercial-pin-core,
+.gps-commercial-pin:focus .gps-commercial-pin-core {
+  outline: 3px solid #f5bd57;
+  outline-offset: 2px;
+  transform: scale(1.1);
+}
+.gps-commercial-pin-name {
+  position: absolute;
+  top: 32px;
+  left: 50%;
+  width: max-content;
+  max-width: 180px;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid #97abb6;
+  border-radius: 4px;
+  background: #fff;
+  color: #152c3d;
+  font-size: 11px;
+  font-weight: 700;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 2px 7px #152b3a44;
+}
+.gps-commercial-card {
+  position: absolute;
+  z-index: 510;
+  top: 5.8rem;
+  right: 0.9rem;
+  width: min(300px, calc(100% - 1.8rem));
+  max-height: min(420px, 60vh);
+  overflow: auto;
+  padding: 0.8rem;
+  border: 1px solid #b6c8cf;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 24px #102c4433;
+  font-size: 0.85rem;
+}
+.gps-commercial-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 0.5rem;
+}
+.gps-commercial-card-head strong {
+  color: #17394b;
+  font-size: 1rem;
+}
+.gps-commercial-card button {
+  min-height: 32px;
+  border: 1px solid #b6c8cf;
+  border-radius: 5px;
+  background: #fff;
+  color: #174d61;
+  cursor: pointer;
+}
+.gps-commercial-card ul {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+}
+.gps-commercial-card li + li {
+  border-top: 1px solid #e3ebef;
+}
+.gps-commercial-card li button {
+  width: 100%;
+  text-align: left;
+  border: 0;
+}
+.gps-commercial-notice {
+  margin: 0;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid #d5e0e6;
+  border-radius: 5px;
+  background: #f6f9fa;
+  color: #415b68;
+  font-size: 0.8rem;
+}
+@media (max-width: 640px) {
+  .gps-commercial-card {
+    top: auto;
+    bottom: 4.5rem;
+    max-height: 38vh;
+  }
+}
 .gps-map-frame:fullscreen {
   padding: 1rem;
   background: #f4f8fa;

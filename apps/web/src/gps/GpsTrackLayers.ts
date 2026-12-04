@@ -25,7 +25,11 @@ export interface TrackLayerVisibility {
   direction: boolean;
   endpoints: boolean;
   latest: boolean;
+  clients: boolean;
+  geozones: boolean;
+  names: boolean;
 }
+export type GpsLayerVisibility = Pick<TrackLayerVisibility, 'track' | 'points' | 'direction' | 'endpoints' | 'latest'>;
 
 export function createGpsTrackLayers(L: typeof Leaflet, map: Leaflet.Map): GpsTrackLayers {
   const route = L.layerGroup().addTo(map);
@@ -152,7 +156,7 @@ export function syncGpsTrackLayers(
   map: Leaflet.Map,
   layers: GpsTrackLayers,
   projection: TrackProjection,
-  visibility: TrackLayerVisibility,
+  visibility: GpsLayerVisibility,
   historical: boolean,
   zone: string,
   selectedId: string | null,

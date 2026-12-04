@@ -7,9 +7,17 @@ import {
   syncGpsTrackLayers,
   type GpsTrackLayers,
   type TrackLayerVisibility,
+  type GpsLayerVisibility,
 } from './GpsTrackLayers.js';
 import { projectTrack, visualFreshness } from './track-projection.js';
 import { GpsMapControls, GpsMapLegend } from './GpsMapControls.js';
+import {
+  createCommercialMapLayers,
+  syncCommercialMapLayers,
+  type CommercialMapLayers,
+} from './CommercialMapLayers.js';
+import type { CommercialSite } from './commercial-model.js';
+import type { CommercialCatalogStatus } from './useCommercialCatalog.js';
 import {
   clearMapPreferences,
   DEFAULT_MAP_LAYERS,
@@ -28,6 +36,7 @@ export function GpsMap({
   historical = false,
   contextKey = 'default',
   userKey,
+  commercial,
 }: {
   positions: RemotePosition[];
   selectedId: string | null;
@@ -36,11 +45,20 @@ export function GpsMap({
   historical?: boolean;
   contextKey?: string;
   userKey?: string;
+  commercial?: {
+    status: CommercialCatalogStatus;
+    sites: CommercialSite[];
+    selectedId: string | null;
+    onSelect: (siteId: string) => void;
+    onClose: () => void;
+    detailError?: boolean;
+  };
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
   const layers = useRef<GpsTrackLayers | null>(null);
+  const commercialLayers = useRef<CommercialMapLayers | null>(null);
   const tiles = useRef<Leaflet.TileLayer | null>(null);
   const engine = useRef<typeof Leaflet | null>(null);
   const fittedContext = useRef('');
@@ -49,10 +67,32 @@ export function GpsMap({
   const [online, setOnline] = useState(() => navigator.onLine);
   const [generation, setGeneration] = useState(0);
   const [zoomRevision, setZoomRevision] = useState(0);
+  const [viewRevision, setViewRevision] = useState(0);
+  const [cluster, setCluster] = useState<{
+    sites: CommercialSite[];
+    latitude: number;
+    longitude: number;
+  } | null>(null);
   const [clock, setClock] = useState(() => Date.now());
   const [visible, setVisible] = useState(() => typeof IntersectionObserver === 'undefined');
   const [visibility, setVisibility] = useState<TrackLayerVisibility>(() =>
     readMapPreferences(userKey),
+  );
+  const gpsVisibility = useMemo<GpsLayerVisibility>(
+    () => ({
+      track: visibility.track,
+      points: visibility.points,
+      direction: visibility.direction,
+      endpoints: visibility.endpoints,
+      latest: visibility.latest,
+    }),
+    [
+      visibility.track,
+      visibility.points,
+      visibility.direction,
+      visibility.endpoints,
+      visibility.latest,
+    ],
   );
   const [follow, setFollow] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -60,12 +100,15 @@ export function GpsMap({
   const data = useMemo(() => projectTrack(positions), [positions]);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onCommercialSelectRef = useRef(commercial?.onSelect);
+  onCommercialSelectRef.current = commercial?.onSelect;
 
   useEffect(() => setVisibility(readMapPreferences(userKey)), [userKey]);
   useEffect(() => {
     void contextKey;
     setFollow(false);
     previousEnd.current = null;
+    setCluster(null);
   }, [contextKey]);
   useEffect(() => {
     const update = () => setFullscreen(document.fullscreenElement === frame.current);
@@ -111,6 +154,7 @@ export function GpsMap({
           .zoom({ position: 'topleft', zoomInTitle: 'Acercar mapa', zoomOutTitle: 'Alejar mapa' })
           .addTo(instance);
         layers.current = createGpsTrackLayers(L, instance);
+        commercialLayers.current = createCommercialMapLayers(L, instance);
         if (configuredTiles) {
           tiles.current = L.tileLayer(configuredTiles, {
             maxZoom: 18,
@@ -128,6 +172,7 @@ export function GpsMap({
             });
         }
         instance.on('zoomend', () => setZoomRevision((value) => value + 1));
+        instance.on('moveend', () => setViewRevision((value) => value + 1));
         instance.on('dragstart', () => setFollow(false));
         if (typeof ResizeObserver !== 'undefined') {
           resize = new ResizeObserver(() => instance?.invalidateSize());
@@ -145,6 +190,7 @@ export function GpsMap({
       instance?.remove();
       map.current = null;
       layers.current = null;
+      commercialLayers.current = null;
       tiles.current = null;
       engine.current = null;
       fittedContext.current = '';
@@ -180,7 +226,7 @@ export function GpsMap({
       instance,
       layers.current,
       data,
-      visibility,
+      gpsVisibility,
       historical,
       zone,
       selectedId,
@@ -195,12 +241,27 @@ export function GpsMap({
     generation,
     zoomRevision,
     selectedId,
-    visibility,
+    gpsVisibility,
     historical,
     zone,
     contextKey,
     follow,
   ]);
+
+  useEffect(() => {
+    if (!generation || !engine.current || !map.current || !commercialLayers.current) return;
+    syncCommercialMapLayers(
+      engine.current,
+      map.current,
+      commercialLayers.current,
+      commercial?.sites ?? [],
+      commercial?.selectedId ?? null,
+      visibility,
+      (id) => onCommercialSelectRef.current?.(id),
+      (sites, latitude, longitude) => setCluster({ sites, latitude, longitude }),
+    );
+    void viewRevision;
+  }, [generation, viewRevision, commercial?.sites, commercial?.selectedId, visibility]);
 
   function toggleLayer(key: keyof TrackLayerVisibility) {
     setVisibility((current) => {
@@ -248,6 +309,9 @@ export function GpsMap({
       : age < 3600
         ? `${Math.floor(age / 60)} min`
         : `${Math.floor(age / 3600)} h`;
+  const selectedCommercial = commercial?.sites.find(
+    (site) => site.siteId === commercial.selectedId,
+  );
   return (
     <div className="gps-map-frame" ref={frame}>
       <GpsMapControls
@@ -261,6 +325,7 @@ export function GpsMap({
         onFollow={toggleFollow}
         hasPositions={data.ordered.length > 0}
         fullscreen={fullscreen}
+        {...(commercial ? { commercialStatus: commercial.status } : {})}
       />
       <div className="gps-map-shell">
         <section
@@ -269,10 +334,82 @@ export function GpsMap({
           aria-label="Mapa de recorrido GPS. La tabla siguiente permite consultar cada posición con teclado."
         />
       </div>
+      {cluster && (
+        <aside className="gps-commercial-card" aria-label="Establecimientos agrupados">
+          <div className="gps-commercial-card-head">
+            <strong>{cluster.sites.length} establecimientos</strong>
+            <button type="button" onClick={() => setCluster(null)} aria-label="Cerrar agrupación">
+              ×
+            </button>
+          </div>
+          <p>Selecciona una sede o amplía el mapa para separarlas.</p>
+          <button
+            type="button"
+            onClick={() =>
+              map.current?.setView(
+                [cluster.latitude, cluster.longitude],
+                Math.min(18, (map.current?.getZoom() ?? 12) + 2),
+              )
+            }
+          >
+            Acercar agrupación
+          </button>
+          <ul>
+            {cluster.sites.slice(0, 30).map((site) => (
+              <li key={site.siteId}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onCommercialSelectRef.current?.(site.siteId);
+                    setCluster(null);
+                  }}
+                >
+                  {site.clientName}
+                  {site.siteName ? ` · ${site.siteName}` : ''}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {cluster.sites.length > 30 && <p>Amplía para consultar las demás sedes.</p>}
+        </aside>
+      )}
+      {selectedCommercial && !cluster && (
+        <aside className="gps-commercial-card" aria-label="Detalle de establecimiento">
+          <div className="gps-commercial-card-head">
+            <strong>{selectedCommercial.clientName}</strong>
+            <button type="button" onClick={commercial?.onClose} aria-label="Cerrar detalle">
+              ×
+            </button>
+          </div>
+          <p>
+            {selectedCommercial.siteName || 'Sede del catálogo'} · código{' '}
+            {selectedCommercial.siteCode || selectedCommercial.clientCode}
+          </p>
+          <p>
+            Geozona:{' '}
+            {selectedCommercial.zone
+              ? `radio ${selectedCommercial.zone.radiusM} m · revisión ${selectedCommercial.zone.revision}`
+              : 'No disponible'}
+          </p>
+          {commercial?.detailError && <p role="alert">No se pudo cargar el detalle de la sede.</p>}
+        </aside>
+      )}
+      {commercial && commercial.status !== 'ready' && (
+        <p className="gps-commercial-notice" role="status">
+          {commercial.status === 'loading'
+            ? 'Cargando catálogo comercial…'
+            : commercial.status === 'forbidden'
+              ? 'Sin permiso para consultar clientes y sedes.'
+              : commercial.status === 'empty'
+                ? 'No hay clientes con sede disponible en el catálogo.'
+                : 'No se pudo cargar el catálogo comercial.'}
+        </p>
+      )}
       <GpsMapLegend
         historical={historical}
         hasGaps={data.temporalGaps.length > 0}
         visibility={visibility}
+        commercialAvailable={commercial?.status === 'ready'}
       />
       {controlError && (
         <p className="gps-map-overlay" role="alert">
