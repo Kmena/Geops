@@ -1,12 +1,17 @@
 import type * as Leaflet from 'leaflet';
 import { clusterCommercialSites } from './commercial-clusters.js';
 import type { CommercialSite } from './commercial-model.js';
+import type { ComplianceVisit } from '../api/client.js';
+import type { CommercialMapSite, CommercialVisualState } from './commercial-visit.js';
 
 type MarkerEntry = { marker: Leaflet.Marker; signature: string };
 export interface CommercialMapLayers {
   pins: Leaflet.LayerGroup;
   zones: Leaflet.LayerGroup;
+  plan: Leaflet.LayerGroup;
   markers: Map<string, MarkerEntry>;
+  planLine: Leaflet.Polyline | null;
+  planSignature: string;
 }
 
 export function createCommercialMapLayers(
@@ -16,15 +21,30 @@ export function createCommercialMapLayers(
   return {
     pins: L.layerGroup().addTo(map),
     zones: L.layerGroup().addTo(map),
+    plan: L.layerGroup().addTo(map),
     markers: new Map(),
+    planLine: null,
+    planSignature: '',
   };
 }
+
+const glyphs: Record<CommercialVisualState, string> = {
+  VERIFIED: '✓',
+  PENDING: '◷',
+  MISSED: '!',
+  NOT_ASSIGNED: '◇',
+  OFF_ROUTE_VERIFIED: '✓',
+  UNVERIFIABLE: '?',
+  UNKNOWN: '◆',
+};
 
 function pinIcon(
   L: typeof Leaflet,
   count: number,
   selected: boolean,
   showName: string,
+  state: CommercialVisualState,
+  assigned: boolean,
 ): Leaflet.DivIcon {
   const cluster = count > 1;
   const safeName = showName
@@ -33,8 +53,8 @@ function pinIcon(
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
   return L.divIcon({
-    className: `gps-commercial-pin${cluster ? ' is-cluster' : ''}${selected ? ' is-selected' : ''}`,
-    html: `<span class="gps-commercial-pin-core" aria-hidden="true">${cluster ? count : '◆'}</span>${safeName ? `<span class="gps-commercial-pin-name">${safeName}</span>` : ''}`,
+    className: `gps-commercial-pin is-${state.toLowerCase().replaceAll('_', '-')}${cluster ? ' is-cluster' : ''}${selected ? ' is-selected' : ''}${assigned ? ' is-assigned' : ' is-unassigned'}`,
+    html: `<span class="gps-commercial-pin-core" aria-hidden="true">${cluster ? count : glyphs[state]}</span>${safeName ? `<span class="gps-commercial-pin-name">${safeName}</span>` : ''}`,
     iconSize: [cluster ? 36 : 28, cluster ? 36 : 28],
     iconAnchor: [cluster ? 18 : 14, cluster ? 18 : 14],
   });
@@ -44,9 +64,10 @@ export function syncCommercialMapLayers(
   L: typeof Leaflet,
   map: Leaflet.Map,
   layers: CommercialMapLayers,
-  sites: CommercialSite[],
+  sites: CommercialMapSite[],
   selectedId: string | null,
-  visible: { clients: boolean; geozones: boolean; names: boolean },
+  visible: { clients: boolean; geozones: boolean; names: boolean; planned: boolean },
+  routeVisits: ComplianceVisit[],
   onSelect: (siteId: string) => void,
   onCluster: (sites: CommercialSite[], latitude: number, longitude: number) => void,
 ): void {
@@ -69,23 +90,25 @@ export function syncCommercialMapLayers(
     const key = only ? `site:${only.siteId}` : `cluster:${cluster.key}`;
     const selected = only?.siteId === selectedId;
     const name = only && visible.names ? only.clientName : '';
-    const signature = `${cluster.sites.map((site) => site.siteId).join('|')}|${selected}|${name}`;
+    const state = (only as CommercialMapSite | null)?.visualState ?? 'UNKNOWN';
+    const assigned = (only as CommercialMapSite | null)?.assigned ?? false;
+    const signature = `${cluster.sites.map((site) => `${site.siteId}:${(site as CommercialMapSite).visualState}`).join('|')}|${selected}|${name}|${assigned}`;
     seen.add(key);
     const existing = layers.markers.get(key);
     if (existing) {
       existing.marker.setLatLng([cluster.latitude, cluster.longitude]);
       if (existing.signature !== signature) {
-        existing.marker.setIcon(pinIcon(L, cluster.sites.length, selected, name));
+        existing.marker.setIcon(pinIcon(L, cluster.sites.length, selected, name, state, assigned));
         existing.signature = signature;
       }
     } else {
       const marker = L.marker([cluster.latitude, cluster.longitude], {
-        icon: pinIcon(L, cluster.sites.length, selected, name),
+        icon: pinIcon(L, cluster.sites.length, selected, name, state, assigned),
         keyboard: true,
         title: only
           ? `${only.clientName}${only.siteName ? ` · ${only.siteName}` : ''}`
           : `${cluster.sites.length} establecimientos. Seleccionar para ampliar o elegir sede`,
-        zIndexOffset: selected ? 1000 : 0,
+        zIndexOffset: selected ? 1000 : assigned ? 300 : 0,
       }).addTo(layers.pins);
       layers.markers.set(key, { marker, signature });
     }
@@ -114,5 +137,33 @@ export function syncCommercialMapLayers(
       dashArray: site.zone.source === 'visit' ? '6 5' : undefined,
       interactive: false,
     }).addTo(layers.zones);
+  }
+
+  if (visible.planned && !map.hasLayer(layers.plan)) layers.plan.addTo(map);
+  if (!visible.planned && map.hasLayer(layers.plan)) map.removeLayer(layers.plan);
+  const ordered = routeVisits.filter(
+    (visit) => Number.isFinite(visit.latitude) && Number.isFinite(visit.longitude),
+  );
+  const signature = ordered
+    .map((visit) => `${visit.stop_id}:${visit.latitude}:${visit.longitude}`)
+    .join('|');
+  if (signature !== layers.planSignature) {
+    layers.planSignature = signature;
+    if (layers.planLine) layers.plan.removeLayer(layers.planLine);
+    layers.planLine =
+      ordered.length > 1
+        ? L.polyline(
+            ordered.map((visit) => [visit.latitude, visit.longitude]),
+            {
+              color: '#6845a2',
+              weight: 4,
+              opacity: 0.9,
+              dashArray: '9 8',
+              lineCap: 'round',
+              className: 'gps-planned-route',
+              interactive: false,
+            },
+          ).addTo(layers.plan)
+        : null;
   }
 }

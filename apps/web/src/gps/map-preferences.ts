@@ -9,6 +9,7 @@ export const DEFAULT_MAP_LAYERS: TrackLayerVisibility = {
   clients: true,
   geozones: false,
   names: false,
+  planned: true,
 };
 
 const VERSION = 1;

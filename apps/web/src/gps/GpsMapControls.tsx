@@ -9,6 +9,7 @@ const layers: Array<{ key: keyof TrackLayerVisibility; label: string }> = [
   { key: 'clients', label: 'Clientes y sedes' },
   { key: 'geozones', label: 'Geozonas autorizadas' },
   { key: 'names', label: 'Nombres de clientes' },
+  { key: 'planned', label: 'Ruta planificada' },
 ];
 
 export function GpsMapControls({
@@ -63,7 +64,7 @@ export function GpsMapControls({
                 checked={visibility[key]}
                 onChange={() => onToggle(key)}
                 disabled={
-                  ['clients', 'geozones', 'names'].includes(key) &&
+                  ['clients', 'geozones', 'names', 'planned'].includes(key) &&
                   (!commercialStatus ||
                     commercialStatus === 'forbidden' ||
                     commercialStatus === 'error')
@@ -86,11 +87,13 @@ export function GpsMapLegend({
   hasGaps,
   visibility,
   commercialAvailable,
+  hasPlannedRoute,
 }: {
   historical: boolean;
   hasGaps: boolean;
   visibility: TrackLayerVisibility;
   commercialAvailable?: boolean;
+  hasPlannedRoute?: boolean;
 }) {
   return (
     <fieldset className="gps-map-legend">
@@ -113,6 +116,11 @@ export function GpsMapLegend({
       {commercialAvailable && visibility.clients && (
         <span>
           <i className="gps-legend-client" /> Cliente / sede
+        </span>
+      )}
+      {hasPlannedRoute && visibility.planned && (
+        <span>
+          <i className="gps-legend-plan" /> Conexión esquemática entre paradas
         </span>
       )}
       {(historical ? visibility.endpoints : visibility.latest) && (

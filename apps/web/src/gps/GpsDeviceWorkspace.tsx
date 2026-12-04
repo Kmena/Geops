@@ -4,6 +4,8 @@ import { ApiClientError } from '../api/client.js';
 import { useAuth } from '../auth.js';
 import { GpsMap } from './GpsMap.js';
 import { useCommercialCatalog } from './useCommercialCatalog.js';
+import { useCommercialContext } from './useCommercialContext.js';
+import { projectCommercialMapSites } from './commercial-visit.js';
 import { projectTrack } from './track-projection.js';
 import { gpsReadErrorMessage, loadGpsPositions } from './load.js';
 import {
@@ -175,6 +177,25 @@ export function GpsDeviceWorkspace() {
   const canContinuity = canRead && canSessions && tenantIds.length > 0;
   const queryKey = `${selected}|${preset}|${zone}|${filterSession}|${customPeriod?.from ?? ''}|${customPeriod?.to ?? ''}|${refreshToken}`;
   const visible = result?.key === queryKey ? result : null;
+  const commercialContext = useCommercialContext(
+    profile?.id,
+    selected,
+    visible?.period ?? null,
+    zone,
+  );
+  const commercialSites = useMemo(
+    () =>
+      projectCommercialMapSites(
+        commercial.catalog.sites,
+        commercialContext.selectedVisits,
+        commercialContext.selectedAssignmentId !== null,
+      ),
+    [
+      commercial.catalog.sites,
+      commercialContext.selectedVisits,
+      commercialContext.selectedAssignmentId,
+    ],
+  );
   const positions = useMemo(() => sortAndDedupe(visible?.items ?? []), [visible]);
   const latest = positions.at(-1);
   const selectedPosition = positions.find((item) => item.event_id === selectedPoint) ?? latest;
@@ -850,14 +871,19 @@ export function GpsDeviceWorkspace() {
                 contextKey={mapContextKey}
                 userKey={profile?.id ?? ''}
                 commercial={{
-                  status: commercial.status,
-                  sites: commercial.catalog.sites,
+                  status: commercialSites.length ? 'ready' : commercial.status,
+                  sites: commercialSites,
                   selectedId: commercial.selectedId,
                   onSelect: (siteId) => {
                     void commercial.selectSite(siteId);
                   },
                   onClose: () => commercial.setSelectedId(null),
                   detailError: commercial.detailError,
+                  contextStatus: commercialContext.status,
+                  routes: commercialContext.routes,
+                  selectedAssignmentId: commercialContext.selectedAssignmentId,
+                  onRouteSelect: commercialContext.setSelectedAssignmentId,
+                  routeVisits: commercialContext.selectedVisits,
                 }}
               />
               {visible && !positions.length && !positionLoading && !positionError && (

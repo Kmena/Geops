@@ -17,6 +17,14 @@ import {
   type CommercialMapLayers,
 } from './CommercialMapLayers.js';
 import type { CommercialSite } from './commercial-model.js';
+import { CommercialDetailCard, CommercialMapPanel } from './CommercialMapPanel.js';
+import {
+  filterCommercialMapSites,
+  type CommercialFilter,
+  type CommercialMapSite,
+} from './commercial-visit.js';
+import type { CommercialContextStatus, CommercialRouteChoice } from './useCommercialContext.js';
+import type { ComplianceVisit } from '../api/client.js';
 import type { CommercialCatalogStatus } from './useCommercialCatalog.js';
 import {
   clearMapPreferences,
@@ -47,11 +55,16 @@ export function GpsMap({
   userKey?: string;
   commercial?: {
     status: CommercialCatalogStatus;
-    sites: CommercialSite[];
+    sites: CommercialMapSite[];
     selectedId: string | null;
     onSelect: (siteId: string) => void;
     onClose: () => void;
     detailError?: boolean;
+    contextStatus?: CommercialContextStatus;
+    routes?: CommercialRouteChoice[];
+    selectedAssignmentId?: string | null;
+    onRouteSelect?: (assignmentId: string) => void;
+    routeVisits?: ComplianceVisit[];
   };
 }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -73,6 +86,8 @@ export function GpsMap({
     latitude: number;
     longitude: number;
   } | null>(null);
+  const [commercialFilter, setCommercialFilter] = useState<CommercialFilter>('all');
+  const [commercialSearch, setCommercialSearch] = useState('');
   const [clock, setClock] = useState(() => Date.now());
   const [visible, setVisible] = useState(() => typeof IntersectionObserver === 'undefined');
   const [visibility, setVisibility] = useState<TrackLayerVisibility>(() =>
@@ -98,6 +113,17 @@ export function GpsMap({
   const [fullscreen, setFullscreen] = useState(false);
   const [controlError, setControlError] = useState<string | null>(null);
   const data = useMemo(() => projectTrack(positions), [positions]);
+  const filteredCommercialSites = useMemo(() => {
+    const filtered = filterCommercialMapSites(
+      commercial?.sites ?? [],
+      commercialFilter,
+      commercialSearch,
+    );
+    const selected = commercial?.sites.find((site) => site.siteId === commercial.selectedId);
+    return selected && !filtered.some((site) => site.siteId === selected.siteId)
+      ? [...filtered, selected]
+      : filtered;
+  }, [commercial?.sites, commercial?.selectedId, commercialFilter, commercialSearch]);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   const onCommercialSelectRef = useRef(commercial?.onSelect);
@@ -254,14 +280,22 @@ export function GpsMap({
       engine.current,
       map.current,
       commercialLayers.current,
-      commercial?.sites ?? [],
+      filteredCommercialSites,
       commercial?.selectedId ?? null,
       visibility,
+      commercial?.routeVisits ?? [],
       (id) => onCommercialSelectRef.current?.(id),
       (sites, latitude, longitude) => setCluster({ sites, latitude, longitude }),
     );
     void viewRevision;
-  }, [generation, viewRevision, commercial?.sites, commercial?.selectedId, visibility]);
+  }, [
+    generation,
+    viewRevision,
+    filteredCommercialSites,
+    commercial?.selectedId,
+    visibility,
+    commercial?.routeVisits,
+  ]);
 
   function toggleLayer(key: keyof TrackLayerVisibility) {
     setVisibility((current) => {
@@ -327,6 +361,21 @@ export function GpsMap({
         fullscreen={fullscreen}
         {...(commercial ? { commercialStatus: commercial.status } : {})}
       />
+      {commercial && (
+        <CommercialMapPanel
+          status={commercial.status}
+          contextStatus={commercial.contextStatus ?? 'idle'}
+          routes={commercial.routes ?? []}
+          selectedAssignmentId={commercial.selectedAssignmentId ?? null}
+          onRouteSelect={commercial.onRouteSelect ?? (() => {})}
+          visits={commercial.routeVisits ?? []}
+          filter={commercialFilter}
+          onFilter={setCommercialFilter}
+          search={commercialSearch}
+          onSearch={setCommercialSearch}
+          visibleCount={filteredCommercialSites.length}
+        />
+      )}
       <div className="gps-map-shell">
         <section
           ref={host}
@@ -374,25 +423,11 @@ export function GpsMap({
         </aside>
       )}
       {selectedCommercial && !cluster && (
-        <aside className="gps-commercial-card" aria-label="Detalle de establecimiento">
-          <div className="gps-commercial-card-head">
-            <strong>{selectedCommercial.clientName}</strong>
-            <button type="button" onClick={commercial?.onClose} aria-label="Cerrar detalle">
-              ×
-            </button>
-          </div>
-          <p>
-            {selectedCommercial.siteName || 'Sede del catálogo'} · código{' '}
-            {selectedCommercial.siteCode || selectedCommercial.clientCode}
-          </p>
-          <p>
-            Geozona:{' '}
-            {selectedCommercial.zone
-              ? `radio ${selectedCommercial.zone.radiusM} m · revisión ${selectedCommercial.zone.revision}`
-              : 'No disponible'}
-          </p>
-          {commercial?.detailError && <p role="alert">No se pudo cargar el detalle de la sede.</p>}
-        </aside>
+        <CommercialDetailCard
+          site={selectedCommercial}
+          onClose={commercial?.onClose ?? (() => {})}
+          {...(commercial?.detailError ? { detailError: true } : {})}
+        />
       )}
       {commercial && commercial.status !== 'ready' && (
         <p className="gps-commercial-notice" role="status">
@@ -410,6 +445,7 @@ export function GpsMap({
         hasGaps={data.temporalGaps.length > 0}
         visibility={visibility}
         commercialAvailable={commercial?.status === 'ready'}
+        hasPlannedRoute={Boolean(commercial?.routeVisits && commercial.routeVisits.length > 1)}
       />
       {controlError && (
         <p className="gps-map-overlay" role="alert">

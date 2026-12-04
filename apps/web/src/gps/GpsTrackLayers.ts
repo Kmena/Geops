@@ -28,6 +28,7 @@ export interface TrackLayerVisibility {
   clients: boolean;
   geozones: boolean;
   names: boolean;
+  planned: boolean;
 }
 export type GpsLayerVisibility = Pick<TrackLayerVisibility, 'track' | 'points' | 'direction' | 'endpoints' | 'latest'>;
 
