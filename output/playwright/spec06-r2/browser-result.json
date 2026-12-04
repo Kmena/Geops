@@ -1,0 +1,12 @@
+{
+    "result":  "PASS",
+    "checks":  15,
+    "captures":  14,
+    "source":  "REAL_API_POSTGIS",
+    "tiles":  {
+                  "requests":  72,
+                  "responses":  72,
+                  "failed":  0,
+                  "firstFailure":  null
+              }
+}

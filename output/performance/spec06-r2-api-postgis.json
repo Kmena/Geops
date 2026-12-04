@@ -1,0 +1,17 @@
+{
+  "source": "SYNTHETIC_POSTGIS",
+  "date": "2026-12-04",
+  "runner": "scripts/run-spec06-r1-integration.ps1 -OnlyR2 -WithPerformance",
+  "repetitions_per_scenario": 3,
+  "postgis_limit": { "cpu": 1, "memory_mib": 1024 },
+  "method": "Complete catalog HTTP pagination and first GPS page of 100 points; measured separately",
+  "scenarios": [
+    { "sites": 50, "positions_persisted": 1000, "catalog_http_ms": { "median": 21.8, "p95": 26.5 }, "catalog_requests": 1, "catalog_sql_statements": 4, "catalog_bytes": 13307, "gps_first_page_http_ms": { "median": 40.2, "p95": 44.9 }, "gps_first_page_bytes": 27510, "api_rss_mib": 84.7 },
+    { "sites": 650, "positions_persisted": 10000, "catalog_http_ms": { "median": 42.1, "p95": 58.1 }, "catalog_requests": 2, "catalog_sql_statements": 8, "catalog_bytes": 175724, "gps_first_page_http_ms": { "median": 36.1, "p95": 36.7 }, "gps_first_page_bytes": 27510, "api_rss_mib": 89.4 },
+    { "sites": 650, "positions_persisted": 100000, "catalog_http_ms": { "median": 37.2, "p95": 38.4 }, "catalog_requests": 2, "catalog_sql_statements": 8, "catalog_bytes": 175724, "gps_first_page_http_ms": { "median": 684.5, "p95": 724.7 }, "gps_first_page_bytes": 27510, "api_rss_mib": 74.8 },
+    { "sites": 2000, "positions_persisted": 50000, "catalog_http_ms": { "median": 98.5, "p95": 127.2 }, "catalog_requests": 4, "catalog_sql_statements": 16, "catalog_bytes": 543580, "gps_first_page_http_ms": { "median": 436.3, "p95": 524.6 }, "gps_first_page_bytes": 27510, "api_rss_mib": 81.1 },
+    { "sites": 5000, "positions_persisted": 100000, "catalog_http_ms": { "median": 309.7, "p95": 323.5 }, "catalog_requests": 10, "catalog_sql_statements": 40, "catalog_bytes": 1362724, "gps_first_page_http_ms": { "median": 721.1, "p95": 731.6 }, "gps_first_page_bytes": 27510, "api_rss_mib": 88.8 }
+  ],
+  "postgis_after_load": { "cpu_percent_instant": 0.11, "memory_mib": 196.8 },
+  "limits": ["GPS values are first-page only, not full-window download", "n=3 p95 is descriptive", "cold/warm cache not separated", "browser render and heap not measured at these scales"]
+}
