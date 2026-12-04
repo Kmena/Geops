@@ -11,6 +11,7 @@
 | D-07 | Cliente/sede y visita son entidades distintas; un cliente puede tener varias sedes o visitas. | Marcadores y filtros se anclan a site/visit y conservan IDs de ambos. |
 | D-08 | Las preferencias de capas podrán guardarse localmente, con versión y clave por usuario, sin DB. | No es evidencia ni política; cerrar al perder sesión y no guardar coordenadas/visitas. |
 | D-09 | Clustering es visual y por viewport/zoom, con expansión/lista para coordenadas iguales. | Evita fusionar entidades y mantiene acceso a estados relevantes. |
+| D-22 | Evaluación de visitas comerciales no programadas durante la jornada laboral autorizada. | Decisión R2 del propietario: permanencia acumulada de 600 s con evidencia GPS suficiente en una sede confirmada; no requiere ruta, no modifica paradas ni cumplimiento y no prueba venta. La jornada comercial es explícita por vendedor, fecha, zona IANA e intervalos UTC; una política de captura GPS o ventana de ruta no la sustituye. Sin jornada verificable no se acredita. La identidad lógica conservadora es vendedor + sede + fecha comercial; múltiples eventos en la misma jornada no se cuentan como frecuencia definitiva. |
 
 ## Decisiones que requieren aprobación antes de la wave correspondiente
 

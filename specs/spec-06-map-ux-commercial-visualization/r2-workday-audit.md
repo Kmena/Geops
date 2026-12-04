@@ -1,0 +1,7 @@
+# R2-A — fuente de jornada comercial
+
+`agent` representa al vendedor, `admin_user` al administrador, `agent_device_link` atribuye dispositivo por `[valid_from,valid_to)` y `route_assignment` congela ventanas de paradas. `gps_policy_revision`, `gps_policy_exception` y `gps_effective_assignment` determinan captura GPS por dispositivo; son una política técnica independiente, no una autorización de jornada comercial. `route_schedule_rule` y sus excepciones planifican rutas, pero no autorizan por sí solos otras visitas. Ninguna de esas fuentes prueba que un vendedor sin ruta estaba de turno.
+
+La migración 0043 agrega `commercial_workday_window`: intervalos explícitos autorizados por administrador con `visit.schedule.write`, vendedor, fecha comercial, zona IANA, inicio y fin UTC, motivo y revocación auditable. Varios intervalos por fecha permiten jornada dividida; instantes UTC permiten medianoche y zonas con DST. No se asignan horarios predeterminados. Ventanas ausentes o revocadas no acreditan visitas. Los intervalos `[inicio,fin)` evitan atribuir el punto exactamente en el fin. Un cambio de horario se registra revocando la ventana y creando otra; las evaluaciones se reconcilian conservando historia.
+
+La ventana no detiene ni modifica la captura GPS. La definición de días laborales recurrentes, festivos y aprobaciones externas permanece fuera de R2; los intervalos autorizados de cada fecha se materializan explícitamente. Un día sin intervalo queda desconocido para evaluación comercial, no se presume libre ni laboral.
