@@ -842,6 +842,7 @@ export function GpsDeviceWorkspace() {
                 zone={zone}
                 historical={historicalMap}
                 contextKey={mapContextKey}
+                userKey={profile?.id ?? ''}
               />
               {visible && !positions.length && !positionLoading && !positionError && (
                 <p>

@@ -9,18 +9,17 @@ import {
   type TrackLayerVisibility,
 } from './GpsTrackLayers.js';
 import { projectTrack, visualFreshness } from './track-projection.js';
+import { GpsMapControls, GpsMapLegend } from './GpsMapControls.js';
+import {
+  clearMapPreferences,
+  DEFAULT_MAP_LAYERS,
+  readMapPreferences,
+  saveMapPreferences,
+} from './map-preferences.js';
 import 'leaflet/dist/leaflet.css';
 
 const configuredTiles = tileTemplate(import.meta.env.VITE_GPS_TILE_URL as string | undefined);
 type MapStatus = 'loading' | 'ready' | 'tiles-error' | 'engine-error';
-const defaultVisibility: TrackLayerVisibility = {
-  track: true,
-  points: false,
-  direction: true,
-  endpoints: true,
-  latest: true,
-};
-
 export function GpsMap({
   positions,
   selectedId,
@@ -28,7 +27,7 @@ export function GpsMap({
   zone,
   historical = false,
   contextKey = 'default',
-  visibility = defaultVisibility,
+  userKey,
 }: {
   positions: RemotePosition[];
   selectedId: string | null;
@@ -36,23 +35,43 @@ export function GpsMap({
   zone: string;
   historical?: boolean;
   contextKey?: string;
-  visibility?: TrackLayerVisibility;
+  userKey?: string;
 }) {
+  const frame = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
   const layers = useRef<GpsTrackLayers | null>(null);
   const tiles = useRef<Leaflet.TileLayer | null>(null);
   const engine = useRef<typeof Leaflet | null>(null);
   const fittedContext = useRef('');
+  const previousEnd = useRef<string | null>(null);
   const [status, setStatus] = useState<MapStatus>('loading');
   const [online, setOnline] = useState(() => navigator.onLine);
   const [generation, setGeneration] = useState(0);
   const [zoomRevision, setZoomRevision] = useState(0);
   const [clock, setClock] = useState(() => Date.now());
   const [visible, setVisible] = useState(() => typeof IntersectionObserver === 'undefined');
+  const [visibility, setVisibility] = useState<TrackLayerVisibility>(() =>
+    readMapPreferences(userKey),
+  );
+  const [follow, setFollow] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [controlError, setControlError] = useState<string | null>(null);
   const data = useMemo(() => projectTrack(positions), [positions]);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+
+  useEffect(() => setVisibility(readMapPreferences(userKey)), [userKey]);
+  useEffect(() => {
+    void contextKey;
+    setFollow(false);
+    previousEnd.current = null;
+  }, [contextKey]);
+  useEffect(() => {
+    const update = () => setFullscreen(document.fullscreenElement === frame.current);
+    document.addEventListener('fullscreenchange', update);
+    return () => document.removeEventListener('fullscreenchange', update);
+  }, []);
 
   useEffect(() => {
     if (!host.current || typeof IntersectionObserver === 'undefined') return;
@@ -89,7 +108,7 @@ export function GpsMap({
         instance = L.map(host.current, { zoomControl: false });
         map.current = instance;
         L.control
-          .zoom({ position: 'topright', zoomInTitle: 'Acercar mapa', zoomOutTitle: 'Alejar mapa' })
+          .zoom({ position: 'topleft', zoomInTitle: 'Acercar mapa', zoomOutTitle: 'Alejar mapa' })
           .addTo(instance);
         layers.current = createGpsTrackLayers(L, instance);
         if (configuredTiles) {
@@ -109,11 +128,12 @@ export function GpsMap({
             });
         }
         instance.on('zoomend', () => setZoomRevision((value) => value + 1));
+        instance.on('dragstart', () => setFollow(false));
         if (typeof ResizeObserver !== 'undefined') {
           resize = new ResizeObserver(() => instance?.invalidateSize());
           resize.observe(host.current);
         }
-        if (!configuredTiles) setStatus('ready');
+        setStatus('ready');
         setGeneration((value) => value + 1);
       })
       .catch(() => {
@@ -155,12 +175,69 @@ export function GpsMap({
           { padding: [48, 48], maxZoom: 16, animate: false },
         );
     }
-    syncGpsTrackLayers(L, instance, layers.current, data, visibility, historical, zone, (id) =>
-      onSelectRef.current(id),
+    syncGpsTrackLayers(
+      L,
+      instance,
+      layers.current,
+      data,
+      visibility,
+      historical,
+      zone,
+      selectedId,
+      (id) => onSelectRef.current(id),
     );
+    if (follow && data.end && previousEnd.current && previousEnd.current !== data.end.event_id)
+      instance.panTo([data.end.latitude, data.end.longitude], { animate: false });
+    previousEnd.current = data.end?.event_id ?? null;
     void zoomRevision;
-    void selectedId;
-  }, [data, generation, zoomRevision, selectedId, visibility, historical, zone, contextKey]);
+  }, [
+    data,
+    generation,
+    zoomRevision,
+    selectedId,
+    visibility,
+    historical,
+    zone,
+    contextKey,
+    follow,
+  ]);
+
+  function toggleLayer(key: keyof TrackLayerVisibility) {
+    setVisibility((current) => {
+      const next = { ...current, [key]: !current[key] };
+      saveMapPreferences(userKey, next);
+      return next;
+    });
+  }
+  function resetLayers() {
+    clearMapPreferences(userKey);
+    setVisibility({ ...DEFAULT_MAP_LAYERS });
+  }
+  function centerTrack() {
+    if (!map.current || !engine.current || !data.ordered.length) return;
+    const bounds = engine.current.latLngBounds(
+      data.ordered.map((point) => [point.latitude, point.longitude]),
+    );
+    map.current.fitBounds(bounds, { padding: [48, 48], maxZoom: 16, animate: false });
+  }
+  function centerLatest() {
+    if (!map.current || !data.end) return;
+    map.current.panTo([data.end.latitude, data.end.longitude], { animate: false });
+  }
+  function toggleFollow() {
+    if (!follow) centerLatest();
+    setFollow(!follow);
+  }
+  async function toggleFullscreen() {
+    setControlError(null);
+    try {
+      if (document.fullscreenElement === frame.current) await document.exitFullscreen();
+      else if (frame.current?.requestFullscreen) await frame.current.requestFullscreen();
+      else setControlError('La pantalla completa no está disponible en este navegador.');
+    } catch {
+      setControlError('No se pudo cambiar a pantalla completa. Inténtalo de nuevo.');
+    }
+  }
 
   const latest = data.end;
   const freshness = latest && !historical ? visualFreshness(latest.captured_at, clock) : null;
@@ -172,7 +249,19 @@ export function GpsMap({
         ? `${Math.floor(age / 60)} min`
         : `${Math.floor(age / 3600)} h`;
   return (
-    <div className="gps-map-frame">
+    <div className="gps-map-frame" ref={frame}>
+      <GpsMapControls
+        visibility={visibility}
+        onToggle={toggleLayer}
+        onReset={resetLayers}
+        onCenterTrack={centerTrack}
+        onCenterLatest={centerLatest}
+        onFullscreen={() => void toggleFullscreen()}
+        follow={follow}
+        onFollow={toggleFollow}
+        hasPositions={data.ordered.length > 0}
+        fullscreen={fullscreen}
+      />
       <div className="gps-map-shell">
         <section
           ref={host}
@@ -180,6 +269,21 @@ export function GpsMap({
           aria-label="Mapa de recorrido GPS. La tabla siguiente permite consultar cada posición con teclado."
         />
       </div>
+      <GpsMapLegend
+        historical={historical}
+        hasGaps={data.temporalGaps.length > 0}
+        visibility={visibility}
+      />
+      {controlError && (
+        <p className="gps-map-overlay" role="alert">
+          {controlError}
+        </p>
+      )}
+      {status === 'ready' && !data.ordered.length && (
+        <p className="gps-map-overlay" role="status">
+          No hay posiciones observadas para este período. Ajusta el intervalo o la sesión.
+        </p>
+      )}
       {latest && (
         <div className="gps-map-freshness" role="status">
           <span

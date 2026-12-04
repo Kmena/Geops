@@ -12,6 +12,7 @@ export interface GpsTrackLayers {
   gaps: Leaflet.LayerGroup;
   directions: Leaflet.LayerGroup;
   endpoints: Leaflet.LayerGroup;
+  selected: Leaflet.LayerGroup;
   points: Leaflet.LayerGroup;
   routeLines: Map<string, PolylineEntry>;
   gapLines: Map<string, PolylineEntry>;
@@ -31,12 +32,14 @@ export function createGpsTrackLayers(L: typeof Leaflet, map: Leaflet.Map): GpsTr
   const gaps = L.layerGroup().addTo(map);
   const directions = L.layerGroup().addTo(map);
   const endpoints = L.layerGroup().addTo(map);
+  const selected = L.layerGroup().addTo(map);
   const points = L.layerGroup().addTo(map);
   return {
     route,
     gaps,
     directions,
     endpoints,
+    selected,
     points,
     routeLines: new Map(),
     gapLines: new Map(),
@@ -152,6 +155,7 @@ export function syncGpsTrackLayers(
   visibility: TrackLayerVisibility,
   historical: boolean,
   zone: string,
+  selectedId: string | null,
   onSelect: (id: string) => void,
 ): void {
   const show = (group: Leaflet.LayerGroup, enabled: boolean) => {
@@ -238,6 +242,20 @@ export function syncGpsTrackLayers(
       'latest',
       `Última captura · ${date.format(new Date(projection.end.captured_at))}`,
     );
+
+  layers.selected.clearLayers();
+  const chosen = projection.ordered.find((point) => point.event_id === selectedId);
+  if (chosen && chosen.event_id !== projection.end?.event_id)
+    L.circleMarker([chosen.latitude, chosen.longitude], {
+      radius: 10,
+      color: '#176b82',
+      weight: 3,
+      fillColor: '#fff',
+      fillOpacity: 0.45,
+      className: 'gps-selected-location',
+    })
+      .bindTooltip(`Posición seleccionada · ${date.format(new Date(chosen.captured_at))}`)
+      .addTo(layers.selected);
 
   if (!visibility.points) {
     layers.points.clearLayers();
