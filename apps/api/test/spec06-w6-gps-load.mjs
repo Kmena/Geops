@@ -276,10 +276,20 @@ async function dbCounters() {
 }
 const resourceSamples = async () => {
   const db = (
-    await observer.query(`SELECT count(*)::int AS connections,
-    count(*) FILTER(WHERE wait_event_type='Lock')::int AS waiting_on_lock,
-    coalesce(max(extract(epoch FROM now()-query_start)) FILTER(WHERE wait_event_type='Lock'),0)::float AS oldest_lock_wait_s
-    FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()`)
+    await observer.query(`WITH activity AS (
+      SELECT state,wait_event_type,wait_event,query_start FROM pg_stat_activity
+      WHERE datname=current_database() AND pid<>pg_backend_pid()
+    ), waits AS (
+      SELECT wait_event_type,wait_event,count(*)::int AS connections
+      FROM activity WHERE wait_event_type IS NOT NULL AND state='active' GROUP BY 1,2
+    )
+    SELECT count(*)::int AS connections,
+      count(*) FILTER(WHERE state='active')::int AS active_connections,
+      count(*) FILTER(WHERE wait_event_type='Lock')::int AS waiting_on_lock,
+      coalesce(max(extract(epoch FROM now()-query_start)) FILTER(WHERE wait_event_type='Lock'),0)::float AS oldest_lock_wait_s,
+      coalesce(max(extract(epoch FROM now()-query_start)) FILTER(WHERE state='active'),0)::float AS oldest_active_query_s,
+      coalesce((SELECT jsonb_agg(waits ORDER BY wait_event_type,wait_event) FROM waits),'[]'::jsonb) AS active_pg_waits
+    FROM activity`)
   ).rows[0];
   const queue = (
     await observer.query(`SELECT state,count(*)::int AS jobs,

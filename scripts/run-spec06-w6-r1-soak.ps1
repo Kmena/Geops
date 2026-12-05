@@ -1,0 +1,70 @@
+# Scoped Windows power request. The thread clears it on exit, without editing the power plan.
+$ErrorActionPreference = 'Stop'
+if (-not $IsWindows) { throw 'This soak wrapper requires Windows.' }
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+public sealed class GeopsSoakPowerRequest : IDisposable {
+    private readonly ManualResetEvent started = new(false);
+    private readonly ManualResetEvent stop = new(false);
+    private readonly Thread thread;
+    private bool acquired;
+    [DllImport("kernel32.dll")]
+    private static extern uint SetThreadExecutionState(uint flags);
+
+    public GeopsSoakPowerRequest() {
+        thread = new Thread(Run) { IsBackground = true };
+        thread.Start();
+        started.WaitOne();
+        if (!acquired) {
+            Dispose();
+            throw new InvalidOperationException("Windows refused the temporary sleep request.");
+        }
+    }
+
+    private void Run() {
+        acquired = SetThreadExecutionState(0x80000001) != 0;
+        started.Set();
+        if (!acquired) return;
+        try { stop.WaitOne(); }
+        finally { SetThreadExecutionState(0x80000000); }
+    }
+
+    public void Dispose() {
+        stop.Set();
+        thread.Join();
+        stop.Dispose();
+        started.Dispose();
+    }
+}
+'@
+
+$began = Get-Date
+$root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+$evidence = Join-Path $root 'output/spec06-w6-r1'
+New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+$scheme = (powercfg /getactivescheme | Out-String).Trim()
+$power = [GeopsSoakPowerRequest]::new()
+$runCompleted = $false
+try {
+  Write-Output "Temporary Windows system sleep request acquired for isolated W6-R1 soak (PID $PID)."
+  & (Join-Path $PSScriptRoot 'run-spec06-w6-load.ps1') -R1 -Tuned -SoakSeconds 7200
+  $runCompleted = $true
+} finally {
+  $power.Dispose()
+  $filter = @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = @(42,506); StartTime = $began }
+  $powerEvents = @(Get-WinEvent -FilterHashtable $filter -ErrorAction SilentlyContinue |
+    Select-Object Id, @{Name='utc'; Expression={$_.TimeCreated.ToUniversalTime().ToString('o')}})
+  $unchanged = (powercfg /getactivescheme | Out-String).Trim() -eq $scheme
+  @{
+    request_started_utc = $began.ToUniversalTime().ToString('o')
+    request_ended_utc = [DateTime]::UtcNow.ToString('o')
+    sleep_request_released = $true
+    active_power_scheme_unchanged = $unchanged
+    kernel_sleep_events = $powerEvents
+    runner_completed = $runCompleted
+  } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence 'soak-windows.json')
+}
+if ($powerEvents.Count) { throw 'Windows reported a sleep or standby event during the soak.' }
