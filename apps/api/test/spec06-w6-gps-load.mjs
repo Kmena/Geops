@@ -17,6 +17,9 @@ import { DeviceSessionService } from '../src/device-identity/session.ts';
 import { GpsEventService } from '../src/gps-event-service.ts';
 import { GpsPolicyService } from '../src/gps-policy-service.ts';
 import { assessSoakCoverage } from './spec06-w6-soak-coverage.mjs';
+import { runCapacity, serveCapacity } from './spec06-w6-r2-capacity.mjs';
+import { createPool } from '../src/db/pool.ts';
+import { ComplianceDashboardService } from '../src/compliance-dashboard.ts';
 
 const url = new URL(process.env.DATABASE_URL ?? '');
 const imageSmoke = process.env.GEOPS_W6_R1_IMAGE_LOOPBACK;
@@ -31,7 +34,9 @@ assert.match(
 const rounds = Number(process.env.GEOPS_W6_PAIR_ROUNDS ?? '2');
 const soakSeconds = Number(process.env.GEOPS_W6_SOAK_SECONDS ?? '0');
 const tuned = process.env.GEOPS_W6_TUNED === '1';
-const r1 = process.env.GEOPS_W6_R1 === '1';
+const capacity = process.env.GEOPS_W6_R2 === '1';
+const capacityApi = capacity && process.env.GEOPS_W6_R2_ROLE === 'api';
+const r1 = process.env.GEOPS_W6_R1 === '1' || capacity;
 const slotMs = Number(process.env.GEOPS_W6_R1_SLOT_MS ?? '50');
 assert.ok(Number.isInteger(slotMs) && slotMs >= 10 && slotMs <= 5000);
 const httpPool = new Agent({ keepAlive: true, maxSockets: 128, maxFreeSockets: 128 });
@@ -46,7 +51,7 @@ const options = (application_name, max) => ({
   application_name,
   max,
 });
-const pool = new pg.Pool(options('w6-api', 12));
+const pool = capacityApi ? createPool(url.toString()) : new pg.Pool(options('w6-api', 12));
 const queuePool = new pg.Pool(options('w6-worker', 2));
 const observer = new pg.Pool(options('w6-observer', 1));
 const connectionErrors = [];
@@ -61,7 +66,10 @@ for (const connection of [pool, queuePool, observer]) {
 }
 const hash = (value) => createHash('sha256').update(value).digest();
 const origin = imageSmoke ? 'http://127.0.0.1:3501' : 'https://geops.example.invalid';
-const base = Date.now() - 3 * 3600_000;
+const today = new Date();
+const base = capacity
+  ? Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - 1, 12)
+  : Date.now() - 3 * 3600_000;
 const start = new Date(base);
 const end = new Date(base + 11 * 3600_000);
 const date = start.toISOString().slice(0, 10);
@@ -150,6 +158,16 @@ const summary = (values) => {
 const policy = new GpsPolicyService(pool);
 const persistence = [];
 class MeasuredGps extends GpsEventService {
+  async ingestMixed(...args) {
+    const meter = apiContext.getStore();
+    const begun = performance.now();
+    try {
+      return await super.ingestMixed(...args);
+    } finally {
+      if (meter) meter.persist_ms = performance.now() - begun;
+    }
+  }
+
   async checkQuota(...args) {
     const meter = apiContext.getStore();
     const begun = performance.now();
@@ -213,11 +231,17 @@ const app = createApp({
   deviceSessions: new MeasuredSessions(pool),
   clientCatalog: new ClientCatalogService(pool),
   commercialExtraVisits: new CommercialExtraVisitService(pool),
+  ...(capacity ? { complianceDashboard: new ComplianceDashboardService(pool) } : {}),
   secureCookie: false,
 });
 if (r1) {
   app.addHook('onRequest', (incoming, _reply, done) => {
-    if (incoming.url !== positionPath || incoming.method !== 'POST') return done();
+    if (
+      incoming.method !== 'POST' ||
+      (incoming.url !== positionPath &&
+        !(capacity && /^\/v[23]\/device\/gps\/batches$/.test(incoming.url)))
+    )
+      return done();
     const meter = {
       started: performance.now(),
       statements: 0,
@@ -229,12 +253,14 @@ if (r1) {
       quota_ms: 0,
       persist_ms: 0,
       serialize_ms: 0,
+      ...(capacity ? { batch: null } : {}),
     };
     requestsByResponse.set(incoming, meter);
     done();
   });
   app.addHook('preHandler', (incoming, _reply, done) => {
     const meter = requestsByResponse.get(incoming);
+    if (capacity && meter) meter.batch = incoming.body?.batch_id ?? null;
     if (meter) apiContext.run(meter, done);
     else done();
   });
@@ -324,7 +350,7 @@ async function fixtures() {
       VALUES($1,1,ARRAY[1,2,3,4,5,6,7],'00:00','23:59','UTC',60,300,900,$2,$3,$4,'Synthetic W6 GPS load')`,
       [policyId, dateFrom, dateTo, owner],
     );
-    deviceRows = Array.from({ length: 100 }, (_, i) => {
+    deviceRows = Array.from({ length: capacity ? 103 : 100 }, (_, i) => {
       const pair = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
       const spki = pair.publicKey.export({ format: 'der', type: 'spki' });
       const token = randomBytes(32).toString('base64url');
@@ -346,13 +372,14 @@ async function fixtures() {
         boot: randomUUID(),
         anchor: randomUUID(),
         start_event: randomUUID(),
+        policy_assignment: randomUUID(),
         eventOffset: 0,
       };
     });
     await db.query(
       `CREATE TEMP TABLE w6_devices ON COMMIT DROP AS SELECT * FROM jsonb_to_recordset($1::jsonb)
       AS d(i int,device uuid,agent uuid,binding uuid,installation uuid,key uuid,token_hash text,spki text,
-      fingerprint text,schedule uuid,session uuid,client_session uuid,boot uuid,anchor uuid,start_event uuid)`,
+      fingerprint text,schedule uuid,session uuid,client_session uuid,boot uuid,anchor uuid,start_event uuid,policy_assignment uuid)`,
       [JSON.stringify(deviceRows.map(({ privateKey, token, ...row }) => row))],
     );
     await db.query(
@@ -389,6 +416,25 @@ async function fixtures() {
       SELECT schedule,device,$1,1,1,$2,$3,$4,'SCHEDULED' FROM w6_devices`,
       [policyId, date, start, end],
     );
+    if (capacity) {
+      await db.query(
+        `INSERT INTO gps_policy_assignment(id,policy_id,revision,scope_type,device_id,valid_from,valid_until)
+         SELECT policy_assignment,$1,1,'DEVICE',device,$2,$3 FROM w6_devices`,
+        [policyId, start, end],
+      );
+      await db.query(
+        `INSERT INTO gps_effective_assignment(id,device_id,policy_id,revision,source_assignment_id,
+         effective_range,assignment_version)
+         SELECT gen_random_uuid(),device,$1,1,policy_assignment,tstzrange($2,$3,'[)'),1 FROM w6_devices`,
+        [policyId, start, end],
+      );
+      await db.query(
+        `UPDATE gps_policy_delivery d SET contract_version=2,policy_id=$1,policy_revision=1,
+          assignment_start=$2,authorized_until=$3
+         FROM w6_devices f WHERE d.capture_anchor_id=f.anchor`,
+        [policyId, start, end],
+      );
+    }
     await db.query(
       `INSERT INTO gps_effective_session(id,device_id,installation_id,client_session_id,scheduled_session_id,assignment_version,started_at,start_event_id,state,evidence_state,tenant_id,mdm_binding_id,start_boot_id,start_anchor_id)
       SELECT session,device,installation,client_session,schedule,1,$1,start_event,'OPEN','DEVICE_REPORTED','synthetic',binding,boot,anchor FROM w6_devices`,
@@ -876,14 +922,14 @@ async function seedMixedTrack() {
     `INSERT INTO position_event(device_id,event_id,session_id,assignment_version,
     captured_at,received_at,capture_anchor_id,boot_id,anchor_elapsed_realtime_ms,elapsed_realtime_ms,geom,
     accuracy_m,payload_digest,quality_state,tenant_id,mdm_binding_id,installation_id,commercial_scan_at)
-    SELECT e.device_id,gen_random_uuid(),e.id,e.assignment_version,$2::timestamptz+i*interval '50 milliseconds',
-    now(),e.start_anchor_id,e.start_boot_id,0,i*50,
+    SELECT e.device_id,gen_random_uuid(),e.id,e.assignment_version,$2::timestamptz+i*$4::int*interval '1 millisecond',
+    now(),e.start_anchor_id,e.start_boot_id,0,i*$4::int,
     ST_SetSRID(ST_MakePoint(-90.15+i*0.0000004,15.2),4326)::geography,5,
     decode(repeat('aa',32),'hex'),'DEVICE_REPORTED',e.tenant_id,e.mdm_binding_id,e.installation_id,now()
-    FROM gps_effective_session e CROSS JOIN generate_series(0,99999) i WHERE e.device_id=$1`,
-    [source, start],
+    FROM gps_effective_session e CROSS JOIN generate_series(0,$3::int-1) i WHERE e.device_id=$1`,
+    [source, start, capacity ? 480 : 100000, capacity ? 60000 : 50],
   );
-  assert.equal(points.rowCount, 100000);
+  assert.equal(points.rowCount, capacity ? 480 : 100000);
   supervisors.push({ device: source });
 }
 
@@ -922,7 +968,7 @@ async function save() {
   );
 }
 
-try {
+async function runLegacy() {
   await fixtures();
   server = imageSmoke ?? (await app.listen({ host: '127.0.0.1', port: 0 }));
   const login = await fetch(`${server}/v1/admin/auth/sessions`, {
@@ -1077,8 +1123,28 @@ try {
     await save();
     if (!soakFinished) throw new Error('Continuous soak duration could not be verified');
   }
+}
+
+try {
+  if (capacityApi) {
+    await serveCapacity(app, pool, persistence);
+  } else if (capacity) {
+    await fixtures();
+    await runCapacity({
+      database: pool,
+      devices: deviceRows,
+      start,
+      end,
+      seedCatalog: seedMixedCatalog,
+      seedTrack: seedMixedTrack,
+      trackSources: supervisors,
+      sampleDatabase: resourceSamples,
+    });
+  } else {
+    await runLegacy();
+  }
 } catch (error) {
-  if (r1 && !imageSmoke) {
+  if (r1 && !imageSmoke && !capacity) {
     runFailures.push({
       at: new Date().toISOString(),
       type: error?.name ?? 'Error',

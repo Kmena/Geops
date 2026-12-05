@@ -1,0 +1,842 @@
+import assert from 'node:assert/strict';
+import { execFile, fork } from 'node:child_process';
+import { createHash, randomBytes, randomUUID, sign } from 'node:crypto';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { requestProofBytes } from '@geops/api-contracts';
+import { CommercialExtraWorker } from '../src/commercial-extra-worker.ts';
+import { createPool } from '../src/db/pool.ts';
+
+const exec = promisify(execFile);
+const captureSeconds = 60;
+const syncSeconds = 300;
+const workerBudget = { scanLimit: 100, jobLimit: 1 };
+const directory = 'output/spec06-w6-r2';
+const script = (name) => fileURLToPath(new URL(name, import.meta.url));
+
+function child(file, role) {
+  const processHandle = fork(script(file), [], {
+    execArgv: ['--import', 'tsx'],
+    env: { ...process.env, GEOPS_W6_R2_ROLE: role },
+  });
+  const closed = new Promise((resolve) =>
+    processHandle.once('close', (code) => resolve(code ?? 1)),
+  );
+  const inbox = new Map();
+  const waiters = new Map();
+  processHandle.on('message', (message) => {
+    const waiter = waiters.get(message.type);
+    if (waiter) waiter(message.value);
+    else inbox.set(message.type, message.value);
+  });
+  async function receive(type) {
+    if (inbox.has(type)) {
+      const value = inbox.get(type);
+      inbox.delete(type);
+      return value;
+    }
+    const timer = new AbortController();
+    try {
+      return await Promise.race([
+        new Promise((resolve) => waiters.set(type, resolve)),
+        closed.then((code) => {
+          throw new Error(`${role} exited: ${code}`);
+        }),
+        sleep(90_000, null, { signal: timer.signal }).then(() => {
+          throw new Error(`${role} did not respond to ${type}`);
+        }),
+      ]);
+    } finally {
+      timer.abort();
+      waiters.delete(type);
+    }
+  }
+  async function send(type) {
+    await new Promise((resolve, reject) => {
+      processHandle.send({ type }, (error) => (error ? reject(error) : resolve()));
+    });
+  }
+  return {
+    ready: () => receive('ready'),
+    async sample() {
+      await send('sample');
+      return receive('sample');
+    },
+    async close() {
+      if (processHandle.connected) await send('stop').catch(() => {});
+      const timer = new AbortController();
+      try {
+        return await Promise.race([
+          closed,
+          sleep(30_000, null, { signal: timer.signal }).then(() => {
+            processHandle.kill();
+            return closed;
+          }),
+        ]);
+      } finally {
+        timer.abort();
+      }
+    },
+  };
+}
+
+function usage(pool) {
+  return {
+    cpu: process.cpuUsage(),
+    rss_mib: process.memoryUsage().rss / 1048576,
+    pool_waiting: pool.waitingCount,
+    pool_connections: pool.totalCount,
+  };
+}
+
+export async function serveCapacity(app, pool, persistence) {
+  const origin = await app.listen({ host: '127.0.0.1', port: 0 });
+  await new Promise((resolve) => {
+    process.on('disconnect', resolve);
+    process.on('message', ({ type }) => {
+      if (type === 'stop') resolve();
+      if (type === 'sample')
+        process.send({
+          type,
+          value: { ...usage(pool), requests: persistence.splice(0) },
+        });
+    });
+    process.send({ type: 'ready', value: origin });
+  });
+  if (process.connected) process.disconnect();
+}
+
+async function serveWorker() {
+  const url = new URL(process.env.DATABASE_URL ?? '');
+  assert.equal(process.env.GEOPS_DATA_MODE, 'synthetic');
+  assert.equal(process.env.GEOPS_COMMERCIAL_AUTO_EVALUATION, 'lab');
+  assert.equal(url.hostname, '127.0.0.1');
+  assert.match(url.pathname, /^\/geops_verify_[0-9]+$/);
+  const pool = createPool(url.toString(), { max: 2, query_timeout: 15_000 });
+  const worker = new CommercialExtraWorker(pool, undefined, 60);
+  const ticks = [];
+  const stop = new AbortController();
+  process.on('disconnect', () => stop.abort());
+  process.on('message', ({ type }) => {
+    if (type === 'stop') stop.abort();
+    if (type === 'sample')
+      process.send({ type, value: { ...usage(pool), ticks: ticks.splice(0) } });
+  });
+  process.send({ type: 'ready' });
+  try {
+    while (!stop.signal.aborted) {
+      const at = new Date().toISOString();
+      try {
+        ticks.push({ at, ...(await worker.tick(workerBudget)) });
+      } catch (error) {
+        // Match the lab worker CLI's transient connection recovery policy.
+        if (
+          !/^(08[0-9A-Z]{3}|57P0[123]|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE)$/.test(
+            error.code ?? '',
+          ) &&
+          !/^(Connection terminated|Query read timeout|timeout exceeded when trying to connect|Client has encountered a connection error)/i.test(
+            error.message,
+          )
+        )
+          throw error;
+        ticks.push({ at, transient_database_error: error.code ?? 'query_timeout' });
+      }
+      await sleep(5000, null, { signal: stop.signal });
+    }
+  } catch (error) {
+    if (error.name !== 'AbortError') throw error;
+  } finally {
+    await pool.end();
+    if (process.connected) process.disconnect();
+  }
+}
+
+function percentiles(values) {
+  const sample = values.filter(Number.isFinite).sort((a, b) => a - b);
+  const rank = (p) => sample[Math.ceil(sample.length * p) - 1] ?? null;
+  return {
+    n: sample.length,
+    p50: rank(0.5),
+    p95: sample.length >= 20 ? rank(0.95) : null,
+    p99: sample.length >= 100 ? rank(0.99) : null,
+    max: sample.at(-1) ?? null,
+  };
+}
+
+function positions(row, start, first, count) {
+  return Array.from({ length: count }, (_, index) => {
+    const offset = (first + index * captureSeconds) * 1000;
+    return {
+      event_id: randomUUID(),
+      client_session_id: row.client_session,
+      assignment_version: 1,
+      captured_at: new Date(start.getTime() + offset).toISOString(),
+      latitude: 19,
+      longitude: -114.999,
+      accuracy_m: 5,
+      boot_id: row.boot,
+      capture_anchor_id: row.anchor,
+      anchor_elapsed_realtime_ms: 0,
+      elapsed_realtime_ms: offset,
+    };
+  });
+}
+
+function encode(row, events, version) {
+  assert.ok(events.length <= 100);
+  const ids = events.map((event) => event.event_id);
+  // Java UUID.nameUUIDFromBytes, used by both mobile mixed transports.
+  const bytes = createHash('md5')
+    .update(`${version === 3 ? 'OFFLINE' : 'MIXED'}:${ids.join(',')}`)
+    .digest();
+  bytes[6] = (bytes[6] & 15) | 48;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = bytes.toString('hex');
+  const batchId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  const body = JSON.stringify({
+    schema_version: version,
+    batch_id: batchId,
+    device_id: row.device,
+    installation_id: row.installation,
+    client_session_id: row.client_session,
+    events: events.map((payload) => ({ kind: 'POSITION', payload })),
+  });
+  assert.ok(Buffer.byteLength(body) <= 256 * 1024);
+  return { body, batchId, ids };
+}
+
+const sha = (value) => createHash('sha256').update(value).digest('base64url');
+async function post(origin, row, packet, version) {
+  const path = `/v${version}/device/gps/batches`;
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const nonce = randomBytes(16).toString('base64url');
+  const proof = requestProofBytes({
+    method: 'POST',
+    absolutePath: path,
+    bodySha256: sha(packet.body),
+    tokenSha256: sha(row.token),
+    timestamp,
+    nonce,
+    keyId: row.key,
+  });
+  const headers = {
+    'content-type': 'application/json',
+    authorization: `Bearer ${row.token}`,
+    'x-geops-key-id': row.key,
+    'x-geops-timestamp': timestamp,
+    'x-geops-nonce': nonce,
+    'x-geops-signature': sign('sha256', proof, row.privateKey).toString('base64url'),
+  };
+  const at = performance.now();
+  try {
+    const response = await fetch(origin + path, {
+      method: 'POST',
+      headers,
+      body: packet.body,
+      signal: AbortSignal.timeout(30_000),
+    });
+    const ack = await response.json();
+    return {
+      status: response.status,
+      ack_ms: performance.now() - at,
+      ack,
+      retryAfter: response.headers.get('retry-after'),
+    };
+  } catch (error) {
+    return {
+      status: error.name === 'TimeoutError' ? 'timeout' : 'transport_error',
+      ack_ms: performance.now() - at,
+    };
+  }
+}
+
+function assertAck(response, packet, original, repeated = []) {
+  const { ack } = response;
+  assert.equal(
+    response.status,
+    200,
+    `GPS ${response.status} ${ack?.error?.code ?? ack?.code ?? ''}`,
+  );
+  assert.equal(ack.batch_id, packet.batchId);
+  assert.equal(ack.processing, 'complete');
+  assert.ok(Number.isFinite(Date.parse(ack.persisted_at)));
+  assert.equal(ack.session_mappings.length, 0);
+  assert.deepEqual(
+    [...ack.accepted_event_ids, ...ack.duplicate_event_ids].sort(),
+    [...packet.ids].sort(),
+  );
+  assert.deepEqual([...ack.duplicate_event_ids].sort(), [...repeated].sort());
+  assert.equal(ack.accepted_event_ids.length, packet.ids.length - repeated.length);
+  if (original) assert.deepEqual(ack, original);
+  return ack;
+}
+
+async function mapRead(origin, cookie, row, start, end, plans, firstPoll) {
+  const items = [];
+  const query = new URLSearchParams({ from: start.toISOString(), to: end.toISOString() });
+  const headers = { cookie, 'x-geops-access-reason': 'Synthetic W6-R2 capacity' };
+  async function read(endpoint, pathname) {
+    const began = performance.now();
+    try {
+      const response = await fetch(origin + pathname, {
+        headers,
+        signal: AbortSignal.timeout(35_000),
+      });
+      const raw = await response.text();
+      items.push({
+        endpoint,
+        ms: performance.now() - began,
+        status: response.status,
+        bytes: Buffer.byteLength(raw),
+      });
+      return response.ok ? JSON.parse(raw) : null;
+    } catch (error) {
+      items.push({
+        endpoint,
+        ms: performance.now() - began,
+        status: error.name === 'TimeoutError' ? 'timeout' : 'transport_error',
+      });
+      return null;
+    }
+  }
+  async function catalog() {
+    let cursor;
+    let count = 0;
+    for (let page = 0; page < Math.ceil(plans.sites / 500) + 1; page++) {
+      const query = new URLSearchParams({ limit: '500' });
+      if (cursor) query.set('cursor', cursor);
+      const result = await read('catalog', `/v1/admin/catalog-map/sites?${query}`);
+      if (!result) return;
+      count += result.items.length;
+      cursor = result.next_cursor;
+      if (!cursor) break;
+    }
+    assert.equal(count, plans.sites, 'Full catalog read by supervisor');
+  }
+  const week = new Date(start.getTime() - 6 * 86400_000).toISOString().slice(0, 10);
+  await Promise.all([
+    read('preview', `/v1/admin/devices/${row.device}/locations/preview?${query}`),
+    read('commercial', `/v1/admin/commercial-extra-visits?device_id=${row.device}&${query}`),
+    read(
+      'compliance',
+      `/v1/admin/compliance?from=${week}&to=${start.toISOString().slice(0, 10)}&limit=100`,
+    ),
+    ...(firstPoll ? [catalog()] : []),
+  ]);
+  return items;
+}
+
+function regularOffers(rows, mode, duration, virtualStart) {
+  return rows.flatMap((row, index) => {
+    const offset = mode === 'distributed' ? Math.floor((index * syncSeconds) / rows.length) : 0;
+    return Array.from({ length: Math.ceil(duration / syncSeconds) }, (_, cycle) => {
+      const due = cycle * syncSeconds + offset;
+      const first = virtualStart + due - syncSeconds;
+      const late = virtualStart + offset - syncSeconds + 2 * captureSeconds;
+      const captures = Array.from({ length: 5 }, (_, i) => first + i * captureSeconds).filter(
+        (capture) => !(cycle === 0 && index % 5 === 0 && capture === late),
+      );
+      if (cycle === 1 && index % 5 === 0) captures.unshift(late);
+      return {
+        row,
+        due,
+        captures,
+        reconnect: false,
+        replay: cycle === 0 && index === 0,
+        overlap: cycle === 1 && index === 0,
+      };
+    }).filter((entry) => entry.due < duration);
+  });
+}
+
+async function reset(database, devices) {
+  const ids = devices.map((row) => row.device);
+  const agents = devices.map((row) => row.agent);
+  await database.query(
+    'DELETE FROM commercial_extra_visit_interval WHERE evaluation_id IN (SELECT id FROM commercial_extra_visit_evaluation WHERE agent_id=ANY($1::uuid[]))',
+    [agents],
+  );
+  for (const table of [
+    'commercial_extra_visit_current',
+    'commercial_extra_visit_evaluation',
+    'commercial_extra_visit_job',
+  ])
+    await database.query(`DELETE FROM ${table} WHERE agent_id=ANY($1::uuid[])`, [agents]);
+  for (const table of ['position_event', 'gps_mixed_batch_receipt', 'gps_event_request_quota'])
+    await database.query(`DELETE FROM ${table} WHERE device_id=ANY($1::uuid[])`, [ids]);
+  await database.query(
+    'UPDATE position_event SET commercial_scan_at=now() WHERE commercial_scan_at IS NULL',
+  );
+}
+
+async function reconcile(database, expected, devices) {
+  const ids = devices.map((row) => row.device);
+  const stored = (
+    await database.query(
+      'SELECT event_id,device_id,captured_at,time_evidence,commercial_scan_at IS NOT NULL AS scanned FROM position_event WHERE device_id=ANY($1::uuid[])',
+      [ids],
+    )
+  ).rows;
+  const expectedById = new Map(expected.map((event) => [event.event_id, event]));
+  assert.equal(expectedById.size, expected.length);
+  assert.equal(stored.length, expected.length, 'exact persisted count');
+  for (const row of stored) {
+    const event = expectedById.get(row.event_id);
+    assert.equal(row.device_id, event?.device, 'same device and event identity');
+    assert.equal(row.captured_at.toISOString(), event.captured_at, 'capture time unchanged');
+    assert.equal(
+      row.time_evidence,
+      event.version === 3 ? 'DEVICE_CLOCK_OFFLINE_V2' : 'SERVER_ANCHORED_V1',
+    );
+    expectedById.delete(row.event_id);
+  }
+  assert.equal(expectedById.size, 0);
+  return { persisted: stored.length, unscanned: stored.filter((row) => !row.scanned).length };
+}
+
+async function commercialState(database, devices) {
+  return (
+    await database.query(
+      `SELECT a.id AS agent, j.state, j.attempts,
+      EXISTS(SELECT 1 FROM commercial_extra_visit_current c
+        JOIN commercial_extra_visit_evaluation e ON e.id=c.evaluation_id
+        WHERE c.agent_id=a.id AND e.status='COMPLETED' AND e.credited_s>=600) AS verified
+     FROM agent a LEFT JOIN commercial_extra_visit_job j ON j.agent_id=a.id
+     WHERE a.id=ANY($1::uuid[])`,
+      [devices.map((row) => row.agent)],
+    )
+  ).rows;
+}
+
+async function runPhase(context, plan) {
+  const { database, start, end, trackSources, api, origin, cookie, sampleDatabase } = context;
+  const rows = context.devices.slice(0, plan.count);
+  const offers = plan.outage
+    ? context.devices.slice(0, Math.max(25, plan.count + 3)).map((row, i) => ({
+        row,
+        due: 3 + (i < plan.count ? 0 : i * 0.12),
+        reconnect: i < plan.count,
+        replay: i === 0,
+        captures: Array.from(
+          { length: i < plan.count ? plan.outage : 5 },
+          (_, slot) => 3600 - ((i < plan.count ? plan.outage : 5) - slot) * captureSeconds,
+        ),
+      }))
+    : regularOffers(rows, plan.mode, plan.seconds, 3600);
+  await reset(database, context.devices);
+  const worker = plan.active ? child('spec06-w6-r2-capacity.mjs', 'worker') : null;
+  try {
+    await worker?.ready();
+  } catch (error) {
+    await worker?.close();
+    throw error;
+  }
+  const resources = [];
+  const apiRequests = [];
+  const workerTicks = [];
+  const requestSamples = [];
+  const previousEvent = new Map();
+  const expected = [];
+  const maps = [];
+  const attempts = [];
+  const faults = [];
+  const stop = new AbortController();
+  const at = performance.now();
+  const wall = Date.now();
+  const phaseStart = new Date(wall).toISOString();
+  const sample = async () => {
+    const [db, apiSample, workerSample, docker] = await Promise.all([
+      sampleDatabase(),
+      api.sample(),
+      worker?.sample().catch((error) => {
+        faults.push(error.message);
+        return null;
+      }),
+      samplePostgis(),
+    ]);
+    apiRequests.push(...apiSample.requests);
+    if (workerSample) workerTicks.push(...workerSample.ticks);
+    const { requests: _requests, ...apiUsage } = apiSample;
+    const { ticks: _ticks, ...workerUsage } = workerSample ?? {};
+    resources.push({
+      seconds: (performance.now() - at) / 1000,
+      api: apiUsage,
+      postgres: docker,
+      worker: workerSample ? workerUsage : null,
+      database_connections: db.connections,
+      active_pg_waits: db.active_pg_waits,
+      queue: db.queue,
+    });
+  };
+  let samplePromise;
+  const drainLimit =
+    !plan.outage && plan.count === 100 ? 720 : !plan.outage && plan.count === 50 ? 330 : 240;
+  let drainSeconds = 0;
+  let drained = false;
+  let commercial = [];
+  const measuredUntil = plan.seconds * 1000;
+  async function sendOffer(offer) {
+    const due = at + offer.due * 1000;
+    await sleep(Math.max(0, due - performance.now()));
+    const version = plan.scenario === 'smoke' && offer.row.i % 2 !== 0 ? 2 : 3;
+    const events = offer.captures.flatMap((capture) => positions(offer.row, start, capture, 1));
+    const priorEvent = offer.overlap ? previousEvent.get(offer.row.device) : null;
+    const repeated = priorEvent ? [priorEvent.event_id] : [];
+    const packet = encode(offer.row, priorEvent ? [priorEvent, ...events] : events, version);
+    const schedulerQueueMs = Math.max(0, performance.now() - due);
+    let result;
+    for (let n = 0; n < 3; n++) {
+      result = await post(origin, offer.row, packet, version);
+      attempts.push({
+        version,
+        first: n === 0,
+        status: result.status,
+        ack_ms: result.ack_ms,
+        deliberate_replay: false,
+      });
+      if (result.status === 200) break;
+      const backoff = result.retryAfter ? Number(result.retryAfter) * 1000 : 2000 * 2 ** n;
+      if (
+        n < 2 &&
+        (typeof result.status === 'string' || result.status === 429 || result.status >= 500)
+      )
+        await sleep(backoff);
+      else break;
+    }
+    const ack = assertAck(result, packet, null, repeated);
+    previousEvent.set(offer.row.device, events.at(-1));
+    expected.push(...events.map((event) => ({ ...event, device: offer.row.device, version })));
+    let finalAck = performance.now();
+    if (offer.replay) {
+      // Simulate a committed request with a lost response. The app keeps the
+      // exact events and backs off 2 seconds, then signs with a new nonce.
+      await sleep(2000);
+      const repeated = await post(origin, offer.row, packet, version);
+      attempts.push({
+        version,
+        first: false,
+        status: repeated.status,
+        ack_ms: repeated.ack_ms,
+        deliberate_replay: true,
+      });
+      assertAck(repeated, packet, ack);
+      finalAck = performance.now();
+    }
+    requestSamples.push({
+      batch: packet.batchId,
+      version,
+      positions: events.length,
+      repeated_events: repeated.length,
+      reconnect: offer.reconnect,
+      generator_queue_ms: schedulerQueueMs,
+      ack_ms: result.ack_ms,
+      offered_to_complete_ms: finalAck - due,
+      completed_at_s: (finalAck - at) / 1000,
+    });
+  }
+  async function readMaps() {
+    for (let poll = 0; poll * 60 < plan.seconds; poll++) {
+      await sleep(Math.max(0, at + poll * 60_000 - performance.now()));
+      const results = await Promise.all(
+        Array.from({ length: plan.supervisors }, (_, index) =>
+          mapRead(
+            origin,
+            cookie,
+            index === 0 ? trackSources[0] : rows[index],
+            start,
+            end,
+            plan,
+            poll === 0,
+          ),
+        ),
+      );
+      maps.push(...results.flat());
+    }
+  }
+  try {
+    samplePromise = (async () => {
+      while (!stop.signal.aborted) {
+        await sample();
+        await sleep(15_000, null, { signal: stop.signal });
+      }
+    })().catch((error) => {
+      if (error.name !== 'AbortError') faults.push(error.message);
+    });
+    const outcomes = await Promise.allSettled([...offers.map(sendOffer), readMaps()]);
+    for (const outcome of outcomes)
+      if (outcome.status === 'rejected') faults.push(outcome.reason.message);
+    await sleep(Math.max(0, at + measuredUntil - performance.now()));
+    if (plan.active && expected.length > 0) {
+      const drainStart = performance.now();
+      const affected = context.devices.slice(
+        0,
+        plan.outage ? Math.max(25, plan.count + 3) : plan.count,
+      );
+      do {
+        commercial = await commercialState(database, affected);
+        const counts = await reconcile(database, expected, context.devices).catch((error) => {
+          faults.push(error.message);
+          return null;
+        });
+        if (!counts) break;
+        drained = counts.unscanned === 0 && commercial.every((row) => row.state === 'DONE');
+        if (!drained) await sleep(5000);
+      } while (!drained && performance.now() - drainStart < drainLimit * 1000);
+      drainSeconds = (performance.now() - drainStart) / 1000;
+    }
+  } finally {
+    stop.abort();
+    try {
+      await samplePromise;
+      await sample();
+    } finally {
+      const exit = await worker?.close();
+      if (exit != null && exit !== 0) faults.push(`worker_exit_${exit}`);
+    }
+  }
+  let reconciled;
+  try {
+    reconciled = await reconcile(database, expected, context.devices);
+  } catch (error) {
+    faults.push(error.message);
+  }
+  const initial = resources[0];
+  const last = resources.at(-1);
+  const elapsed = last.seconds - initial.seconds;
+  const cores = (key) => {
+    const first = initial[key]?.cpu;
+    const end = last[key]?.cpu;
+    return first && end && elapsed > 0
+      ? (end.user + end.system - first.user - first.system) / (elapsed * 1e6)
+      : null;
+  };
+  const nominal = requestSamples.filter((entry) => !entry.reconnect);
+  const byEndpoint = Object.fromEntries(
+    ['catalog', 'preview', 'commercial', 'compliance'].map((endpoint) => [
+      endpoint,
+      percentiles(maps.filter((entry) => entry.endpoint === endpoint).map((entry) => entry.ms)),
+    ]),
+  );
+  return {
+    ...plan,
+    phase_started_utc: phaseStart,
+    wall_monotonic_delta_s: Math.abs(Date.now() - wall - (performance.now() - at)) / 1000,
+    largest_resource_gap_s: Math.max(
+      initial.seconds,
+      ...resources.slice(1).map((entry, index) => entry.seconds - resources[index].seconds),
+    ),
+    offered_batches: offers.length,
+    offered_positions: offers.reduce((total, offer) => total + offer.captures.length, 0),
+    accepted: expected.length,
+    persisted: reconciled?.persisted,
+    persist_backlog: reconciled?.unscanned,
+    errors: [
+      ...faults,
+      ...workerTicks
+        .filter((tick) => tick.transient_database_error)
+        .map((tick) => `worker_${tick.transient_database_error}`),
+      ...attempts.filter((entry) => entry.status !== 200).map((entry) => `gps_${entry.status}`),
+      ...maps
+        .filter((entry) => entry.status !== 200)
+        .map((entry) => `${entry.endpoint}_${entry.status}`),
+    ],
+    delivery_integrity: Boolean(
+      reconciled &&
+        expected.length === offers.reduce((total, offer) => total + offer.captures.length, 0),
+    ),
+    effective_retries: attempts.filter((entry) => !entry.first && !entry.deliberate_replay).length,
+    intentional_receipt_replays: attempts.filter(
+      (entry) => entry.deliberate_replay && entry.status === 200,
+    ).length,
+    duplicates_reported_on_repacked_batch: requestSamples.reduce(
+      (total, entry) => total + entry.repeated_events,
+      0,
+    ),
+    during_window_positions_per_s:
+      requestSamples
+        .filter((entry) => entry.completed_at_s <= plan.seconds)
+        .reduce((total, entry) => total + entry.positions, 0) / plan.seconds,
+    requests_per_s: offers.length / plan.seconds,
+    ack_ms: percentiles(requestSamples.map((entry) => entry.ack_ms)),
+    reconnect_ack_ms: plan.outage
+      ? percentiles(requestSamples.filter((entry) => entry.reconnect).map((entry) => entry.ack_ms))
+      : null,
+    control_ack_ms: percentiles(nominal.map((entry) => entry.ack_ms)),
+    generator_queue_ms: percentiles(requestSamples.map((entry) => entry.generator_queue_ms)),
+    offered_to_complete_ms: percentiles(
+      requestSamples.map((entry) => entry.offered_to_complete_ms),
+    ),
+    api_ms: percentiles(apiRequests.map((entry) => entry.api_ms)),
+    pool_ms: percentiles(apiRequests.map((entry) => entry.pg_pool_ms)),
+    sql_ms: percentiles(apiRequests.map((entry) => entry.sql_ms)),
+    commit_ms: percentiles(apiRequests.map((entry) => entry.commit_ms)),
+    cartography_ms: byEndpoint,
+    api_cpu_cores: cores('api'),
+    worker_cpu_cores: cores('worker'),
+    recovery_s: plan.outage
+      ? Math.max(
+          0,
+          ...requestSamples
+            .filter((entry) => entry.reconnect)
+            .map((entry) => entry.offered_to_complete_ms),
+        ) / 1000
+      : null,
+    outage_expected_positions: plan.outage ? plan.count * plan.outage : null,
+    outage_positions_committed: plan.outage
+      ? requestSamples
+          .filter((entry) => entry.reconnect)
+          .reduce((total, entry) => total + entry.positions, 0)
+      : null,
+    control_position_count: plan.outage
+      ? nominal.reduce((total, entry) => total + entry.positions, 0)
+      : null,
+    drained,
+    drain_s: drainSeconds,
+    commercial,
+    workerTicks,
+    resources,
+    requestSamples,
+    apiRequests,
+    attempts,
+    maps,
+  };
+}
+
+async function samplePostgis() {
+  const container = process.env.GEOPS_W6_R2_CONTAINER;
+  assert.match(container ?? '', /^geops-spec06-w6-load-[0-9]+$/);
+  try {
+    const { stdout } = await exec(
+      'docker',
+      ['stats', '--no-stream', '--format', '{{json .}}', container],
+      { timeout: 12_000 },
+    );
+    const sample = JSON.parse(stdout);
+    return { cpu: sample.CPUPerc, memory: sample.MemUsage, io: sample.BlockIO };
+  } catch (error) {
+    return { sampled: false, code: String(error.code ?? 'sample_error') };
+  }
+}
+
+function plansFor(mode) {
+  const all = [];
+  for (const order of [
+    ['distributed', false],
+    ['distributed', true],
+    ['synchronized', true],
+    ['synchronized', false],
+  ]) {
+    all.push({
+      scenario: 'nominal',
+      count: 25,
+      supervisors: 3,
+      sites: 650,
+      seconds: 900,
+      mode: order[0],
+      active: order[1],
+    });
+  }
+  for (const [scenario, count, sites] of [
+    ['growth', 50, 2000],
+    ['stress', 100, 5000],
+  ])
+    for (const mode of ['distributed', 'synchronized'])
+      all.push({ scenario, count, sites, supervisors: 5, seconds: 600, mode, active: true });
+  const reconnections = [5, 10, 25].flatMap((count) =>
+    [5, 15, 30].map((outage) => ({
+      scenario: 'reconnection',
+      mode: 'synchronized',
+      active: true,
+      seconds: 20,
+      count,
+      outage,
+      supervisors: 3,
+      sites: 650,
+    })),
+  );
+  if (mode === 'smoke') return [{ ...reconnections[0], scenario: 'smoke', outage: 15, seconds: 9 }];
+  if (mode === 'nominal') return all.filter((entry) => entry.scenario === 'nominal');
+  if (mode === 'growth-stress') return all.filter((entry) => entry.scenario !== 'nominal');
+  if (mode === 'reconnection') return reconnections;
+  assert.equal(mode, 'all');
+  return [
+    ...all.filter((entry) => entry.scenario === 'nominal'),
+    ...reconnections,
+    ...all.filter((entry) => entry.scenario !== 'nominal'),
+  ];
+}
+
+export async function runCapacity(context) {
+  const mode = process.env.GEOPS_W6_R2_PLAN ?? 'all';
+  const plans = plansFor(mode);
+  const api = child('spec06-w6-gps-load.mjs', 'api');
+  const data = {
+    mode,
+    capture_s: captureSeconds,
+    sync_s: syncSeconds,
+    worker: { ...workerBudget, debounce_s: 60, tick_s: 5 },
+    transport:
+      'Signed real v3 API (v2 fallback in smoke only), synthetic capture timestamps, 300 s real transmission cadence',
+    started_utc: new Date().toISOString(),
+    phases: [],
+    complete: false,
+  };
+  await mkdir(directory, { recursive: true });
+  const path = `${directory}/${mode}.json`;
+  async function save() {
+    await writeFile(`${path}.tmp`, `${JSON.stringify(data, null, 2)}\n`);
+    await rename(`${path}.tmp`, path);
+  }
+  try {
+    const origin = await api.ready();
+    const login = await fetch(`${origin}/v1/admin/auth/sessions`, {
+      method: 'POST',
+      headers: { origin: 'https://geops.example.invalid', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        email: 'owner@example.invalid',
+        password: 'synthetic-password-12345678',
+      }),
+    });
+    assert.equal(login.status, 200);
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    const initialSites = (
+      await context.database.query(
+        `SELECT count(*)::int AS n FROM client_site s JOIN client c ON c.id=s.client_id
+       WHERE s.tenant_id='synthetic' AND s.state='ACTIVE' AND c.state='ACTIVE'`,
+      )
+    ).rows[0].n;
+    await context.seedTrack();
+    // Setup integration fixtures create their own jobs in this disposable DB.
+    // Start capacity phases with only the workload's queue.
+    await context.database.query('DELETE FROM commercial_extra_visit_job');
+    let sites = initialSites;
+    for (const plan of plans) {
+      if (sites !== plan.sites) {
+        assert.ok(sites < plan.sites, 'Catalog grows monotonically within each run');
+        await context.seedCatalog(plan.sites - initialSites);
+        sites = plan.sites;
+      }
+      console.log(
+        `W6-R2 ${plan.scenario} ${plan.count} ${plan.mode} worker=${plan.active} started`,
+      );
+      const phase = await runPhase({ ...context, api, origin, cookie }, plan);
+      data.phases.push(phase);
+      await save();
+      console.log(
+        `W6-R2 ${plan.scenario} ${plan.count}: ${phase.accepted}/${phase.offered_positions}, p95 ${phase.ack_ms.p95?.toFixed(1) ?? 'n/a'} ms, errors=${phase.errors.length}, drain=${phase.drained}`,
+      );
+    }
+    data.complete = true;
+  } catch (error) {
+    data.failure = error.message;
+    throw error;
+  } finally {
+    await api.close();
+    data.finished_utc = new Date().toISOString();
+    await save();
+  }
+}
+
+if (process.env.GEOPS_W6_R2_ROLE === 'worker') await serveWorker();

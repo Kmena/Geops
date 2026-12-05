@@ -1,4 +1,5 @@
 # Scoped Windows power request. The thread clears it on exit, without editing the power plan.
+param([ValidateSet('all','smoke','nominal','growth-stress','reconnection')][string]$CapacityPlan)
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw 'This soak wrapper requires Windows.' }
 Add-Type -TypeDefinition @'
@@ -43,14 +44,18 @@ public sealed class GeopsSoakPowerRequest : IDisposable {
 
 $began = Get-Date
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-$evidence = Join-Path $root 'output/spec06-w6-r1'
+$evidence = Join-Path $root $(if ($CapacityPlan) { 'output/spec06-w6-r2' } else { 'output/spec06-w6-r1' })
 New-Item -ItemType Directory -Force -Path $evidence | Out-Null
 $scheme = (powercfg /getactivescheme | Out-String).Trim()
 $power = [GeopsSoakPowerRequest]::new()
 $runCompleted = $false
 try {
-  Write-Output "Temporary Windows system sleep request acquired for isolated W6-R1 soak (PID $PID)."
-  & (Join-Path $PSScriptRoot 'run-spec06-w6-load.ps1') -R1 -Tuned -SoakSeconds 7200
+  Write-Output "Temporary Windows system sleep request acquired for isolated capacity validation (PID $PID)."
+  if ($CapacityPlan) {
+    & (Join-Path $PSScriptRoot 'run-spec06-w6-load.ps1') -CapacityPlan $CapacityPlan
+  } else {
+    & (Join-Path $PSScriptRoot 'run-spec06-w6-load.ps1') -R1 -Tuned -SoakSeconds 7200
+  }
   $runCompleted = $true
 } finally {
   $power.Dispose()
@@ -65,6 +70,6 @@ try {
     active_power_scheme_unchanged = $unchanged
     kernel_sleep_events = $powerEvents
     runner_completed = $runCompleted
-  } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence 'soak-windows.json')
+  } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence $(if ($CapacityPlan) { "$CapacityPlan-windows.json" } else { 'soak-windows.json' }))
 }
 if ($powerEvents.Count) { throw 'Windows reported a sleep or standby event during the soak.' }

@@ -2,6 +2,7 @@
 param([ValidateRange(1,10)][int]$Rounds = 2, [ValidateRange(0,14400)][int]$SoakSeconds = 0,
   [ValidatePattern('^(1|10|25|50|100)(,(1|10|25|50|100))*$')][string]$Targets = '1,10,25,50,100',
   [switch]$Resilience, [switch]$Tuned, [switch]$R1, [switch]$Mixed,
+  [ValidateSet('all','smoke','nominal','growth-stress','reconnection')][string]$CapacityPlan,
   [ValidateRange(10,5000)][int]$SlotMs = 50)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -9,7 +10,7 @@ $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec06-w6-load-$PID"
 $db = "geops_verify_$(Get-Date -Format 'yyyyMMddHHmmss')"
 $started = $false
-$variables = @('DATABASE_URL','GEOPS_DATA_MODE','GEOPS_COMMERCIAL_AUTO_EVALUATION','GEOPS_W6_PAIR_ROUNDS','GEOPS_W6_SOAK_SECONDS','GEOPS_W6_TARGETS','GEOPS_W6_TUNED','GEOPS_W6_R1','GEOPS_W6_R1_MIXED','GEOPS_W6_R1_SLOT_MS')
+$variables = @('DATABASE_URL','GEOPS_DATA_MODE','GEOPS_COMMERCIAL_AUTO_EVALUATION','GEOPS_W6_PAIR_ROUNDS','GEOPS_W6_SOAK_SECONDS','GEOPS_W6_TARGETS','GEOPS_W6_TUNED','GEOPS_W6_R1','GEOPS_W6_R1_MIXED','GEOPS_W6_R1_SLOT_MS','GEOPS_W6_R2','GEOPS_W6_R2_PLAN','GEOPS_W6_R2_CONTAINER','GEOPS_W6_R2_ROLE')
 $previous = @{}
 foreach ($name in $variables) { $previous[$name] = [Environment]::GetEnvironmentVariable($name,'Process') }
 function Wait-Postgis {
@@ -51,6 +52,10 @@ try {
   $env:GEOPS_W6_R1 = if ($R1) { '1' } else { '0' }
   $env:GEOPS_W6_R1_MIXED = if ($Mixed) { '1' } else { '0' }
   $env:GEOPS_W6_R1_SLOT_MS = "$SlotMs"
+  $env:GEOPS_W6_R2 = if ($CapacityPlan) { '1' } else { '0' }
+  $env:GEOPS_W6_R2_PLAN = $CapacityPlan
+  $env:GEOPS_W6_R2_CONTAINER = $container
+  Remove-Item Env:GEOPS_W6_R2_ROLE -ErrorAction SilentlyContinue
   node --import tsx apps/api/test/client-catalog.integration.mjs
   node --import tsx apps/api/test/spec06-r2-extra-visits.integration.mjs
   if ($Resilience) {
