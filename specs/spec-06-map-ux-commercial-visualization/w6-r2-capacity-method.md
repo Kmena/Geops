@@ -27,3 +27,9 @@ pwsh -NoProfile -File scripts/run-spec06-w6-r1-soak.ps1 -CapacityPlan all
 ```
 
 El wrapper usa una solicitud temporal de energía durante el laboratorio y la libera al salir. Los registros de matriz y energía quedan bajo `output/spec06-w6-r2`. El modo `smoke` usa una desconexión sintética corta para verificar los contratos y el drenaje antes de medir. Los modos `nominal`, `growth-stress` y `reconnection` permiten repetir cada grupo independientemente. El primer ensayo completo terminó el par distribuido y se detuvo al preparar la fase sincronizada por la protección del historial inmutable. El modo explícito `remaining` completa la comparación sincronizada, reconexiones y escalas de 50 y 100 con el runner corregido. Se conserva la evidencia R1 de integridad, resiliencia, restauración, rollback y 120 minutos continuos. [Cierre W6-R1](w6-r1-lab-report.md).
+
+Las primeras ejecuciones limitaron el envío a tres intentos y verificaron el reenvío deliberado con un intento. El runner actualizado permite hasta seis intentos de transporte, incluida la verificación del recibo tras perder el ACK, y conserva la evidencia de escritura si falla el reenvío. El modo `recheck` registra la repetición por separado y recibe casos explícitos en `-CapacityCases`. Las reconexiones usan `reconnection-<dispositivos>-<minutos>`. Para carga regular se usa `<escenario>-<dispositivos>-<modulación>-<estado>`, como `stress-100-synchronized-on`.
+
+```powershell
+pwsh -NoProfile -File scripts/run-spec06-w6-r1-soak.ps1 -CapacityPlan recheck -CapacityCases 'reconnection-10-30'
+```

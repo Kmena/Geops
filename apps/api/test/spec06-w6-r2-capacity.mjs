@@ -456,6 +456,30 @@ async function runPhase(context, plan) {
   let drained = false;
   let commercial = [];
   const measuredUntil = plan.seconds * 1000;
+  async function sendWithRetry(row, packet, version, deliberateReplay = false) {
+    let result;
+    for (let retry = 0; retry < 6; retry++) {
+      result = await post(origin, row, packet, version);
+      attempts.push({
+        version,
+        first: retry === 0,
+        status: result.status,
+        ack_ms: result.ack_ms,
+        deliberate_replay: deliberateReplay,
+      });
+      if (result.status === 200 || retry === 5) break;
+      if (!(typeof result.status === 'string' || result.status === 429 || result.status >= 500))
+        break;
+      const retryAfter = Number(result.retryAfter);
+      const backoff =
+        result.status === 429 && Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(3600, retryAfter) * 1000
+          : 2000 * 2 ** (retry + Number(deliberateReplay));
+      await sleep(backoff);
+    }
+    return result;
+  }
+
   async function sendOffer(offer) {
     const due = at + offer.due * 1000;
     await sleep(Math.max(0, due - performance.now()));
@@ -465,45 +489,12 @@ async function runPhase(context, plan) {
     const repeated = priorEvent ? [priorEvent.event_id] : [];
     const packet = encode(offer.row, priorEvent ? [priorEvent, ...events] : events, version);
     const schedulerQueueMs = Math.max(0, performance.now() - due);
-    let result;
-    for (let n = 0; n < 3; n++) {
-      result = await post(origin, offer.row, packet, version);
-      attempts.push({
-        version,
-        first: n === 0,
-        status: result.status,
-        ack_ms: result.ack_ms,
-        deliberate_replay: false,
-      });
-      if (result.status === 200) break;
-      const backoff = result.retryAfter ? Number(result.retryAfter) * 1000 : 2000 * 2 ** n;
-      if (
-        n < 2 &&
-        (typeof result.status === 'string' || result.status === 429 || result.status >= 500)
-      )
-        await sleep(backoff);
-      else break;
-    }
+    const result = await sendWithRetry(offer.row, packet, version);
     const ack = assertAck(result, packet, null, repeated);
     previousEvent.set(offer.row.device, events.at(-1));
     expected.push(...events.map((event) => ({ ...event, device: offer.row.device, version })));
-    let finalAck = performance.now();
-    if (offer.replay) {
-      // Simulate a committed request with a lost response. The app keeps the
-      // exact events and backs off 2 seconds, then signs with a new nonce.
-      await sleep(2000);
-      const repeated = await post(origin, offer.row, packet, version);
-      attempts.push({
-        version,
-        first: false,
-        status: repeated.status,
-        ack_ms: repeated.ack_ms,
-        deliberate_replay: true,
-      });
-      assertAck(repeated, packet, ack);
-      finalAck = performance.now();
-    }
-    requestSamples.push({
+    const firstAck = performance.now();
+    const sample = {
       batch: packet.batchId,
       version,
       positions: events.length,
@@ -511,9 +502,21 @@ async function runPhase(context, plan) {
       reconnect: offer.reconnect,
       generator_queue_ms: schedulerQueueMs,
       ack_ms: result.ack_ms,
-      offered_to_complete_ms: finalAck - due,
-      completed_at_s: (finalAck - at) / 1000,
-    });
+      offered_to_complete_ms: firstAck - due,
+      completed_at_s: (firstAck - at) / 1000,
+      replay_verified: offer.replay ? false : null,
+    };
+    requestSamples.push(sample);
+    if (offer.replay) {
+      // Keep the committed receipt and retry the same events after a lost ACK.
+      await sleep(2000);
+      const replay = await sendWithRetry(offer.row, packet, version, true);
+      assertAck(replay, packet, ack);
+      const finalAck = performance.now();
+      sample.replay_verified = true;
+      sample.offered_to_complete_ms = finalAck - due;
+      sample.completed_at_s = (finalAck - at) / 1000;
+    }
   }
   async function readMaps() {
     for (let poll = 0; poll * 60 < plan.seconds; poll++) {
@@ -592,6 +595,7 @@ async function runPhase(context, plan) {
       : null;
   };
   const nominal = requestSamples.filter((entry) => !entry.reconnect);
+  const recovered = requestSamples.filter((entry) => entry.reconnect);
   const byEndpoint = Object.fromEntries(
     ['catalog', 'preview', 'commercial', 'compliance'].map((endpoint) => [
       endpoint,
@@ -626,9 +630,8 @@ async function runPhase(context, plan) {
         expected.length === offers.reduce((total, offer) => total + offer.captures.length, 0),
     ),
     effective_retries: attempts.filter((entry) => !entry.first && !entry.deliberate_replay).length,
-    intentional_receipt_replays: attempts.filter(
-      (entry) => entry.deliberate_replay && entry.status === 200,
-    ).length,
+    replay_retries: attempts.filter((entry) => !entry.first && entry.deliberate_replay).length,
+    intentional_receipt_replays: requestSamples.filter((entry) => entry.replay_verified).length,
     duplicates_reported_on_repacked_batch: requestSamples.reduce(
       (total, entry) => total + entry.repeated_events,
       0,
@@ -654,19 +657,15 @@ async function runPhase(context, plan) {
     cartography_ms: byEndpoint,
     api_cpu_cores: cores('api'),
     worker_cpu_cores: cores('worker'),
-    recovery_s: plan.outage
-      ? Math.max(
-          0,
-          ...requestSamples
-            .filter((entry) => entry.reconnect)
-            .map((entry) => entry.offered_to_complete_ms),
-        ) / 1000
-      : null,
+    recovery_s:
+      plan.outage &&
+      recovered.length === plan.count &&
+      recovered.every((entry) => entry.replay_verified !== false)
+        ? Math.max(...recovered.map((entry) => entry.offered_to_complete_ms)) / 1000
+        : null,
     outage_expected_positions: plan.outage ? plan.count * plan.outage : null,
     outage_positions_committed: plan.outage
-      ? requestSamples
-          .filter((entry) => entry.reconnect)
-          .reduce((total, entry) => total + entry.positions, 0)
+      ? recovered.reduce((total, entry) => total + entry.positions, 0)
       : null,
     control_position_count: plan.outage
       ? nominal.reduce((total, entry) => total + entry.positions, 0)
@@ -699,7 +698,7 @@ async function samplePostgis() {
   }
 }
 
-function plansFor(mode) {
+function plansFor(mode, selection) {
   const all = [];
   for (const order of [
     ['distributed', false],
@@ -739,6 +738,23 @@ function plansFor(mode) {
   if (mode === 'nominal') return all.filter((entry) => entry.scenario === 'nominal');
   if (mode === 'growth-stress') return all.filter((entry) => entry.scenario !== 'nominal');
   if (mode === 'reconnection') return reconnections;
+  if (mode === 'recheck') {
+    const keys = selection.split(',');
+    const phases = new Map(
+      [...reconnections, ...all].map((phase) => [
+        phase.outage
+          ? `reconnection-${phase.count}-${phase.outage}`
+          : `${phase.scenario}-${phase.count}-${phase.mode}-${phase.active ? 'on' : 'off'}`,
+        phase,
+      ]),
+    );
+    assert.ok(
+      keys.every((key) => phases.has(key)),
+      'Use exact capacity case names',
+    );
+    assert.equal(new Set(keys).size, keys.length, 'Capacity case selection has duplicates');
+    return [...phases].filter(([key]) => keys.includes(key)).map(([, phase]) => phase);
+  }
   assert.ok(mode === 'all' || mode === 'remaining');
   return [
     ...all.filter(
@@ -751,7 +767,7 @@ function plansFor(mode) {
 
 export async function runCapacity(context) {
   const mode = process.env.GEOPS_W6_R2_PLAN ?? 'all';
-  const plans = plansFor(mode);
+  const plans = plansFor(mode, process.env.GEOPS_W6_R2_CASES ?? '');
   const api = child('spec06-w6-gps-load.mjs', 'api');
   const data = {
     mode,

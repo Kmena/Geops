@@ -1,7 +1,11 @@
 # Scoped Windows power request. The thread clears it on exit, without editing the power plan.
-param([ValidateSet('all','smoke','nominal','growth-stress','reconnection','remaining')][string]$CapacityPlan)
+param([ValidateSet('all','smoke','nominal','growth-stress','reconnection','remaining','recheck')][string]$CapacityPlan,
+  [string]$CapacityCases)
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw 'This soak wrapper requires Windows.' }
+if (($CapacityPlan -eq 'recheck') -ne [bool]$CapacityCases) {
+  throw 'CapacityCases is required for recheck and applies only to that plan.'
+}
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -52,7 +56,7 @@ $runCompleted = $false
 try {
   Write-Output "Temporary Windows system sleep request acquired for isolated capacity validation (PID $PID)."
   if ($CapacityPlan) {
-    & (Join-Path $PSScriptRoot 'run-spec06-w6-load.ps1') -CapacityPlan $CapacityPlan
+    & (Join-Path $PSScriptRoot 'run-spec06-w6-load.ps1') -CapacityPlan $CapacityPlan -CapacityCases $CapacityCases
   } else {
     & (Join-Path $PSScriptRoot 'run-spec06-w6-load.ps1') -R1 -Tuned -SoakSeconds 7200
   }
