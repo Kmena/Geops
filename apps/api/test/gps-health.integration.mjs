@@ -21,7 +21,8 @@ const auth = new AdminAuthService(pool, { sessionKey: Buffer.alloc(32, 3),
   csrfKey: Buffer.alloc(32, 4), allowedOrigins: ['https://geops.example.invalid'] });
 const sessions = new DeviceSessionService(pool);
 const policies = new GpsPolicyService(pool);
-const health = new GpsHealthService(pool, policies);
+let quotaClock;
+const health = new GpsHealthService(pool, policies, () => quotaClock ?? new Date());
 const app = createApp({ readinessProbe: async () => true, logLevel: 'silent', adminAuth: auth,
   deviceSessions: sessions, gpsPolicies: policies, gpsHealth: health, secureCookie: false });
 let checks = 0;
@@ -164,9 +165,12 @@ try {
   const audit = await pool.query("SELECT count(*)::int AS n FROM audit_event WHERE action='gps.health.read' AND outcome='success' AND actor_id=$1", [adminId]);
   check(audit.rows[0].n >= 1, 'sensitive read audited');
   await pool.query('DELETE FROM gps_health_request_quota WHERE device_id=$1', [deviceId]);
+  // All seven requests exercise the same minute bucket, even on a busy host.
+  quotaClock = new Date();
   for (let i = 0; i < 6; i++) check((await post(batch)).statusCode === 200, 'quota accepted');
   const limited = await post(batch);
   check(limited.statusCode === 429 && Number(limited.headers['retry-after']) > 0, 'quota rejected with Retry-After');
+  quotaClock = undefined;
   await pool.query('DELETE FROM gps_health_request_quota WHERE device_id=$1', [deviceId]);
   await pool.query("UPDATE mdm_binding SET state='REVOKED' WHERE id=$1", [bindingId]);
   await pool.query("INSERT INTO mdm_binding(id,geops_device_id,provider,customer_id,mdm_device_id,state) VALUES($1,$2,'fake','tenant-b','synthetic-transferred','ACTIVE')", [randomUUID(), deviceId]);

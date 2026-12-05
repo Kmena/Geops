@@ -1,0 +1,19 @@
+[
+  {
+    "test": "apps/api/test/gps-health.integration.mjs",
+    "first_result": "FAIL",
+    "failure": "Expected 429 and Retry-After were absent in the wall-clock quota test",
+    "rerun_result": "PASS",
+    "checks": 37,
+    "runner": "scripts/run-spec06-r1-integration.ps1 -OnlyGps"
+  },
+  {
+    "test": "apps/api/test/compliance-dashboard.integration.mjs",
+    "first_result": "FAIL",
+    "failure": "31-day dashboard p95 exceeded 1500 ms",
+    "rerun_result": "PASS",
+    "checks": 76,
+    "p95_ms": { "1d": 913, "7d": 1361, "31d": 1279 },
+    "runner": "scripts/run-spec06-r1-integration.ps1"
+  }
+]

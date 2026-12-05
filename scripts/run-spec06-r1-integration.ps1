@@ -1,25 +1,16 @@
 # Disposable SPEC-06 R1 commercial regression. Never use an operational database.
-param([switch]$WithPerformance, [switch]$WithR2, [switch]$WithW5, [switch]$OnlyR2, [switch]$OnlyR2Performance, [switch]$OnlyConcurrency, [switch]$OnlySpatial, [switch]$OnlyUpgrade, [switch]$OnlyMdm, [switch]$OnlyGps, [switch]$SkipConcurrency, [switch]$W6Regressions)
+param([switch]$WithPerformance, [switch]$WithR2, [switch]$WithW5, [switch]$OnlyR2, [switch]$OnlyR2Performance, [switch]$OnlyConcurrency, [switch]$OnlySpatial, [switch]$OnlyUpgrade, [switch]$OnlyMdm, [switch]$OnlyGps, [switch]$SkipConcurrency, [switch]$W6Regressions, [switch]$W6R1Regressions)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec06-r1-$PID"
 $database = 'geops_verify_' + (Get-Date -Format 'yyyyMMddHHmmss')
 $started = $false
-$port = 55444
-$socket = [System.Net.Sockets.TcpClient]::new()
-try {
-  $socket.Connect('127.0.0.1', $port)
-  throw "Port $port is already in use."
-} catch [System.Net.Sockets.SocketException] {
-  # An unused loopback port is required before creating the disposable container.
-} finally {
-  $socket.Dispose()
-}
+$port = $null
 Push-Location -LiteralPath $root
 try {
   & docker image inspect 'postgis/postgis:18-3.6' *> $null
   if ($LASTEXITCODE -ne 0) { throw 'The PostGIS image is not cached.' }
-  & docker run --rm --name $container --cpus 1 --memory 1g -e POSTGRES_PASSWORD=synthetic-only -e PGCTLTIMEOUT=300 -p "127.0.0.1:${port}:5432" -d 'postgis/postgis:18-3.6' | Out-Null
+  & docker run --rm --name $container --cpus 1 --memory 1g -e POSTGRES_PASSWORD=synthetic-only -e PGCTLTIMEOUT=300 -p '127.0.0.1::5432' -d 'postgis/postgis:18-3.6' | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Could not start disposable PostGIS.' }
   $started = $true
   $ready = $false
@@ -32,6 +23,15 @@ try {
     & docker logs --tail 80 $container
     throw 'Disposable PostGIS did not become ready.'
   }
+  for ($attempt = 0; $attempt -lt 30; $attempt++) {
+    $mapping = (& docker port $container '5432/tcp' 2>$null | Out-String).Trim()
+    if ($LASTEXITCODE -eq 0 -and $mapping -match '^127\.0\.0\.1:([0-9]+)$') {
+      $port = $Matches[1]
+      break
+    }
+    Start-Sleep -Milliseconds 500
+  }
+  if (-not $port) { throw 'Disposable PostGIS loopback port is unavailable.' }
   & docker exec $container psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE $database" | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Could not create disposable verification database.' }
   $env:DATABASE_URL = "postgres://postgres:synthetic-only@127.0.0.1:$port/$database"
@@ -105,7 +105,9 @@ try {
     }
     & docker stats --no-stream --format 'R1 PostGIS container: CPU {{.CPUPerc}}, memory {{.MemUsage}}' $container
   }
-  if ($W6Regressions) {
+  if ($W6Regressions -or $W6R1Regressions) {
+    $evidence = if ($W6R1Regressions) { 'output/spec06-w6-r1' } else { 'output/spec06-w6' }
+    New-Item -ItemType Directory -Path $evidence -Force | Out-Null
     $regressions = @()
     $separateTests = @(
       'apps/api/test/mdm-inventory.integration.mjs',
@@ -137,8 +139,7 @@ try {
         & node --import tsx $test
         $result = if ($LASTEXITCODE -eq 0) { 'PASS' } else { 'FAIL' }
         $regressions += @{test=$test; result=$result}
-        New-Item -ItemType Directory -Path 'output/spec06-w6' -Force | Out-Null
-        ConvertTo-Json -InputObject $regressions | Set-Content -LiteralPath 'output/spec06-w6/postgis-regressions.json'
+        ConvertTo-Json -InputObject $regressions | Set-Content -LiteralPath (Join-Path $evidence 'postgis-regressions.json')
       }
     }
     if ($regressions.result -contains 'FAIL') { throw 'One or more W6 regressions failed. See postgis-regressions.json.' }
