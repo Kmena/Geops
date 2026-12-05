@@ -2,6 +2,8 @@
 
 Rama `codex/spec06-map-ux-commercial-visualization`. Base `dc1fd7e`. Esquema objetivo **0044**. Resultado de la evaluación **`SPEC06_W6_PARTIAL`**, con promoción bloqueada por los criterios de rendimiento pendientes.
 
+**Actualización W6-R1.** `SPEC06_W6_PARTIAL` se mantiene por latencia absoluta, incremento del ACK con el worker y capacidad sostenida bajo carga mixta. El rollback de imagen y la prueba continua de 120 minutos pasaron en laboratorio. El cierre W6-R1 conserva la evidencia previa y registra las comprobaciones nuevas por separado. [Resultado W6-R1](w6-r1-lab-report.md).
+
 | Criterio | Estado | Evidencia o límite |
 | --- | --- | --- |
 | `SCHEMA_RECOVERY_READINESS` | `PASS_LAB` | Recuperación supervisada 0042/0043/0044, con validación antes de reapertura. |

@@ -2,7 +2,16 @@
 
 Fecha: 2026-12-04. Rama: `codex/spec06-map-ux-commercial-visualization`. Referencia inicial: `94c2070`.
 
-## Resultado
+## Actualización W6-R1 · 2026-12-05
+
+| Wave | Estado vigente | Evidencia |
+| --- | --- | --- |
+| W3 | `SPEC06_W3_PASS_LAB` | El catálogo masivo de sedes confirmado en W6 coexiste con una capa KMZ independiente. Chromium verificó activación opcional, elección de archivo, permisos, pertenencia, agrupación, selección y listas comerciales intactas. |
+| W4 | `SPEC06_W4_PARTIAL` | Contexto comercial `PASS_LAB`. Chromium verificó dispositivo, fecha, rutas, revocación de jornada, reasignación de vendedor y ausencia de evidencia obsoleta. La calibración física continúa pendiente. |
+
+[Resultado de Chromium y cinco capturas](../../output/spec06-w6-r1/browser/results.json) · [Cierre W6-R1](w6-r1-lab-report.md).
+
+## Resultado en la entrega original W3/W4
 
 | Wave | Estado | Motivo |
 | --- | --- | --- |

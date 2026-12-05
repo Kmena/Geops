@@ -1,0 +1,946 @@
+[
+  {
+    "cpu": "33.20%",
+    "sampled_at_utc": "2026-12-05T15:29:26.2237594Z",
+    "memory": "77.97MiB / 1GiB",
+    "network_io": "746B / 0B",
+    "block_io": "0B / 0B",
+    "pids": "8"
+  },
+  {
+    "cpu": "0.01%",
+    "sampled_at_utc": "2026-12-05T15:30:28.4181246Z",
+    "memory": "108.2MiB / 1GiB",
+    "network_io": "549kB / 203kB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "2.12%",
+    "sampled_at_utc": "2026-12-05T15:31:30.0263953Z",
+    "memory": "236.7MiB / 1GiB",
+    "network_io": "1.32MB / 54.3MB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "7.87%",
+    "sampled_at_utc": "2026-12-05T15:32:32.6962684Z",
+    "memory": "247.9MiB / 1GiB",
+    "network_io": "2.88MB / 145MB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "3.87%",
+    "sampled_at_utc": "2026-12-05T15:33:34.2975127Z",
+    "memory": "241.4MiB / 1GiB",
+    "network_io": "3.85MB / 181MB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "6.17%",
+    "sampled_at_utc": "2026-12-05T15:34:36.5241113Z",
+    "memory": "230.4MiB / 1GiB",
+    "network_io": "4.73MB / 235MB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "67.78%",
+    "sampled_at_utc": "2026-12-05T15:35:38.5896485Z",
+    "memory": "218.8MiB / 1GiB",
+    "network_io": "6.04MB / 307MB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "1.19%",
+    "sampled_at_utc": "2026-12-05T15:36:40.2176441Z",
+    "memory": "181.4MiB / 1GiB",
+    "network_io": "7.23MB / 362MB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.75%",
+    "sampled_at_utc": "2026-12-05T15:37:41.8991823Z",
+    "memory": "181.7MiB / 1GiB",
+    "network_io": "8.83MB / 435MB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "1.71%",
+    "sampled_at_utc": "2026-12-05T15:38:44.3588709Z",
+    "memory": "182.1MiB / 1GiB",
+    "network_io": "10.2MB / 507MB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.03%",
+    "sampled_at_utc": "2026-12-05T15:39:45.9366376Z",
+    "memory": "182.5MiB / 1GiB",
+    "network_io": "11.8MB / 580MB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.34%",
+    "sampled_at_utc": "2026-12-05T15:40:47.9682911Z",
+    "memory": "182.9MiB / 1GiB",
+    "network_io": "13.4MB / 652MB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "5.29%",
+    "sampled_at_utc": "2026-12-05T15:41:49.7042207Z",
+    "memory": "183.3MiB / 1GiB",
+    "network_io": "15MB / 725MB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.01%",
+    "sampled_at_utc": "2026-12-05T15:42:52.2750309Z",
+    "memory": "183.5MiB / 1GiB",
+    "network_io": "16.7MB / 798MB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "9.30%",
+    "sampled_at_utc": "2026-12-05T15:43:54.4345055Z",
+    "memory": "184MiB / 1GiB",
+    "network_io": "18.2MB / 871MB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "1.99%",
+    "sampled_at_utc": "2026-12-05T15:44:56.0286462Z",
+    "memory": "186.6MiB / 1GiB",
+    "network_io": "19.8MB / 943MB",
+    "block_io": "0B / 0B",
+    "pids": "12"
+  },
+  {
+    "cpu": "0.49%",
+    "sampled_at_utc": "2026-12-05T15:45:58.3364703Z",
+    "memory": "184.8MiB / 1GiB",
+    "network_io": "21.7MB / 1.02GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.10%",
+    "sampled_at_utc": "2026-12-05T15:47:00.0741224Z",
+    "memory": "251.2MiB / 1GiB",
+    "network_io": "23.2MB / 1.09GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "0.03%",
+    "sampled_at_utc": "2026-12-05T15:48:02.4396858Z",
+    "memory": "253.2MiB / 1GiB",
+    "network_io": "25.4MB / 1.16GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "0.02%",
+    "sampled_at_utc": "2026-12-05T15:49:04.4581190Z",
+    "memory": "251.5MiB / 1GiB",
+    "network_io": "27.1MB / 1.24GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "2.55%",
+    "sampled_at_utc": "2026-12-05T15:50:19.4666927Z",
+    "memory": "186.4MiB / 1GiB",
+    "network_io": "29.4MB / 1.31GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.69%",
+    "sampled_at_utc": "2026-12-05T15:51:22.2781216Z",
+    "memory": "186.8MiB / 1GiB",
+    "network_io": "31.3MB / 1.38GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "12.94%",
+    "sampled_at_utc": "2026-12-05T15:52:24.4391135Z",
+    "memory": "250.2MiB / 1GiB",
+    "network_io": "33.4MB / 1.45GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "0.42%",
+    "sampled_at_utc": "2026-12-05T15:53:26.0294771Z",
+    "memory": "255.1MiB / 1GiB",
+    "network_io": "35.3MB / 1.53GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "0.02%",
+    "sampled_at_utc": "2026-12-05T15:54:27.9246195Z",
+    "memory": "255.2MiB / 1GiB",
+    "network_io": "37.6MB / 1.6GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "8.17%",
+    "sampled_at_utc": "2026-12-05T15:55:39.1139478Z",
+    "memory": "188.6MiB / 1GiB",
+    "network_io": "39.9MB / 1.67GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.54%",
+    "sampled_at_utc": "2026-12-05T15:56:40.7190414Z",
+    "memory": "257.8MiB / 1GiB",
+    "network_io": "41.9MB / 1.75GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "0.10%",
+    "sampled_at_utc": "2026-12-05T15:57:42.3302367Z",
+    "memory": "189.6MiB / 1GiB",
+    "network_io": "44.1MB / 1.82GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "62.50%",
+    "sampled_at_utc": "2026-12-05T15:58:43.9126337Z",
+    "memory": "260.4MiB / 1GiB",
+    "network_io": "46.2MB / 1.89GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "66.74%",
+    "sampled_at_utc": "2026-12-05T15:59:45.7080875Z",
+    "memory": "254.3MiB / 1GiB",
+    "network_io": "47.7MB / 1.95GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "80.18%",
+    "sampled_at_utc": "2026-12-05T16:00:48.0944032Z",
+    "memory": "261.2MiB / 1GiB",
+    "network_io": "50.5MB / 2.03GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "6.03%",
+    "sampled_at_utc": "2026-12-05T16:01:50.8186248Z",
+    "memory": "258MiB / 1GiB",
+    "network_io": "52.4MB / 2.11GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "17.73%",
+    "sampled_at_utc": "2026-12-05T16:02:52.6609475Z",
+    "memory": "253.1MiB / 1GiB",
+    "network_io": "54.4MB / 2.15GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "75.23%",
+    "sampled_at_utc": "2026-12-05T16:03:55.4093757Z",
+    "memory": "248.5MiB / 1GiB",
+    "network_io": "55.9MB / 2.22GB",
+    "block_io": "0B / 0B",
+    "pids": "24"
+  },
+  {
+    "cpu": "2.92%",
+    "sampled_at_utc": "2026-12-05T16:04:57.0511853Z",
+    "memory": "249.5MiB / 1GiB",
+    "network_io": "58.6MB / 2.28GB",
+    "block_io": "0B / 0B",
+    "pids": "24"
+  },
+  {
+    "cpu": "51.00%",
+    "sampled_at_utc": "2026-12-05T16:05:58.7303840Z",
+    "memory": "237.4MiB / 1GiB",
+    "network_io": "60.4MB / 2.34GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "10.41%",
+    "sampled_at_utc": "2026-12-05T16:07:00.3266715Z",
+    "memory": "194.5MiB / 1GiB",
+    "network_io": "63.3MB / 2.41GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "6.09%",
+    "sampled_at_utc": "2026-12-05T16:08:11.5878133Z",
+    "memory": "249.2MiB / 1GiB",
+    "network_io": "65.8MB / 2.5GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "1.10%",
+    "sampled_at_utc": "2026-12-05T16:09:13.2722168Z",
+    "memory": "221MiB / 1GiB",
+    "network_io": "68.4MB / 2.56GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "0.00%",
+    "sampled_at_utc": "2026-12-05T16:10:15.1843393Z",
+    "memory": "196.2MiB / 1GiB",
+    "network_io": "70.5MB / 2.63GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "2.86%",
+    "sampled_at_utc": "2026-12-05T16:11:27.2360801Z",
+    "memory": "249.5MiB / 1GiB",
+    "network_io": "73.7MB / 2.72GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "61.83%",
+    "sampled_at_utc": "2026-12-05T16:12:28.9279297Z",
+    "memory": "229.3MiB / 1GiB",
+    "network_io": "75.8MB / 2.79GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "0.60%",
+    "sampled_at_utc": "2026-12-05T16:13:31.3278737Z",
+    "memory": "199.9MiB / 1GiB",
+    "network_io": "78.8MB / 2.85GB",
+    "block_io": "0B / 0B",
+    "pids": "12"
+  },
+  {
+    "cpu": "0.02%",
+    "sampled_at_utc": "2026-12-05T16:14:32.9472644Z",
+    "memory": "198.8MiB / 1GiB",
+    "network_io": "81.5MB / 2.93GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.00%",
+    "sampled_at_utc": "2026-12-05T16:15:34.8258185Z",
+    "memory": "199.6MiB / 1GiB",
+    "network_io": "84.4MB / 3GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.13%",
+    "sampled_at_utc": "2026-12-05T16:16:36.9676481Z",
+    "memory": "200.1MiB / 1GiB",
+    "network_io": "87.1MB / 3.07GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.11%",
+    "sampled_at_utc": "2026-12-05T16:17:38.5751729Z",
+    "memory": "200.9MiB / 1GiB",
+    "network_io": "90.1MB / 3.15GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.02%",
+    "sampled_at_utc": "2026-12-05T16:18:40.1831208Z",
+    "memory": "201.7MiB / 1GiB",
+    "network_io": "92.9MB / 3.22GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.46%",
+    "sampled_at_utc": "2026-12-05T16:19:41.7888913Z",
+    "memory": "202.5MiB / 1GiB",
+    "network_io": "96MB / 3.3GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.04%",
+    "sampled_at_utc": "2026-12-05T16:20:43.3977028Z",
+    "memory": "203.3MiB / 1GiB",
+    "network_io": "98.9MB / 3.37GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "14.08%",
+    "sampled_at_utc": "2026-12-05T16:21:45.0247914Z",
+    "memory": "204.1MiB / 1GiB",
+    "network_io": "102MB / 3.44GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.75%",
+    "sampled_at_utc": "2026-12-05T16:22:46.6342730Z",
+    "memory": "205MiB / 1GiB",
+    "network_io": "105MB / 3.52GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.02%",
+    "sampled_at_utc": "2026-12-05T16:23:48.3893924Z",
+    "memory": "205.2MiB / 1GiB",
+    "network_io": "108MB / 3.59GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.58%",
+    "sampled_at_utc": "2026-12-05T16:24:50.0431399Z",
+    "memory": "206.2MiB / 1GiB",
+    "network_io": "111MB / 3.67GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "10.24%",
+    "sampled_at_utc": "2026-12-05T16:25:52.6393615Z",
+    "memory": "206.7MiB / 1GiB",
+    "network_io": "114MB / 3.74GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "13.69%",
+    "sampled_at_utc": "2026-12-05T16:26:54.3460444Z",
+    "memory": "276.9MiB / 1GiB",
+    "network_io": "117MB / 3.82GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "1.19%",
+    "sampled_at_utc": "2026-12-05T16:27:55.9395543Z",
+    "memory": "277MiB / 1GiB",
+    "network_io": "119MB / 3.89GB",
+    "block_io": "0B / 0B",
+    "pids": "24"
+  },
+  {
+    "cpu": "0.11%",
+    "sampled_at_utc": "2026-12-05T16:28:57.6602849Z",
+    "memory": "273.9MiB / 1GiB",
+    "network_io": "124MB / 3.97GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "70.61%",
+    "sampled_at_utc": "2026-12-05T16:29:59.3743111Z",
+    "memory": "277.4MiB / 1GiB",
+    "network_io": "125MB / 4.03GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "47.93%",
+    "sampled_at_utc": "2026-12-05T16:31:01.0545853Z",
+    "memory": "270.3MiB / 1GiB",
+    "network_io": "130MB / 4.08GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "34.15%",
+    "sampled_at_utc": "2026-12-05T16:32:02.6542314Z",
+    "memory": "262.5MiB / 1GiB",
+    "network_io": "131MB / 4.14GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "65.29%",
+    "sampled_at_utc": "2026-12-05T16:33:04.2564841Z",
+    "memory": "238.5MiB / 1GiB",
+    "network_io": "135MB / 4.21GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "33.04%",
+    "sampled_at_utc": "2026-12-05T16:34:10.2828867Z",
+    "memory": "259.4MiB / 1GiB",
+    "network_io": "138MB / 4.28GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "0.20%",
+    "sampled_at_utc": "2026-12-05T16:35:12.0079098Z",
+    "memory": "209.6MiB / 1GiB",
+    "network_io": "142MB / 4.34GB",
+    "block_io": "0B / 0B",
+    "pids": "12"
+  },
+  {
+    "cpu": "0.00%",
+    "sampled_at_utc": "2026-12-05T16:36:13.6000988Z",
+    "memory": "207.8MiB / 1GiB",
+    "network_io": "144MB / 4.41GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.15%",
+    "sampled_at_utc": "2026-12-05T16:37:15.2347407Z",
+    "memory": "207.9MiB / 1GiB",
+    "network_io": "149MB / 4.49GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.13%",
+    "sampled_at_utc": "2026-12-05T16:38:17.4033604Z",
+    "memory": "207.9MiB / 1GiB",
+    "network_io": "151MB / 4.56GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "2.61%",
+    "sampled_at_utc": "2026-12-05T16:39:19.0044417Z",
+    "memory": "207.9MiB / 1GiB",
+    "network_io": "155MB / 4.64GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.00%",
+    "sampled_at_utc": "2026-12-05T16:40:20.6065170Z",
+    "memory": "207.9MiB / 1GiB",
+    "network_io": "158MB / 4.71GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "9.37%",
+    "sampled_at_utc": "2026-12-05T16:41:22.2100179Z",
+    "memory": "208MiB / 1GiB",
+    "network_io": "162MB / 4.79GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.13%",
+    "sampled_at_utc": "2026-12-05T16:42:23.8072095Z",
+    "memory": "208MiB / 1GiB",
+    "network_io": "165MB / 4.86GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.13%",
+    "sampled_at_utc": "2026-12-05T16:43:25.4324702Z",
+    "memory": "208.1MiB / 1GiB",
+    "network_io": "169MB / 4.94GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.35%",
+    "sampled_at_utc": "2026-12-05T16:44:27.6681154Z",
+    "memory": "208.1MiB / 1GiB",
+    "network_io": "173MB / 5.01GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "25.91%",
+    "sampled_at_utc": "2026-12-05T16:45:29.2519851Z",
+    "memory": "208.2MiB / 1GiB",
+    "network_io": "177MB / 5.09GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.37%",
+    "sampled_at_utc": "2026-12-05T16:46:30.8500865Z",
+    "memory": "208.2MiB / 1GiB",
+    "network_io": "181MB / 5.16GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.17%",
+    "sampled_at_utc": "2026-12-05T16:47:32.4419494Z",
+    "memory": "208.3MiB / 1GiB",
+    "network_io": "184MB / 5.24GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.06%",
+    "sampled_at_utc": "2026-12-05T16:48:34.0501379Z",
+    "memory": "207.9MiB / 1GiB",
+    "network_io": "188MB / 5.31GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.03%",
+    "sampled_at_utc": "2026-12-05T16:49:35.6646064Z",
+    "memory": "207.9MiB / 1GiB",
+    "network_io": "191MB / 5.39GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "1.70%",
+    "sampled_at_utc": "2026-12-05T16:50:37.9989943Z",
+    "memory": "208MiB / 1GiB",
+    "network_io": "196MB / 5.46GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.09%",
+    "sampled_at_utc": "2026-12-05T16:51:39.5952932Z",
+    "memory": "278MiB / 1GiB",
+    "network_io": "199MB / 5.54GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "17.15%",
+    "sampled_at_utc": "2026-12-05T16:52:41.2057015Z",
+    "memory": "276.5MiB / 1GiB",
+    "network_io": "204MB / 5.61GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "1.01%",
+    "sampled_at_utc": "2026-12-05T16:53:42.8474686Z",
+    "memory": "280.1MiB / 1GiB",
+    "network_io": "206MB / 5.69GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "53.43%",
+    "sampled_at_utc": "2026-12-05T16:54:44.4355420Z",
+    "memory": "278.4MiB / 1GiB",
+    "network_io": "211MB / 5.73GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "24.91%",
+    "sampled_at_utc": "2026-12-05T16:55:46.0537683Z",
+    "memory": "241MiB / 1GiB",
+    "network_io": "213MB / 5.77GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "1.04%",
+    "sampled_at_utc": "2026-12-05T16:56:48.2403327Z",
+    "memory": "208.2MiB / 1GiB",
+    "network_io": "218MB / 5.84GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.15%",
+    "sampled_at_utc": "2026-12-05T16:57:49.8445625Z",
+    "memory": "208.2MiB / 1GiB",
+    "network_io": "221MB / 5.92GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.03%",
+    "sampled_at_utc": "2026-12-05T16:58:51.4258083Z",
+    "memory": "207.8MiB / 1GiB",
+    "network_io": "227MB / 5.99GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.00%",
+    "sampled_at_utc": "2026-12-05T16:59:53.0329062Z",
+    "memory": "207.8MiB / 1GiB",
+    "network_io": "230MB / 6.07GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.00%",
+    "sampled_at_utc": "2026-12-05T17:00:54.6757555Z",
+    "memory": "207.9MiB / 1GiB",
+    "network_io": "235MB / 6.15GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.56%",
+    "sampled_at_utc": "2026-12-05T17:01:56.3566409Z",
+    "memory": "207.9MiB / 1GiB",
+    "network_io": "239MB / 6.22GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "28.60%",
+    "sampled_at_utc": "2026-12-05T17:02:58.3859917Z",
+    "memory": "208.1MiB / 1GiB",
+    "network_io": "244MB / 6.3GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.11%",
+    "sampled_at_utc": "2026-12-05T17:04:00.4489215Z",
+    "memory": "208MiB / 1GiB",
+    "network_io": "247MB / 6.37GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.02%",
+    "sampled_at_utc": "2026-12-05T17:05:02.6699401Z",
+    "memory": "208MiB / 1GiB",
+    "network_io": "251MB / 6.45GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.02%",
+    "sampled_at_utc": "2026-12-05T17:06:04.7227987Z",
+    "memory": "208.1MiB / 1GiB",
+    "network_io": "256MB / 6.52GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "21.14%",
+    "sampled_at_utc": "2026-12-05T17:07:06.3185632Z",
+    "memory": "208.2MiB / 1GiB",
+    "network_io": "260MB / 6.6GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.13%",
+    "sampled_at_utc": "2026-12-05T17:08:08.6697357Z",
+    "memory": "208.2MiB / 1GiB",
+    "network_io": "265MB / 6.67GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.02%",
+    "sampled_at_utc": "2026-12-05T17:09:10.6767525Z",
+    "memory": "208.2MiB / 1GiB",
+    "network_io": "269MB / 6.75GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "23.00%",
+    "sampled_at_utc": "2026-12-05T17:10:12.9180534Z",
+    "memory": "208.3MiB / 1GiB",
+    "network_io": "274MB / 6.83GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "32.21%",
+    "sampled_at_utc": "2026-12-05T17:11:15.0048000Z",
+    "memory": "283.2MiB / 1GiB",
+    "network_io": "278MB / 6.9GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "32.22%",
+    "sampled_at_utc": "2026-12-05T17:12:16.6486448Z",
+    "memory": "213.6MiB / 1GiB",
+    "network_io": "282MB / 6.98GB",
+    "block_io": "0B / 0B",
+    "pids": "12"
+  },
+  {
+    "cpu": "0.10%",
+    "sampled_at_utc": "2026-12-05T17:13:18.9251358Z",
+    "memory": "280MiB / 1GiB",
+    "network_io": "287MB / 7.05GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "0.21%",
+    "sampled_at_utc": "2026-12-05T17:14:21.0765545Z",
+    "memory": "276.9MiB / 1GiB",
+    "network_io": "290MB / 7.13GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "55.34%",
+    "sampled_at_utc": "2026-12-05T17:15:23.2660067Z",
+    "memory": "275.6MiB / 1GiB",
+    "network_io": "296MB / 7.21GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "36.61%",
+    "sampled_at_utc": "2026-12-05T17:16:25.2370737Z",
+    "memory": "266.4MiB / 1GiB",
+    "network_io": "298MB / 7.23GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "32.74%",
+    "sampled_at_utc": "2026-12-05T17:17:26.8701051Z",
+    "memory": "234.4MiB / 1GiB",
+    "network_io": "304MB / 7.29GB",
+    "block_io": "0B / 0B",
+    "pids": "23"
+  },
+  {
+    "cpu": "0.47%",
+    "sampled_at_utc": "2026-12-05T17:18:29.1437770Z",
+    "memory": "208.6MiB / 1GiB",
+    "network_io": "307MB / 7.36GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.02%",
+    "sampled_at_utc": "2026-12-05T17:19:31.2551295Z",
+    "memory": "208.2MiB / 1GiB",
+    "network_io": "314MB / 7.44GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.42%",
+    "sampled_at_utc": "2026-12-05T17:20:33.4572351Z",
+    "memory": "208.2MiB / 1GiB",
+    "network_io": "317MB / 7.51GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "22.24%",
+    "sampled_at_utc": "2026-12-05T17:21:35.5075258Z",
+    "memory": "208.3MiB / 1GiB",
+    "network_io": "323MB / 7.59GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.14%",
+    "sampled_at_utc": "2026-12-05T17:22:37.1152840Z",
+    "memory": "208.3MiB / 1GiB",
+    "network_io": "327MB / 7.67GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.57%",
+    "sampled_at_utc": "2026-12-05T17:23:39.4427354Z",
+    "memory": "208.4MiB / 1GiB",
+    "network_io": "333MB / 7.74GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.41%",
+    "sampled_at_utc": "2026-12-05T17:24:41.5265117Z",
+    "memory": "208.4MiB / 1GiB",
+    "network_io": "337MB / 7.82GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.03%",
+    "sampled_at_utc": "2026-12-05T17:25:43.7668397Z",
+    "memory": "208.5MiB / 1GiB",
+    "network_io": "343MB / 7.9GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.14%",
+    "sampled_at_utc": "2026-12-05T17:26:45.9055704Z",
+    "memory": "208.6MiB / 1GiB",
+    "network_io": "347MB / 7.97GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "6.25%",
+    "sampled_at_utc": "2026-12-05T17:27:47.5334555Z",
+    "memory": "208.7MiB / 1GiB",
+    "network_io": "352MB / 8.05GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.46%",
+    "sampled_at_utc": "2026-12-05T17:28:49.6851360Z",
+    "memory": "208.8MiB / 1GiB",
+    "network_io": "358MB / 8.13GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.02%",
+    "sampled_at_utc": "2026-12-05T17:29:51.7584560Z",
+    "memory": "208.8MiB / 1GiB",
+    "network_io": "362MB / 8.2GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  },
+  {
+    "cpu": "0.01%",
+    "sampled_at_utc": "2026-12-05T17:30:53.9382750Z",
+    "memory": "208.9MiB / 1GiB",
+    "network_io": "368MB / 8.28GB",
+    "block_io": "0B / 0B",
+    "pids": "11"
+  }
+]

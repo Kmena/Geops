@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-04. Rama `codex/spec06-map-ux-commercial-visualization`. Base W5 `0f933d4`. Todos los datos y contenedores de integración son sintéticos y desechables (`geops_verify_*`, PostGIS en loopback). No se inició W6/W7 ni se modificó un servicio, base, APK, MDM o infraestructura operativa.
 
+**Actualización W6-R1.** `SPEC06_W5_PARTIAL` se mantiene. La matriz de GPS y mapa completa y la regresión de worker aportan medición y cobertura funcional. El rendimiento absoluto y relativo y la capacidad sostenida bajo carga mixta dejan abierto el criterio de aceptación. La recuperación supervisada hasta 0044 está cubierta por W6. [Benchmark W6-R1](w6-r1-benchmark.md) · [Recuperación W6](w6-recovery-and-rollback.md).
+
 ## Resultado
 
 **Estado global: `SPEC06_W5_PARTIAL`.** La automatización, el recorrido extenso y el cierre funcional R2 tienen evidencia de laboratorio. No se midió la matriz completa obligatoria de ingestión GPS, API/SQL y navegador bajo carga mixta, y la recuperación supervisada sigue fijada en 0042. No hay base para `PASS_LAB` global ni para promoción.
