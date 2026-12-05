@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { Agent, request } from 'node:http';
+import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import pg from 'pg';
@@ -17,13 +19,22 @@ import { GpsPolicyService } from '../src/gps-policy-service.ts';
 import { assessSoakCoverage } from './spec06-w6-soak-coverage.mjs';
 
 const url = new URL(process.env.DATABASE_URL ?? '');
+const imageSmoke = process.env.GEOPS_W6_R1_IMAGE_LOOPBACK;
+if (imageSmoke) assert.match(imageSmoke, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
 assert.equal(process.env.GEOPS_DATA_MODE, 'synthetic');
 assert.equal(process.env.GEOPS_COMMERCIAL_AUTO_EVALUATION, 'lab');
 assert.ok(['127.0.0.1', 'localhost'].includes(url.hostname));
-assert.match(url.pathname, /^\/geops_verify_[0-9]+$/);
+assert.match(
+  url.pathname,
+  imageSmoke ? /^\/geops_verify_[0-9]+_restore$/ : /^\/geops_verify_[0-9]+$/,
+);
 const rounds = Number(process.env.GEOPS_W6_PAIR_ROUNDS ?? '2');
 const soakSeconds = Number(process.env.GEOPS_W6_SOAK_SECONDS ?? '0');
 const tuned = process.env.GEOPS_W6_TUNED === '1';
+const r1 = process.env.GEOPS_W6_R1 === '1';
+const slotMs = Number(process.env.GEOPS_W6_R1_SLOT_MS ?? '50');
+assert.ok(Number.isInteger(slotMs) && slotMs >= 10 && slotMs <= 5000);
+const httpPool = new Agent({ keepAlive: true, maxSockets: 128, maxFreeSockets: 128 });
 const workerBudget =
   tuned || soakSeconds > 0 ? { scanLimit: 100, jobLimit: 1 } : { scanLimit: 500, jobLimit: 10 };
 const targets = (process.env.GEOPS_W6_TARGETS ?? '1,10,25,50,100').split(',').map(Number);
@@ -39,6 +50,7 @@ const pool = new pg.Pool(options('w6-api', 12));
 const queuePool = new pg.Pool(options('w6-worker', 2));
 const observer = new pg.Pool(options('w6-observer', 1));
 const connectionErrors = [];
+const runFailures = [];
 for (const connection of [pool, queuePool, observer]) {
   connection.on('error', (error) => {
     connectionErrors.push({
@@ -48,30 +60,82 @@ for (const connection of [pool, queuePool, observer]) {
   });
 }
 const hash = (value) => createHash('sha256').update(value).digest();
-const origin = 'https://geops.example.invalid';
+const origin = imageSmoke ? 'http://127.0.0.1:3501' : 'https://geops.example.invalid';
 const base = Date.now() - 3 * 3600_000;
 const start = new Date(base);
 const end = new Date(base + 11 * 3600_000);
 const date = start.toISOString().slice(0, 10);
 const positionPath = '/v1/device/locations/batches';
-const evidence = 'output/spec06-w6';
+const evidence = r1 ? 'output/spec06-w6-r1' : 'output/spec06-w6';
 const tests = [];
 const mixed = [];
 const series = [];
 const soakTelemetry = [];
 let soakElapsedSeconds = 0;
 let soakFinished = false;
+let soakStart = null;
 const apiContext = new AsyncLocalStorage();
 const measuredQuery = pg.Client.prototype.query;
+const requestsByResponse = new WeakMap();
+const eventLoop = monitorEventLoopDelay({ resolution: 10 });
+let gcMs = 0;
+const gc = new PerformanceObserver((list) => {
+  for (const entry of list.getEntries()) gcMs += entry.duration;
+});
+if (r1) {
+  eventLoop.enable();
+  gc.observe({ entryTypes: ['gc'] });
+}
+const poolConnect = pool.connect.bind(pool);
+pool.connect = (callback) => {
+  const meter = apiContext.getStore();
+  if (!r1 || !meter) return poolConnect(callback);
+  const stamp = performance.now();
+  const acquired = () => {
+    meter.pg_pool_ms += performance.now() - stamp;
+  };
+  if (typeof callback === 'function') {
+    return poolConnect((error, client, release) => {
+      acquired();
+      apiContext.run(meter, () => callback(error, client, release));
+    });
+  }
+  return poolConnect().finally(acquired);
+};
+function sqlKind(value) {
+  const sql = typeof value === 'string' ? value : (value?.text ?? '');
+  if (/^COMMIT\b/i.test(sql)) return 'commit';
+  const table = sql.match(/\b(?:FROM|INTO|UPDATE)\s+([a-z_]+)\b/i)?.[1];
+  return table ?? 'other';
+}
 pg.Client.prototype.query = function (...args) {
   const meter = apiContext.getStore();
   const stamp = performance.now();
+  const record = () => {
+    const elapsed = performance.now() - stamp;
+    meter.statements++;
+    meter.sql_ms += elapsed;
+    if (r1) {
+      const kind = sqlKind(args[0]);
+      meter.sql[kind] ??= { count: 0, total_ms: 0, max_ms: 0 };
+      const bucket = meter.sql[kind];
+      bucket.count++;
+      bucket.total_ms += elapsed;
+      bucket.max_ms = Math.max(bucket.max_ms, elapsed);
+      if (kind === 'commit') meter.commit_ms += elapsed;
+    }
+  };
+  if (r1 && meter && typeof args.at(-1) === 'function') {
+    const callback = args.at(-1);
+    args[args.length - 1] = function (...values) {
+      record();
+      return callback.apply(this, values);
+    };
+    return measuredQuery.apply(this, args);
+  }
   const result = measuredQuery.apply(this, args);
   if (!meter || typeof result?.then !== 'function') return result;
-  return result.finally(() => {
-    meter.statements++;
-    meter.sql_ms += performance.now() - stamp;
-  });
+  return result.finally(record);
 };
 const summary = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -79,14 +143,41 @@ const summary = (values) => {
     n: sorted.length,
     median: sorted[Math.ceil(sorted.length * 0.5) - 1] ?? null,
     p95: sorted.length >= 20 ? sorted[Math.ceil(sorted.length * 0.95) - 1] : null,
+    p99: sorted.length >= 100 ? sorted[Math.ceil(sorted.length * 0.99) - 1] : null,
     max: sorted.at(-1) ?? null,
   };
 };
 const policy = new GpsPolicyService(pool);
 const persistence = [];
 class MeasuredGps extends GpsEventService {
+  async checkQuota(...args) {
+    const meter = apiContext.getStore();
+    const begun = performance.now();
+    try {
+      return await super.checkQuota(...args);
+    } finally {
+      if (r1 && meter) meter.quota_ms = performance.now() - begun;
+    }
+  }
+
   async ingestPositions(principal, batch, requestId) {
-    const meter = { batch: batch.batch_id, statements: 0, sql_ms: 0 };
+    const requestMeter = apiContext.getStore();
+    if (r1 && requestMeter) {
+      const begun = performance.now();
+      try {
+        return await super.ingestPositions(principal, batch, requestId);
+      } finally {
+        requestMeter.persist_ms = performance.now() - begun;
+      }
+    }
+    const meter = {
+      batch: batch.batch_id,
+      statements: 0,
+      sql_ms: 0,
+      sql: {},
+      pg_pool_ms: 0,
+      commit_ms: 0,
+    };
     const begun = performance.now();
     return apiContext.run(meter, async () => {
       try {
@@ -95,6 +186,17 @@ class MeasuredGps extends GpsEventService {
         persistence.push({ ...meter, persist_ms: performance.now() - begun });
       }
     });
+  }
+}
+class MeasuredSessions extends DeviceSessionService {
+  async verifyRequest(...args) {
+    const meter = apiContext.getStore();
+    const begun = performance.now();
+    try {
+      return await super.verifyRequest(...args);
+    } finally {
+      if (r1 && meter) meter.auth_ms = performance.now() - begun;
+    }
   }
 }
 const auth = new AdminAuthService(pool, {
@@ -108,17 +210,70 @@ const app = createApp({
   adminAuth: auth,
   gpsPolicies: policy,
   gpsEvents: new MeasuredGps(pool, policy, Buffer.alloc(32, 53)),
-  deviceSessions: new DeviceSessionService(pool),
+  deviceSessions: new MeasuredSessions(pool),
   clientCatalog: new ClientCatalogService(pool),
   commercialExtraVisits: new CommercialExtraVisitService(pool),
   secureCookie: false,
 });
+if (r1) {
+  app.addHook('onRequest', (incoming, _reply, done) => {
+    if (incoming.url !== positionPath || incoming.method !== 'POST') return done();
+    const meter = {
+      started: performance.now(),
+      statements: 0,
+      sql_ms: 0,
+      sql: {},
+      pg_pool_ms: 0,
+      commit_ms: 0,
+      auth_ms: 0,
+      quota_ms: 0,
+      persist_ms: 0,
+      serialize_ms: 0,
+    };
+    requestsByResponse.set(incoming, meter);
+    done();
+  });
+  app.addHook('preHandler', (incoming, _reply, done) => {
+    const meter = requestsByResponse.get(incoming);
+    if (meter) apiContext.run(meter, done);
+    else done();
+  });
+  app.addHook('onError', (incoming, _reply, error, done) => {
+    if (requestsByResponse.has(incoming) && _reply.statusCode >= 500)
+      process.stderr.write(`W6-R1 API error ${error.name} ${error.code ?? ''}\n`);
+    done();
+  });
+  app.addHook('preSerialization', (incoming, _reply, payload, done) => {
+    const meter = requestsByResponse.get(incoming);
+    if (meter) meter.serialize_at = performance.now();
+    done(null, payload);
+  });
+  app.addHook('onSend', (incoming, _reply, payload, done) => {
+    const meter = requestsByResponse.get(incoming);
+    if (meter?.serialize_at) meter.serialize_ms = performance.now() - meter.serialize_at;
+    done(null, payload);
+  });
+  app.addHook('onResponse', (incoming, _reply, done) => {
+    const meter = requestsByResponse.get(incoming);
+    if (meter) persistence.push({ ...meter, api_ms: performance.now() - meter.started });
+    done();
+  });
+}
 let server;
 let owner;
 let deviceRows = [];
 let supervisorCookie;
 const supervisors = [];
 let cumulativeEvents = 0;
+async function dbCounters() {
+  const row = (
+    await observer.query(`
+    SELECT d.blks_read,d.blks_hit,d.tup_inserted,d.tup_updated,d.tup_deleted,
+      pg_wal_lsn_diff(pg_current_wal_insert_lsn(),'0/0') AS wal_bytes
+    FROM pg_stat_database d WHERE d.datname=current_database()`)
+  ).rows[0];
+  return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Number(value)]));
+}
 const resourceSamples = async () => {
   const db = (
     await observer.query(`SELECT count(*)::int AS connections,
@@ -131,7 +286,14 @@ const resourceSamples = async () => {
     coalesce(max(extract(epoch FROM now()-last_queued_at)),0)::float AS oldest_s
     FROM commercial_extra_visit_job GROUP BY state ORDER BY state`)
   ).rows;
-  return { rss_mib: process.memoryUsage().rss / 1048576, ...db, queue };
+  return {
+    rss_mib: process.memoryUsage().rss / 1048576,
+    ...db,
+    queue,
+    api_pool_waiting: pool.waitingCount,
+    api_pool_total: pool.totalCount,
+    worker_pool_total: queuePool.totalCount,
+  };
 };
 async function fixtures() {
   owner = (
@@ -251,7 +413,50 @@ async function fixtures() {
   }
 }
 
-async function send(row, events) {
+function sendHttp(payload, headers) {
+  const started = performance.now();
+  const transport = { socket_queue_ms: 0, connect_ms: 0, reused_socket: false };
+  return new Promise((resolve, reject) => {
+    const outgoing = request(
+      server + positionPath,
+      {
+        method: 'POST',
+        headers,
+        agent: httpPool,
+        signal: AbortSignal.timeout(120000),
+      },
+      (incoming) => {
+        transport.response_headers_ms = performance.now() - started;
+        const chunks = [];
+        incoming.on('data', (chunk) => chunks.push(chunk));
+        incoming.on('error', reject);
+        incoming.on('end', () => {
+          transport.body_ms = performance.now() - started - transport.response_headers_ms;
+          resolve({
+            status: incoming.statusCode,
+            json: () => JSON.parse(Buffer.concat(chunks)),
+            transport,
+          });
+        });
+      },
+    );
+    outgoing.on('socket', (socket) => {
+      transport.socket_queue_ms = performance.now() - started;
+      transport.reused_socket = outgoing.reusedSocket;
+      if (socket.connecting) {
+        const assigned = performance.now();
+        socket.once('connect', () => {
+          transport.connect_ms = performance.now() - assigned;
+        });
+      }
+    });
+    outgoing.on('error', reject);
+    outgoing.end(payload);
+  });
+}
+
+async function send(row, events, due = performance.now()) {
+  const dispatched = performance.now();
   const batch = randomUUID();
   const payload = JSON.stringify({
     schema_version: 1,
@@ -271,20 +476,24 @@ async function send(row, events) {
     nonce,
     keyId: row.key,
   });
+  const headers = {
+    'content-type': 'application/json',
+    'content-length': Buffer.byteLength(payload),
+    authorization: `Bearer ${row.token}`,
+    'x-geops-key-id': row.key,
+    'x-geops-timestamp': timestamp,
+    'x-geops-nonce': nonce,
+    'x-geops-signature': sign('sha256', proof, row.privateKey).toString('base64url'),
+  };
   const stamp = performance.now();
-  const response = await fetch(server + positionPath, {
-    method: 'POST',
-    body: payload,
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${row.token}`,
-      'x-geops-key-id': row.key,
-      'x-geops-timestamp': timestamp,
-      'x-geops-nonce': nonce,
-      'x-geops-signature': sign('sha256', proof, row.privateKey).toString('base64url'),
-    },
-    signal: AbortSignal.timeout(120000),
-  });
+  const response = r1
+    ? await sendHttp(payload, headers)
+    : await fetch(server + positionPath, {
+        method: 'POST',
+        body: payload,
+        headers,
+        signal: AbortSignal.timeout(120000),
+      });
   const ack = await response.json();
   const ackMs = performance.now() - stamp;
   assert.equal(response.status, 200, `GPS response ${response.status} ${ack.code ?? ''}`);
@@ -295,7 +504,14 @@ async function send(row, events) {
     [...ack.accepted_event_ids, ...ack.duplicate_event_ids].sort(),
     events.map((event) => event.event_id).sort(),
   );
-  return { ackMs, ack };
+  return {
+    ackMs,
+    ack,
+    generator_queue_ms: Math.max(0, dispatched - due),
+    preparation_ms: stamp - dispatched,
+    offered_to_ack_ms: performance.now() - due,
+    ...response.transport,
+  };
 }
 
 async function supervisor(row, cookie) {
@@ -328,7 +544,7 @@ async function supervisor(row, cookie) {
 async function load(
   count,
   active,
-  { supervisorCount = 0, debounce = 1, externalWorker = false } = {},
+  { supervisorCount = 0, debounce = 1, externalWorker = false, scenario = 'paced' } = {},
 ) {
   const devices = deviceRows.slice(0, count);
   const ids = devices.map((row) => row.device);
@@ -347,6 +563,9 @@ async function load(
   const resource = [];
   const ticks = [];
   const cpuBefore = process.cpuUsage();
+  const gcBefore = gcMs;
+  eventLoop.reset();
+  const pgBefore = r1 ? await dbCounters() : null;
   const worker = new CommercialExtraWorker(queuePool, undefined, debounce);
   let running = true;
   const begun = performance.now();
@@ -368,6 +587,7 @@ async function load(
     (error) => error,
   );
   const requests = [];
+  const transport = [];
   const ackIds = [];
   const duplicates = [];
   const delay = [];
@@ -393,6 +613,7 @@ async function load(
     }),
   );
   const commercial = [];
+  let offered = null;
   let elapsed = 0;
   try {
     const groups = [
@@ -401,35 +622,91 @@ async function load(
       [9, 10, 4],
       [0, 4],
     ];
-    for (const [round, group] of groups.entries()) {
-      const due = begun + [0, 1000, 3000, 4000][round];
-      await sleep(Math.max(0, due - performance.now()));
-      const wave = await Promise.allSettled([
-        ...devices.map(async (row, index) => {
-          const events = group.map((offset) => positions[index][offset]);
-          const { ackMs, ack } = await send(row, events);
-          requests.push(ackMs);
-          assert.equal(ack.accepted_event_ids.length, round === 3 ? 0 : events.length);
-          assert.equal(ack.duplicate_event_ids.length, round === 3 ? events.length : 0);
-          ackIds.push(...ack.accepted_event_ids);
-          duplicates.push(...ack.duplicate_event_ids);
-          delay.push(
-            ...events.map((event) => Date.parse(ack.persisted_at) - Date.parse(event.captured_at)),
-          );
-        }),
-        ...Array.from({ length: supervisorCount }, async (_, i) => {
+    async function gps(row, index, round, group, due) {
+      const events = group.map((offset) => positions[index][offset]);
+      const outcome = await send(row, events, due);
+      const { ackMs, ack, ...metrics } = outcome;
+      requests.push(ackMs);
+      transport.push(metrics);
+      assert.equal(ack.accepted_event_ids.length, round === 3 ? 0 : events.length);
+      assert.equal(ack.duplicate_event_ids.length, round === 3 ? events.length : 0);
+      ackIds.push(...ack.accepted_event_ids);
+      duplicates.push(...ack.duplicate_event_ids);
+      delay.push(
+        ...events.map((event) => Date.parse(ack.persisted_at) - Date.parse(event.captured_at)),
+      );
+    }
+    async function readMaps() {
+      await Promise.all(
+        Array.from({ length: supervisorCount }, async (_, i) => {
           commercial.push(
             ...(await supervisor(supervisors[i] ?? devices[i % devices.length], supervisorCookie)),
           );
         }),
-      ]);
-      const errors = wave.filter((result) => result.status === 'rejected');
+      );
+    }
+    if (r1 && !externalWorker) {
+      const offers = [];
+      for (const [round, group] of groups.entries()) {
+        const waveOffset = round * Math.max(500, count * slotMs);
+        for (const [index, row] of devices.entries()) {
+          const delayMs = scenario === 'burst' && round === 2 ? 0 : index * slotMs;
+          offers.push({ row, index, round, group, offset: waveOffset + delayMs });
+        }
+      }
+      const offerWindowMs = offers.at(-1).offset + slotMs;
+      const positionsOffered = offers.reduce((total, offer) => total + offer.group.length, 0);
+      offered = {
+        duration_ms: offerWindowMs,
+        requests: offers.length,
+        positions_including_replays: positionsOffered,
+        requests_per_s: (offers.length * 1000) / offerWindowMs,
+        positions_per_s: (positionsOffered * 1000) / offerWindowMs,
+      };
+      const perDevice = new Map();
+      const maps = groups.map(async (_, round) => {
+        await sleep(Math.max(0, begun + round * Math.max(500, count * slotMs) - performance.now()));
+        await readMaps();
+      });
+      const scheduled = offers.map(async ({ row, index, round, group, offset }) => {
+        const due = begun + offset;
+        await sleep(Math.max(0, due - performance.now()));
+        const last = perDevice.get(row.device);
+        const sent = (last ?? Promise.resolve()).then(() => gps(row, index, round, group, due));
+        perDevice.set(row.device, sent);
+        await sent;
+      });
+      const outcomes = await Promise.allSettled([...scheduled, ...maps]);
+      const errors = outcomes.filter((result) => result.status === 'rejected');
       if (errors.length)
         throw new AggregateError(
           errors.map((item) => item.reason),
-          `GPS wave failed: ${errors.length}`,
+          'R1 scheduled requests failed',
         );
-    }
+    } else
+      for (const [round, group] of groups.entries()) {
+        const due = begun + [0, 1000, 3000, 4000][round];
+        await sleep(Math.max(0, due - performance.now()));
+        const wave = await Promise.allSettled([
+          ...devices.map(async (row, index) => {
+            await gps(row, index, round, group, due);
+          }),
+          ...Array.from({ length: supervisorCount }, async (_, i) => {
+            commercial.push(
+              ...(await supervisor(
+                supervisors[i] ?? devices[i % devices.length],
+                supervisorCookie,
+              )),
+            );
+          }),
+        ]);
+        const errors = wave.filter((result) => result.status === 'rejected');
+        if (errors.length)
+          throw new AggregateError(
+            errors.map((item) => item.reason),
+            `GPS wave failed: ${errors.length}`,
+          );
+      }
     elapsed = performance.now() - begun;
   } finally {
     running = false;
@@ -457,12 +734,64 @@ async function load(
   );
   const timings = persistence.splice(0);
   const cpu = process.cpuUsage(cpuBefore);
+  const profile = r1
+    ? {
+        api: Object.fromEntries(
+          [
+            'api_ms',
+            'auth_ms',
+            'quota_ms',
+            'pg_pool_ms',
+            'sql_ms',
+            'commit_ms',
+            'serialize_ms',
+            'statements',
+          ].map((key) => [key, summary(timings.map((item) => item[key]).filter(Number.isFinite))]),
+        ),
+        transport: Object.fromEntries(
+          [
+            'generator_queue_ms',
+            'preparation_ms',
+            'offered_to_ack_ms',
+            'socket_queue_ms',
+            'connect_ms',
+            'response_headers_ms',
+            'body_ms',
+          ].map((key) => [
+            key,
+            summary(transport.map((item) => item[key]).filter(Number.isFinite)),
+          ]),
+        ),
+        reused_http_sockets: transport.filter((item) => item.reused_socket).length,
+        sql: timings.reduce((total, item) => {
+          for (const [kind, value] of Object.entries(item.sql)) {
+            total[kind] ??= { count: 0, total_ms: 0, max_ms: 0 };
+            const bucket = total[kind];
+            bucket.count += value.count;
+            bucket.total_ms += value.total_ms;
+            bucket.max_ms = Math.max(bucket.max_ms, value.max_ms);
+          }
+          return total;
+        }, {}),
+        event_loop_p95_ms: eventLoop.percentile(95) / 1e6,
+        gc_ms: gcMs - gcBefore,
+        postgres_delta: Object.fromEntries(
+          Object.entries(await dbCounters()).map(([key, value]) => [key, value - pgBefore[key]]),
+        ),
+      }
+    : undefined;
   return {
     count,
+    scenario,
     active,
     supervisorCount,
     debounce,
     requests: requests.length,
+    accepted_persisted: persisted,
+    requests_per_s: requests.length / (elapsed / 1000),
+    offered_paced_slot_ms: r1 && !externalWorker ? slotMs : null,
+    offered,
+    profile,
     accepted: ackIds.length,
     duplicates: duplicates.length,
     errors: 0,
@@ -551,14 +880,17 @@ async function seedMixedTrack() {
 async function save() {
   await mkdir(evidence, { recursive: true });
   await writeFile(
-    `${evidence}/${soakSeconds > 0 ? 'soak' : tuned ? 'gps-load-tuned' : 'gps-load'}.json`,
+    `${evidence}/${soakSeconds > 0 ? 'soak' : r1 ? 'benchmark' : tuned ? 'gps-load-tuned' : 'gps-load'}.json`,
     `${JSON.stringify(
       {
         transport: 'HTTP loopback, signed canonical v1 batches',
+        scheduled_open_loop: r1 && soakSeconds === 0,
+        http_max_sockets: r1 ? httpPool.maxSockets : null,
         pair_rounds: rounds,
         worker_budget: workerBudget,
         soak_target_s: soakSeconds,
         soak_elapsed_s: soakElapsedSeconds,
+        soak_clock: soakStart,
         soak_finished: soakFinished,
         soak_coverage: {
           worker: assessSoakCoverage(soakSeconds, soakElapsedSeconds, soakTelemetry),
@@ -569,6 +901,7 @@ async function save() {
         soak: series,
         soak_telemetry: soakTelemetry,
         connection_errors: connectionErrors,
+        run_failures: runFailures,
         cumulativeEvents,
         samples_note:
           'p95 shown from n>=20. Same four waves per pair. Short comparisons use a 1 s worker debounce to create overlap. Resource samples combine API, load generator and worker Node CPU.',
@@ -581,7 +914,7 @@ async function save() {
 
 try {
   await fixtures();
-  server = await app.listen({ host: '127.0.0.1', port: 0 });
+  server = imageSmoke ?? (await app.listen({ host: '127.0.0.1', port: 0 }));
   const login = await fetch(`${server}/v1/admin/auth/sessions`, {
     method: 'POST',
     body: JSON.stringify({
@@ -592,7 +925,40 @@ try {
   });
   assert.equal(login.status, 200);
   supervisorCookie = login.headers.get('set-cookie').split(';')[0];
-  if (soakSeconds === 0) {
+  if (imageSmoke) {
+    const result = await load(1, false, { supervisorCount: 1 });
+    assert.equal(result.accepted_persisted, 11);
+    assert.equal(result.duplicates, 2);
+    console.log(JSON.stringify(result));
+  } else if (r1 && soakSeconds === 0) {
+    const runMixed = process.env.GEOPS_W6_R1_MIXED === '1';
+    if (runMixed) {
+      await seedMixedTrack();
+      await seedMixedCatalog(5000);
+    }
+    for (const count of targets) {
+      for (let repeat = 0; repeat < rounds; repeat++) {
+        const sides = {};
+        for (const active of repeat % 2 === 0 ? [false, true] : [true, false]) {
+          await resetComparison();
+          sides[active ? 'on' : 'off'] = await load(count, active);
+        }
+        tests.push({ count, repeat, ...sides });
+        await save();
+        console.log(
+          `R1 A/B ${count} pair ${repeat + 1} ACK p95 ${sides.off.ack_ms.p95}/${sides.on.ack_ms.p95} ms`,
+        );
+        if (runMixed)
+          for (const scenario of ['paced', 'burst']) {
+            await resetComparison();
+            const result = await load(count, true, { supervisorCount: 5, scenario });
+            mixed.push({ sites: 5000, track_positions: 100000, repeat, ...result });
+            await save();
+            console.log(`R1 ${scenario} ${count} ACK p95 ${result.ack_ms.p95} ms`);
+          }
+      }
+    }
+  } else if (soakSeconds === 0) {
     for (const count of targets) {
       for (let repeat = 0; repeat < rounds; repeat++) {
         const sides = {};
@@ -630,6 +996,22 @@ try {
     await seedMixedTrack();
     await seedMixedCatalog(650);
     const began = Date.now();
+    const monotonicStart = performance.now();
+    soakStart = {
+      utc: new Date(began).toISOString(),
+      monotonic_start_ms: monotonicStart,
+      monotonic_elapsed_s: 0,
+      max_clock_difference_s: 0,
+    };
+    const elapsed = () => {
+      const wall = (Date.now() - began) / 1000;
+      soakStart.monotonic_elapsed_s = (performance.now() - monotonicStart) / 1000;
+      soakStart.max_clock_difference_s = Math.max(
+        soakStart.max_clock_difference_s,
+        Math.abs(wall - soakStart.monotonic_elapsed_s),
+      );
+      return wall;
+    };
     const count = 10;
     const worker = new CommercialExtraWorker(queuePool, undefined, 60);
     let running = true;
@@ -662,7 +1044,7 @@ try {
           debounce: 60,
           externalWorker: true,
         });
-        soakElapsedSeconds = (Date.now() - began) / 1000;
+        soakElapsedSeconds = elapsed();
         series.push({ ...result, elapsed_s: soakElapsedSeconds });
         await save();
         console.log(`W6 soak: ${Math.round(soakElapsedSeconds)} s, ${cumulativeEvents} accepted`);
@@ -673,17 +1055,33 @@ try {
     } finally {
       running = false;
       await background;
-      soakElapsedSeconds = (Date.now() - began) / 1000;
+      soakElapsedSeconds = elapsed();
     }
     const failure = await background;
     if (failure) throw failure;
     soakFinished =
       assessSoakCoverage(soakSeconds, soakElapsedSeconds, soakTelemetry).complete &&
-      assessSoakCoverage(soakSeconds, soakElapsedSeconds, series).complete;
+      assessSoakCoverage(soakSeconds, soakElapsedSeconds, series).complete &&
+      soakStart.monotonic_elapsed_s >= soakSeconds &&
+      soakStart.max_clock_difference_s < 5;
     await save();
     if (!soakFinished) throw new Error('Continuous soak duration could not be verified');
   }
+} catch (error) {
+  if (r1 && !imageSmoke) {
+    runFailures.push({
+      at: new Date().toISOString(),
+      type: error?.name ?? 'Error',
+      code: typeof error?.code === 'string' ? error.code : null,
+      failed_requests: error instanceof AggregateError ? error.errors.length : null,
+    });
+    await save();
+  }
+  throw error;
 } finally {
+  httpPool.destroy();
+  gc.disconnect();
+  eventLoop.disable();
   pg.Client.prototype.query = measuredQuery;
   await app.close();
   await Promise.all([pool.end(), queuePool.end(), observer.end()]);
