@@ -118,7 +118,7 @@ export function KmzCandidateLayer({
             className: 'gps-kmz-pin',
             html: label,
             iconSize: [28, 28],
-            iconAnchor: [14, 14],
+            iconAnchor: [-10, 26],
           }),
         })
         .addTo(layer)

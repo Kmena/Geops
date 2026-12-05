@@ -16,6 +16,9 @@ import { GpsPolicyService } from '../src/gps-policy-service.ts';
 import { GpsEventService } from '../src/gps-event-service.ts';
 import { GpsHealthService } from '../src/gps-health-service.ts';
 import { GpsAdministrationService } from '../src/gps-administration.ts';
+import { KmzService } from '../src/kmz/service.ts';
+import { KmzAnalysisService } from '../src/kmz/analysis.ts';
+import { KmzReviewService } from '../src/kmz/review.ts';
 
 const url = process.env.DATABASE_URL;
 if (
@@ -63,6 +66,7 @@ const auth = new AdminAuthService(pool, {
 });
 const policies = new GpsPolicyService(pool);
 const deviceSessions = new DeviceSessionService(pool);
+const kmz = new KmzService(pool);
 const app = createApp({
   readinessProbe: async () => true,
   logLevel: 'silent',
@@ -79,6 +83,9 @@ const app = createApp({
   visitEvaluation: new VisitEvaluationService(pool),
   complianceDashboard: new ComplianceDashboardService(pool),
   agentDeviceLinks: new AgentDeviceLinkService(pool),
+  kmz,
+  kmzAnalysis: new KmzAnalysisService(pool, kmz),
+  kmzReview: new KmzReviewService(pool, kmz),
   geocoding: new GeocodingSearchService(
     pool,
     async () =>
