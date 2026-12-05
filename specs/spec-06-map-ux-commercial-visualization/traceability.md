@@ -65,3 +65,14 @@ Los estados individuales y pruebas omitidas constan en [r2-lab-report.md](r2-lab
 | W5-I / W6 | Recuperación supervisada de esquema 0043/0044. | [Auditoría de recuperación](w5-recovery-audit.md): el manifiesto sigue en 0042; gate de W6 sin ejecutar. |
 
 W5 aporta nueva evidencia a W3 y W4, pero sus criterios de medición integral y geometría/detalle todavía impiden declarar cierre completo. Mantener `SPEC06_W3_PARTIAL` y `SPEC06_W4_PARTIAL` hasta los gates indicados en el informe W5.
+
+## Trazabilidad W6
+
+| Requisitos y pruebas | Evidencia nueva | Límite de aceptación |
+| --- | --- | --- |
+| MAP-001–006, MAP-015 · T01–T05, T10–T12 | Cinco escalas Chromium, extremos, orden, hueco explícito, completitud, dos páginas originales y medidas de zoom/arrastre. | El refresco vuelve a consultar el intervalo y no mide actualización incremental. |
+| MAP-007–011 · T06/T07/T11/T12 | Catálogo filtrado y clustering hasta 5.000 sedes con API real. Capturas de referencia W5 para geozonas y visita no verificable. | Candidatos KMZ y aceptación integral de rendimiento quedan abiertos. |
+| MAP-008, MAP-012–014 · T06/T08/T09/T13 | Evaluaciones y cumplimiento por separado en R2/W5. Recuperación W6 prueba conservación de evidencia comercial, rutas y visitas. | Calibración y cambio de vendedor/revocación del vínculo en la UI no certificados. |
+| W6-A, G01–G04 | Ledger 0044, respaldo y restauración, controles de identidad y rollback de la transacción interrumpida. | Un cambio de imagen compatible todavía requiere ensayo del paquete correspondiente. |
+| W6-B/C/E y T12/T13 | Comparación de ACK por escala, carga mixta, métricas y ensayos de fallos. | La decisión de rendimiento y estabilidad queda en el [informe W6](w6-lab-report.md). |
+| W6-F / H01–H04 | Evidencias vinculadas al código de laboratorio. | Promoción requiere cumplir gates y autorización posterior de W7. |

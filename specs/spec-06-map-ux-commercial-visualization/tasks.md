@@ -68,3 +68,13 @@ La autorización W5 amplía F01–F05 con cierre R2, worker comercial, evaluaci�
 | W5-I | Auditoría de la incompatibilidad de recuperación 0043/0044 y gate obligatorio W6; no se cambia el utilitario de mantenimiento. |
 
 W6 y W7 conservan sus gates propios. La autorización W5 no habilita despliegue ni promoción.
+
+## W6 · Validación de laboratorio
+
+| Bloque autorizado | Evidencia |
+| --- | --- |
+| W6-A · Esquema, respaldo y recuperación | [Auditoría, procedimiento y rollback](w6-recovery-and-rollback.md) y resultados 0042/0043/0044. |
+| W6-B/C · ACK y carga mixta | Comparación con lotes GPS reales y API cartográfica concurrente. La aceptación de rendimiento se verifica por separado. |
+| W6-D · Recorridos | Cinco escalas Chromium con API real, geometría completa y originales paginados. |
+| W6-E · Resiliencia y estabilidad | Ensayos de claims abandonados, reintentos, reinicio y duración sostenida. |
+| W6-F · Readiness | [Informe W6](w6-lab-report.md) con evidencia y gates pendientes de promoción. |

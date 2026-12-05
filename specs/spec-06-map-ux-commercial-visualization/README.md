@@ -1,8 +1,8 @@
 # SPEC-06 — Mapa y visualización comercial
 
-**Estado actual:** `SPEC06_W5_PARTIAL` de laboratorio; W3 y W4 siguen `PARTIAL`. **Base original auditada:** `84367b3` (`codex/mdm-diagnostics-wave0`). **Rama de trabajo:** `codex/spec06-map-ux-commercial-visualization`. **Fecha:** 2026-12-04.
+**Estado de laboratorio:** consultar [la validación W6](w6-lab-report.md). **Base original auditada:** `84367b3` (`codex/mdm-diagnostics-wave0`). **Rama de trabajo:** `codex/spec06-map-ux-commercial-visualization`. **Fecha:** 2026-12-04.
 
-Esta especificación diseña una vista de supervisión que reúne el recorrido GPS y, cuando existen datos autorizados, clientes, rutas y resultados de visitas. W5 añadió evaluación comercial automática aislada en laboratorio; no cambia captura GPS, ACK, MDM ni datos operativos. W6–W7 requieren autorización propia.
+Esta especificación diseña una vista de supervisión que reúne el recorrido GPS y, cuando existen datos autorizados, clientes, rutas y resultados de visitas. W5 añadió evaluación comercial automática aislada en laboratorio. La autorización W6 cubre recuperación y validación en ese laboratorio. W7 requiere autorización propia.
 
 | Lectura | Documento |
 | --- | --- |
@@ -18,4 +18,4 @@ Esta especificación diseña una vista de supervisión que reúne el recorrido G
 
 ## Ejecución posterior
 
-W1–W2, W3–W4, R1 y R2 tienen informes separados en este directorio. La ejecución autorizada W5 se documenta en [w5-lab-report.md](w5-lab-report.md), con [auditoría previa](w5-architecture-audit.md), [costos](w5-cost-analysis.md), [contrato cartográfico](w5-track-preview.openapi.yaml) y [gate de recuperación 0043/0044](w5-recovery-audit.md). Los estados de W3 y W4 se revisan de forma independiente en el informe W5. W6 y W7 no están autorizadas por esta ejecución.
+W1–W2, W3–W4, R1, R2 y W5 tienen informes separados en este directorio. El informe W6 revisa cada wave previa, la recuperación 0044 y la aptitud para una eventual promoción controlada en W7. [Informe W6](w6-lab-report.md) · [Recuperación y rollback](w6-recovery-and-rollback.md).
