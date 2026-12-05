@@ -718,21 +718,22 @@ export class GpsEventService {
               .map((event) => event.client_session_id)
           : [],
       );
+      // V1 position batches hold the row locks until commit and never update these sessions.
+      const lockedPositions = new Map<string, Effective>();
       for (const event of batch.events) {
         const clientId = event.client_session_id;
         const needs =
           kind === 'POSITION' ||
           (kind === 'SESSION' &&
             !['START_ATTEMPT', 'MISSED_START', 'STARTED'].includes((event as SessionEvent).type));
-        if (
-          needs &&
-          clientId &&
-          !startClients.has(clientId) &&
-          !(await this.effective(db, principal.deviceId, scope, clientId))
-        ) {
-          const pending = await this.quarantine(db, kind, batch, scope, requestId);
-          await db.query('COMMIT');
-          return pending;
+        if (needs && clientId && !startClients.has(clientId) && !lockedPositions.has(clientId)) {
+          const effective = await this.effective(db, principal.deviceId, scope, clientId);
+          if (!effective) {
+            const pending = await this.quarantine(db, kind, batch, scope, requestId);
+            await db.query('COMMIT');
+            return pending;
+          }
+          if (kind === 'POSITION') lockedPositions.set(clientId, effective);
         }
       }
       const accepted: string[] = [],
@@ -766,6 +767,8 @@ export class GpsEventService {
             scope,
             event as PositionEvent,
             anchors,
+            false,
+            lockedPositions.get((event as PositionEvent).client_session_id),
           );
           (isDuplicate ? duplicate : accepted).push(event.event_id);
         }
@@ -1120,6 +1123,7 @@ export class GpsEventService {
     event: PositionEvent,
     anchors: Map<string, Anchor>,
     offline = false,
+    lockedSession?: Effective,
   ): Promise<boolean> {
     const hash = digest(event);
     const previous = await db.query<{ payload_digest: Buffer }>(
@@ -1130,7 +1134,8 @@ export class GpsEventService {
       if (!previous.rows[0].payload_digest.equals(hash)) conflict();
       return true;
     }
-    const effective = await this.effective(db, deviceId, scope, event.client_session_id);
+    const effective =
+      lockedSession ?? (await this.effective(db, deviceId, scope, event.client_session_id));
     if (!effective) invalid(event.event_id);
     if (
       (event.session_id && event.session_id !== effective.id) ||
