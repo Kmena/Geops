@@ -1,0 +1,410 @@
+[
+  {
+    "sampled_at_utc": "2026-12-05T15:14:36.4469188Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "30.9MB / 879MB",
+    "cpu": "14.46%",
+    "memory": "275.2MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:14:53.0737334Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "33.1MB / 880MB",
+    "cpu": "9.05%",
+    "memory": "282.7MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:15:09.6691006Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "34.3MB / 881MB",
+    "cpu": "9.36%",
+    "memory": "283MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:15:26.4264650Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "35.5MB / 900MB",
+    "cpu": "46.03%",
+    "memory": "281.8MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:15:43.0732270Z",
+    "block_io": "0B / 0B",
+    "pids": "24",
+    "network_io": "37.9MB / 954MB",
+    "cpu": "23.29%",
+    "memory": "283.9MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:15:59.6628606Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "38.5MB / 955MB",
+    "cpu": "0.86%",
+    "memory": "280.6MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:16:16.4189614Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "39MB / 955MB",
+    "cpu": "5.45%",
+    "memory": "275.3MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:16:32.9999512Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "40.8MB / 1.03GB",
+    "cpu": "29.05%",
+    "memory": "277.6MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:16:49.6073627Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "42.2MB / 1.03GB",
+    "cpu": "2.93%",
+    "memory": "277.5MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:17:06.4814235Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "43MB / 1.03GB",
+    "cpu": "9.96%",
+    "memory": "277.6MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:17:23.1040195Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "44.9MB / 1.03GB",
+    "cpu": "12.11%",
+    "memory": "277.8MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:17:39.7016137Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "46.4MB / 1.03GB",
+    "cpu": "3.74%",
+    "memory": "277.9MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:17:56.5417414Z",
+    "block_io": "0B / 0B",
+    "pids": "22",
+    "network_io": "48.5MB / 1.03GB",
+    "cpu": "8.40%",
+    "memory": "262.1MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:18:13.1116974Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "49.5MB / 1.05GB",
+    "cpu": "29.14%",
+    "memory": "277.4MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:18:29.7274008Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "51.3MB / 1.11GB",
+    "cpu": "21.03%",
+    "memory": "281.6MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:18:46.5547861Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "53.1MB / 1.11GB",
+    "cpu": "6.94%",
+    "memory": "282.2MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:19:03.1620650Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "53.4MB / 1.11GB",
+    "cpu": "1.49%",
+    "memory": "282.1MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:19:19.7799700Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "55.1MB / 1.18GB",
+    "cpu": "48.71%",
+    "memory": "282.4MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:19:36.6273409Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "58.6MB / 1.18GB",
+    "cpu": "31.40%",
+    "memory": "282.7MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:19:53.2019103Z",
+    "block_io": "0B / 0B",
+    "pids": "22",
+    "network_io": "61.7MB / 1.18GB",
+    "cpu": "5.44%",
+    "memory": "262.6MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:20:09.7831727Z",
+    "block_io": "0B / 0B",
+    "pids": "22",
+    "network_io": "63MB / 1.18GB",
+    "cpu": "1.46%",
+    "memory": "262.9MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:20:26.6624619Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "64.8MB / 1.18GB",
+    "cpu": "6.37%",
+    "memory": "279.4MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:20:43.2321195Z",
+    "block_io": "0B / 0B",
+    "pids": "24",
+    "network_io": "67.7MB / 1.19GB",
+    "cpu": "59.19%",
+    "memory": "304.2MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:20:59.8501292Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "69.5MB / 1.19GB",
+    "cpu": "12.16%",
+    "memory": "280.4MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:21:16.6661250Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "70.6MB / 1.21GB",
+    "cpu": "1.52%",
+    "memory": "282.5MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:21:33.2800448Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "72.5MB / 1.23GB",
+    "cpu": "41.60%",
+    "memory": "285.1MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:21:49.8870772Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "74.7MB / 1.26GB",
+    "cpu": "4.45%",
+    "memory": "289.3MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:22:06.7292653Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "76.7MB / 1.26GB",
+    "cpu": "3.49%",
+    "memory": "295.5MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:22:23.3336521Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "77.4MB / 1.26GB",
+    "cpu": "10.18%",
+    "memory": "295MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:22:39.9127924Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "79MB / 1.28GB",
+    "cpu": "11.69%",
+    "memory": "289.8MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:22:57.0238563Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "81.5MB / 1.34GB",
+    "cpu": "56.75%",
+    "memory": "287.9MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:23:13.6225809Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "83.7MB / 1.34GB",
+    "cpu": "7.18%",
+    "memory": "287.5MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:23:30.2027099Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "84.8MB / 1.34GB",
+    "cpu": "11.46%",
+    "memory": "294.2MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:23:47.8308981Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "87MB / 1.34GB",
+    "cpu": "39.98%",
+    "memory": "288.1MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:24:04.4115409Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "89.4MB / 1.34GB",
+    "cpu": "16.72%",
+    "memory": "289MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:24:21.4929102Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "90.9MB / 1.34GB",
+    "cpu": "3.78%",
+    "memory": "295.1MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:24:38.0866959Z",
+    "block_io": "0B / 0B",
+    "pids": "22",
+    "network_io": "92.1MB / 1.34GB",
+    "cpu": "4.55%",
+    "memory": "279.1MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:24:54.6955721Z",
+    "block_io": "0B / 0B",
+    "pids": "22",
+    "network_io": "93.3MB / 1.34GB",
+    "cpu": "8.98%",
+    "memory": "279.3MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:25:11.5479745Z",
+    "block_io": "0B / 0B",
+    "pids": "22",
+    "network_io": "94.6MB / 1.34GB",
+    "cpu": "9.16%",
+    "memory": "279.4MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:25:28.6402758Z",
+    "block_io": "0B / 0B",
+    "pids": "22",
+    "network_io": "96.6MB / 1.35GB",
+    "cpu": "11.66%",
+    "memory": "279.8MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:25:45.2519939Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "97.3MB / 1.35GB",
+    "cpu": "13.41%",
+    "memory": "290.5MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:26:01.8356516Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "98.2MB / 1.36GB",
+    "cpu": "6.18%",
+    "memory": "290.4MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:26:19.0373741Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "99.9MB / 1.38GB",
+    "cpu": "8.18%",
+    "memory": "292.5MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:26:36.1009230Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "103MB / 1.42GB",
+    "cpu": "8.69%",
+    "memory": "292.7MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:26:52.7258133Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "104MB / 1.42GB",
+    "cpu": "3.83%",
+    "memory": "292.8MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:27:09.3133694Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "105MB / 1.42GB",
+    "cpu": "2.69%",
+    "memory": "292.8MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:27:25.9296037Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "106MB / 1.44GB",
+    "cpu": "5.60%",
+    "memory": "290.4MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:27:43.0257841Z",
+    "block_io": "0B / 0B",
+    "pids": "24",
+    "network_io": "108MB / 1.46GB",
+    "cpu": "2.83%",
+    "memory": "296.2MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:27:59.6138180Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "110MB / 1.5GB",
+    "cpu": "3.71%",
+    "memory": "294.2MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:28:17.0878575Z",
+    "block_io": "0B / 0B",
+    "pids": "23",
+    "network_io": "112MB / 1.5GB",
+    "cpu": "12.88%",
+    "memory": "294.6MiB / 1GiB"
+  },
+  {
+    "sampled_at_utc": "2026-12-05T15:28:33.7430550Z",
+    "block_io": "0B / 0B",
+    "pids": "5",
+    "network_io": "112MB / 1.5GB",
+    "cpu": "0.06%",
+    "memory": "178.4MiB / 1GiB"
+  }
+]
