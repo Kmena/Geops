@@ -779,16 +779,25 @@ const routeWrite = <T>(
   });
 
 export const api = {
-  commercialExtraVisits: (query: { device_id: string; from: string; to: string }) =>
+  commercialExtraVisits: (
+    query: { device_id: string; from: string; to: string },
+    signal?: AbortSignal,
+  ) =>
     read<{
       items: CommercialExtraVisit[];
       total_sites: number;
       agent_id: string | null;
       assignment_state: 'ASSIGNED' | 'NONE' | 'UNKNOWN';
       workday_state: 'AUTHORIZED' | 'MISSING' | 'UNKNOWN';
-    }>(`/v1/admin/commercial-extra-visits?${new URLSearchParams(query).toString()}`),
-  compliance: (query: Record<string, string>) =>
-    read<CompliancePage>(`/v1/admin/compliance?${new URLSearchParams(query).toString()}`),
+    }>(
+      `/v1/admin/commercial-extra-visits?${new URLSearchParams(query).toString()}`,
+      signal ? { signal } : undefined,
+    ),
+  compliance: (query: Record<string, string>, signal?: AbortSignal) =>
+    read<CompliancePage>(
+      `/v1/admin/compliance?${new URLSearchParams(query).toString()}`,
+      signal ? { signal } : undefined,
+    ),
   visitHistory: (assignmentId: string, stopId: string) =>
     read<{ items: VisitEvaluationHistory[] }>(
       `/v1/admin/assignments/${assignmentId}/visits/${stopId}/evaluations`,

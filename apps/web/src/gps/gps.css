@@ -1755,6 +1755,29 @@
   --map-unverifiable: #b54708;
   position: relative;
 }
+.gps-kmz-control {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid #997344;
+  border-radius: 8px;
+  background: #fff5dc;
+  color: #583511;
+}
+.gps-kmz-control p { margin: 0; }
+.gps-kmz-control select { max-width: 100%; }
+.gps-kmz-control label { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.gps-kmz-control button { justify-self: start; }
+.gps-kmz-pin {
+  display: grid;
+  place-items: center;
+  border: 2px solid #75502c;
+  border-radius: 7px;
+  background: #fff5dc;
+  color: #583511;
+  font-weight: 700;
+}
+.gps-kmz-pin:focus-visible { outline: 3px solid #583511; outline-offset: 2px; }
 .gps-commercial-panel {
   display: grid;
   gap: 0.5rem;

@@ -390,15 +390,25 @@ export class KmzReviewService {
     };
   }
 
-  async map(actorId: string, importId: string): Promise<Record<string, unknown>> {
+  async map(
+    actorId: string,
+    importId: string,
+    candidatesOnly = false,
+  ): Promise<Record<string, unknown>> {
     const run = await this.context(this.pool, actorId, importId);
     const found = await this.pool.query(
       `SELECT a.record_id,a.review_state,a.record_type,r.source_kind,r.normalized->>'name' AS name,
         (r.normalized #>> '{point,latitude}')::double precision AS latitude,
         (r.normalized #>> '{point,longitude}')::double precision AS longitude
        FROM kmz_analysis_result a JOIN kmz_import_record r ON r.id=a.record_id
-       WHERE a.run_id=$1 AND r.normalized->'point' IS NOT NULL AND r.normalized->'point' <> 'null'::jsonb ORDER BY a.ordinal LIMIT 10000`,
-      [run.id],
+       WHERE a.run_id=$1 AND r.normalized->'point' IS NOT NULL AND r.normalized->'point' <> 'null'::jsonb
+         AND (NOT $2::boolean OR (
+           a.record_type='CLIENT_CANDIDATE' AND a.review_state NOT IN ('INVALID','EXISTING_MATCH')
+           AND NOT EXISTS (SELECT 1 FROM kmz_review_record v WHERE v.record_id=a.record_id
+             AND v.analysis_id=a.run_id AND v.action IN ('EXCLUDE','LINK','UPDATE'))
+           AND NOT EXISTS (SELECT 1 FROM kmz_import_commit c WHERE c.import_id=$3 AND c.state='APPLIED')
+         )) ORDER BY a.ordinal LIMIT 10000`,
+      [run.id, candidatesOnly, importId],
     );
     return { items: found.rows };
   }

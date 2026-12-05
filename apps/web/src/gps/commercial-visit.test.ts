@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CompliancePage, ComplianceVisit, CommercialExtraVisit } from '../api/client.js';
+import type { ComplianceVisit, CommercialExtraVisit } from '../api/client.js';
 import type { CommercialSite } from './commercial-model.js';
 import {
   commercialIndicators,
   filterCommercialMapSites,
-  matchingDeviceAgent,
   projectCommercialMapSites,
   visitsForDeviceAndPeriod,
   visitVisualState,
@@ -208,21 +207,4 @@ test('device and period filter excludes old route, another device and nonoverlap
     period,
   );
   assert.equal(result.length, 1);
-});
-
-test('ambiguous or absent device to agent relation does not guess an assignment', () => {
-  const page = (agents: Array<{ id: string; device_ids: string[] }>) =>
-    ({ agents }) as CompliancePage;
-  assert.equal(matchingDeviceAgent(page([{ id: 'a', device_ids: ['device-a'] }]), 'device-a'), 'a');
-  assert.equal(matchingDeviceAgent(page([{ id: 'a', device_ids: [] }]), 'device-a'), null);
-  assert.equal(
-    matchingDeviceAgent(
-      page([
-        { id: 'a', device_ids: ['device-a'] },
-        { id: 'b', device_ids: ['device-a'] },
-      ]),
-      'device-a',
-    ),
-    null,
-  );
 });

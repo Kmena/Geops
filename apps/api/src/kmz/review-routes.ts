@@ -58,10 +58,17 @@ export function registerKmzReviewRoutes(
       return review.targets(await read(request), request.params.id, request.query);
     },
   );
-  app.get<{ Params: Params }>(`${base}/:id/review/map`, async (request, reply) => {
-    reply.header('cache-control', 'no-store');
-    return review.map(await read(request), request.params.id);
-  });
+  app.get<{ Params: Params; Querystring: Query }>(
+    `${base}/:id/review/map`,
+    async (request, reply) => {
+      reply.header('cache-control', 'no-store');
+      const actorId = await read(request);
+      const { scope } = request.query;
+      if (scope !== undefined && scope !== 'client-candidates')
+        throw new ApiError(422, 'invalid_request', 'Invalid request');
+      return review.map(actorId, request.params.id, scope === 'client-candidates');
+    },
+  );
   app.get<{ Params: Params }>(`${base}/:id/review/records/:recordId`, async (request, reply) => {
     reply.header('cache-control', 'no-store');
     return review.detail(await read(request), request.params.id, request.params.recordId);

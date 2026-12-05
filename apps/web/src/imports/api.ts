@@ -199,8 +199,20 @@ const json = (csrf: string, extra: Record<string, string> = {}) => ({
   ...extra,
 });
 export const importsApi = {
-  capabilities: () => request<{ capabilities: string[] }>('/v1/admin/kmz-imports/capabilities'),
-  sessions: () => request<{ items: Session[] }>('/v1/admin/kmz-imports'),
+  capabilities: (signal?: AbortSignal) =>
+    request<{ capabilities: string[] }>(
+      '/v1/admin/kmz-imports/capabilities',
+      signal ? { signal } : undefined,
+    ),
+  sessions: (signal?: AbortSignal, cursor?: string) =>
+    request<{ items: Session[]; next_cursor: string | null }>(
+      cursor
+        ? `/v1/admin/kmz-imports?cursor=${encodeURIComponent(cursor)}`
+        : '/v1/admin/kmz-imports',
+      signal ? { signal } : undefined,
+    ),
+  candidateMap: (id: string, signal: AbortSignal) =>
+    request<{ items: MapPoint[] }>(path(id, '/review/map?scope=client-candidates'), { signal }),
   upload: async (file: File, csrf: string, newReview = false) =>
     request<Session>('/v1/admin/kmz-imports', {
       method: 'POST',

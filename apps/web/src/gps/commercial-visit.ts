@@ -1,4 +1,4 @@
-import type { CompliancePage, ComplianceVisit, CommercialExtraVisit } from '../api/client.js';
+import type { ComplianceVisit, CommercialExtraVisit } from '../api/client.js';
 import type { Period } from './tracking-model.js';
 import { validCommercialCoordinate, type CommercialSite } from './commercial-model.js';
 
@@ -80,11 +80,6 @@ export function visitVisualState(
     stateLabel: visit.status === 'CANCELLED' ? 'Visita cancelada' : 'Estado no disponible',
     provisional: visit.provisional,
   };
-}
-
-export function matchingDeviceAgent(page: CompliancePage, deviceId: string): string | null {
-  const agents = page.agents.filter((agent) => agent.device_ids.includes(deviceId));
-  return agents.length === 1 ? (agents[0]?.id ?? null) : null;
 }
 
 export function visitsForDeviceAndPeriod(

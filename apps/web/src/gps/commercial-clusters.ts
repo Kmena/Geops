@@ -1,21 +1,23 @@
 import type { CommercialSite } from './commercial-model.js';
 
-export interface CommercialCluster {
+type ClusterPoint = Pick<CommercialSite, 'siteId' | 'latitude' | 'longitude'>;
+
+export interface CommercialCluster<Point extends ClusterPoint = CommercialSite> {
   key: string;
   latitude: number;
   longitude: number;
-  sites: CommercialSite[];
+  sites: Point[];
 }
 
-export function clusterCommercialSites(
-  sites: CommercialSite[],
+export function clusterCommercialSites<Point extends ClusterPoint>(
+  sites: Point[],
   project: (latitude: number, longitude: number) => { x: number; y: number },
   zoom: number,
   width: number,
   height: number,
   selectedId: string | null,
-): CommercialCluster[] {
-  const buckets = new Map<string, CommercialSite[]>();
+): CommercialCluster<Point>[] {
+  const buckets = new Map<string, Point[]>();
   for (const site of sites) {
     const pixel = project(site.latitude, site.longitude);
     if (

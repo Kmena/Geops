@@ -18,6 +18,7 @@ import {
 } from './CommercialMapLayers.js';
 import type { CommercialSite } from './commercial-model.js';
 import { CommercialDetailCard, CommercialMapPanel } from './CommercialMapPanel.js';
+import { KmzCandidateLayer } from './KmzCandidateLayer.js';
 import {
   filterCommercialMapSites,
   type CommercialFilter,
@@ -399,6 +400,14 @@ export function GpsMap({
           {...(commercial.onRefreshCatalog
             ? { onRefreshCatalog: commercial.onRefreshCatalog }
             : {})}
+        />
+      )}
+      {commercial && userKey && (
+        <KmzCandidateLayer
+          key={userKey}
+          map={map.current}
+          engine={engine.current}
+          view={viewRevision}
         />
       )}
       <div className="gps-map-shell">
