@@ -936,7 +936,7 @@ try {
   assert.equal(login.status, 200);
   supervisorCookie = login.headers.get('set-cookie').split(';')[0];
   if (imageSmoke) {
-    const result = await load(1, false, { supervisorCount: 1 });
+    const result = await load(1, false);
     assert.equal(result.accepted_persisted, 11);
     assert.equal(result.duplicates, 2);
     console.log(JSON.stringify(result));
