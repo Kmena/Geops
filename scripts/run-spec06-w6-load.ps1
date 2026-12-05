@@ -2,7 +2,7 @@
 param([ValidateRange(1,10)][int]$Rounds = 2, [ValidateRange(0,14400)][int]$SoakSeconds = 0,
   [ValidatePattern('^(1|10|25|50|100)(,(1|10|25|50|100))*$')][string]$Targets = '1,10,25,50,100',
   [switch]$Resilience, [switch]$Tuned, [switch]$R1, [switch]$Mixed,
-  [ValidateSet('all','smoke','nominal','growth-stress','reconnection')][string]$CapacityPlan,
+  [ValidateSet('all','smoke','nominal','growth-stress','reconnection','remaining')][string]$CapacityPlan,
   [ValidateRange(10,5000)][int]$SlotMs = 50)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true

@@ -351,26 +351,6 @@ function regularOffers(rows, mode, duration, virtualStart) {
   });
 }
 
-async function reset(database, devices) {
-  const ids = devices.map((row) => row.device);
-  const agents = devices.map((row) => row.agent);
-  await database.query(
-    'DELETE FROM commercial_extra_visit_interval WHERE evaluation_id IN (SELECT id FROM commercial_extra_visit_evaluation WHERE agent_id=ANY($1::uuid[]))',
-    [agents],
-  );
-  for (const table of [
-    'commercial_extra_visit_current',
-    'commercial_extra_visit_evaluation',
-    'commercial_extra_visit_job',
-  ])
-    await database.query(`DELETE FROM ${table} WHERE agent_id=ANY($1::uuid[])`, [agents]);
-  for (const table of ['position_event', 'gps_mixed_batch_receipt', 'gps_event_request_quota'])
-    await database.query(`DELETE FROM ${table} WHERE device_id=ANY($1::uuid[])`, [ids]);
-  await database.query(
-    'UPDATE position_event SET commercial_scan_at=now() WHERE commercial_scan_at IS NULL',
-  );
-}
-
 async function reconcile(database, expected, devices) {
   const ids = devices.map((row) => row.device);
   const stored = (
@@ -425,7 +405,6 @@ async function runPhase(context, plan) {
         ),
       }))
     : regularOffers(rows, plan.mode, plan.seconds, 3600);
-  await reset(database, context.devices);
   const worker = plan.active ? child('spec06-w6-r2-capacity.mjs', 'worker') : null;
   try {
     await worker?.ready();
@@ -760,9 +739,11 @@ function plansFor(mode) {
   if (mode === 'nominal') return all.filter((entry) => entry.scenario === 'nominal');
   if (mode === 'growth-stress') return all.filter((entry) => entry.scenario !== 'nominal');
   if (mode === 'reconnection') return reconnections;
-  assert.equal(mode, 'all');
+  assert.ok(mode === 'all' || mode === 'remaining');
   return [
-    ...all.filter((entry) => entry.scenario === 'nominal'),
+    ...all.filter(
+      (entry) => entry.scenario === 'nominal' && (mode === 'all' || entry.mode === 'synchronized'),
+    ),
     ...reconnections,
     ...all.filter((entry) => entry.scenario !== 'nominal'),
   ];
@@ -808,11 +789,15 @@ export async function runCapacity(context) {
       )
     ).rows[0].n;
     await context.seedTrack();
-    // Setup integration fixtures create their own jobs in this disposable DB.
-    // Start capacity phases with only the workload's queue.
-    await context.database.query('DELETE FROM commercial_extra_visit_job');
     let sites = initialSites;
-    for (const plan of plans) {
+    for (const [cohort, plan] of plans.entries()) {
+      // Reset only ephemeral queue fixtures after recording their last state.
+      // Each phase has distinct devices; its GPS and evaluation history stays intact.
+      await context.database.query('DELETE FROM commercial_extra_visit_job');
+      const devices = await context.createCohort(
+        cohort,
+        plan.outage ? Math.max(25, plan.count + 3) : plan.count,
+      );
       if (sites !== plan.sites) {
         assert.ok(sites < plan.sites, 'Catalog grows monotonically within each run');
         await context.seedCatalog(plan.sites - initialSites);
@@ -821,7 +806,7 @@ export async function runCapacity(context) {
       console.log(
         `W6-R2 ${plan.scenario} ${plan.count} ${plan.mode} worker=${plan.active} started`,
       );
-      const phase = await runPhase({ ...context, api, origin, cookie }, plan);
+      const phase = await runPhase({ ...context, devices, api, origin, cookie }, plan);
       data.phases.push(phase);
       await save();
       console.log(

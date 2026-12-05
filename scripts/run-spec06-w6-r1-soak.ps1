@@ -1,5 +1,5 @@
 # Scoped Windows power request. The thread clears it on exit, without editing the power plan.
-param([ValidateSet('all','smoke','nominal','growth-stress','reconnection')][string]$CapacityPlan)
+param([ValidateSet('all','smoke','nominal','growth-stress','reconnection','remaining')][string]$CapacityPlan)
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw 'This soak wrapper requires Windows.' }
 Add-Type -TypeDefinition @'

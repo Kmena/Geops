@@ -331,7 +331,7 @@ const resourceSamples = async () => {
     worker_pool_total: queuePool.totalCount,
   };
 };
-async function fixtures() {
+async function fixtures({ cohort, size = 100 } = {}) {
   owner = (
     await pool.query("SELECT id FROM admin_user WHERE email_normalized='owner@example.invalid'")
   ).rows[0].id;
@@ -350,7 +350,7 @@ async function fixtures() {
       VALUES($1,1,ARRAY[1,2,3,4,5,6,7],'00:00','23:59','UTC',60,300,900,$2,$3,$4,'Synthetic W6 GPS load')`,
       [policyId, dateFrom, dateTo, owner],
     );
-    deviceRows = Array.from({ length: capacity ? 103 : 100 }, (_, i) => {
+    deviceRows = Array.from({ length: size }, (_, i) => {
       const pair = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
       const spki = pair.publicKey.export({ format: 'der', type: 'spki' });
       const token = randomBytes(32).toString('base64url');
@@ -383,18 +383,20 @@ async function fixtures() {
       [JSON.stringify(deviceRows.map(({ privateKey, token, ...row }) => row))],
     );
     await db.query(
-      "INSERT INTO geops_device(id,status,display_label) SELECT device,'ACTIVE','W6 synthetic '||i FROM w6_devices",
+      "INSERT INTO geops_device(id,status,display_label) SELECT device,'ACTIVE',$1::text||i FROM w6_devices",
+      [capacity ? `W6-R2 cohort ${cohort} device ` : 'W6 synthetic '],
     );
     await db.query(
       "INSERT INTO geops_device_tenant(device_id,tenant_id,established_by,source) SELECT device,'synthetic',$1,'GEOPS_ENROLLMENT' FROM w6_devices",
       [owner],
     );
     await db.query(
-      "INSERT INTO agent(id,tenant_id,code,name,created_by,updated_by) SELECT agent,'synthetic','W6LOAD'||i,'Synthetic W6 '||i,$1,$1 FROM w6_devices",
-      [owner],
+      "INSERT INTO agent(id,tenant_id,code,name,created_by,updated_by) SELECT agent,'synthetic',$2::text||i,'Synthetic W6 '||i,$1,$1 FROM w6_devices",
+      [owner, capacity ? `W6R2-${cohort}-` : 'W6LOAD'],
     );
     await db.query(
-      "INSERT INTO mdm_binding(id,geops_device_id,provider,customer_id,mdm_device_id,state) SELECT binding,device,'fake','synthetic','w6-'||i,'ACTIVE' FROM w6_devices",
+      "INSERT INTO mdm_binding(id,geops_device_id,provider,customer_id,mdm_device_id,state) SELECT binding,device,'fake','synthetic',$1::text||i,'ACTIVE' FROM w6_devices",
+      [capacity ? `w6-r2-${cohort}-` : 'w6-'],
     );
     await db.query(
       "INSERT INTO device_key(id,geops_device_id,public_key_spki_der,public_key_fingerprint,status) SELECT key,device,decode(spki,'hex'),decode(fingerprint,'hex'),'ACTIVE' FROM w6_devices",
@@ -1129,10 +1131,12 @@ try {
   if (capacityApi) {
     await serveCapacity(app, pool, persistence);
   } else if (capacity) {
-    await fixtures();
     await runCapacity({
       database: pool,
-      devices: deviceRows,
+      async createCohort(cohort, size) {
+        await fixtures({ cohort, size });
+        return deviceRows;
+      },
       start,
       end,
       seedCatalog: seedMixedCatalog,
