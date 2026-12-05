@@ -14,6 +14,7 @@ import { CommercialExtraWorker } from '../src/commercial-extra-worker.ts';
 import { DeviceSessionService } from '../src/device-identity/session.ts';
 import { GpsEventService } from '../src/gps-event-service.ts';
 import { GpsPolicyService } from '../src/gps-policy-service.ts';
+import { assessSoakCoverage } from './spec06-w6-soak-coverage.mjs';
 
 const url = new URL(process.env.DATABASE_URL ?? '');
 assert.equal(process.env.GEOPS_DATA_MODE, 'synthetic');
@@ -559,6 +560,10 @@ async function save() {
         soak_target_s: soakSeconds,
         soak_elapsed_s: soakElapsedSeconds,
         soak_finished: soakFinished,
+        soak_coverage: {
+          worker: assessSoakCoverage(soakSeconds, soakElapsedSeconds, soakTelemetry),
+          gps: assessSoakCoverage(soakSeconds, soakElapsedSeconds, series),
+        },
         comparisons: tests,
         mixed,
         soak: series,
@@ -652,10 +657,13 @@ try {
     try {
       while (running && Date.now() - began < soakSeconds * 1000) {
         const cycle = Date.now();
-        series.push(
-          await load(count, true, { supervisorCount: 2, debounce: 60, externalWorker: true }),
-        );
+        const result = await load(count, true, {
+          supervisorCount: 2,
+          debounce: 60,
+          externalWorker: true,
+        });
         soakElapsedSeconds = (Date.now() - began) / 1000;
+        series.push({ ...result, elapsed_s: soakElapsedSeconds });
         await save();
         console.log(`W6 soak: ${Math.round(soakElapsedSeconds)} s, ${cumulativeEvents} accepted`);
         const remaining = soakSeconds * 1000 - (Date.now() - began);
@@ -669,8 +677,11 @@ try {
     }
     const failure = await background;
     if (failure) throw failure;
-    soakFinished = soakElapsedSeconds >= soakSeconds;
+    soakFinished =
+      assessSoakCoverage(soakSeconds, soakElapsedSeconds, soakTelemetry).complete &&
+      assessSoakCoverage(soakSeconds, soakElapsedSeconds, series).complete;
     await save();
+    if (!soakFinished) throw new Error('Continuous soak duration could not be verified');
   }
 } finally {
   pg.Client.prototype.query = measuredQuery;
