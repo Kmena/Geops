@@ -1,5 +1,7 @@
 # SPEC-06 W6-R4 · Rendimiento de backend y preparación visual
 
+**Estado final `SPEC06_W6_R4_PARTIAL`.** Se verificaron persistencia y recuperación GPS, con menor trabajo SQL por lote. Los HTTP 500 y 503 y el ACK nominal impiden promover W7-A. W7-B también incumple el drenaje comercial sincronizado y conserva la calibración física pendiente.
+
 Rama `codex/spec06-map-ux-commercial-visualization`. Base `4a0650e13bab5c07a8f20204f28e4d2b4d1e19e4`, verificada limpia. La imagen de API de laboratorio se construyó desde `d89896af25a0`. Los commits posteriores incorporan arneses y evidencias. [Auditoría de HTTP 500, HTTP 503 y admisión](w6-r4-http-audit.md).
 
 ## Cambios de rendimiento
@@ -82,6 +84,17 @@ La matriz con worker apagado priorizó W7-A. Incluyó 12 escenarios de 5, 10 y 2
 
 Se conciliaron **5.160/5.160** posiciones, incluidas 4.400 de backlog y 760 de control. En el caso de 25 dispositivos con 60 min acumulados se recuperaron las 60 posiciones aún ausentes en una secuencia posterior de 5,21 s. Se verificaron IDs, fechas originales, recibos y ausencia de duplicación indebida. Se registraron 597 intentos GPS HTTP 500 y 27 HTTP 503 del mapa en 177 lecturas. El p95 de ACK de los lotes de reconexión de 25 dispositivos fue de 9,13 a 16,72 s según la ventana. Los grupos de 5 y 10 se informan por tiempos de confirmación y recuperación porque tienen menos de 20 muestras por celda. [Matriz y reconciliación](../../output/spec06-w6-r4/candidate-reconnection.json) · [Continuidad de Windows](../../output/spec06-w6-r4/candidate-reconnection-windows.json).
 
+## Crecimiento y estrés informativo
+
+Se habilitó la prueba ampliada después de conciliar las cuatro fases nominales. Las dos fases duraron diez minutos y usaron transmisiones sincronizadas, cinco supervisores y el worker apagado. El catálogo tuvo 2.000 sedes con 50 dispositivos y 5.000 con 100.
+
+| Dispositivos | Posiciones conciliadas | ACK p50 / p95 / p99 (s) | Oferta a entrega p95 (s) | GPS HTTP 500 | Mapa HTTP 503 / total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 50 | 500/500 | 4,09 / 9,18 / 9,69 | 29,02 | 133 | 8/167 |
+| 100 | 1.000/1.000 | 6,42 / 9,23 / 9,44 | 53,92 | 369 | 17/181 |
+
+W6-R2 probó ambas escalas sincronizadas con el worker activo. En esa revisión, el p95 fue de 4,67 s con 50 dispositivos y 10,02 s con 100, con confirmación de 536/1.000 en el estrés sincronizado. Esta ejecución verifica entrega íntegra y mantiene las diferencias de worker, sesiones, I/O y recuperación en la interpretación. Los resultados de 100 son informativos. El criterio de W7-A depende de 25, y la fase de 250 quedó fuera de alcance. [Gate de integridad](../../output/spec06-w6-r4/growth-gate.json) · [Fases de 50 y 100](../../output/spec06-w6-r4/candidate-growth.json) · [Continuidad de Windows](../../output/spec06-w6-r4/candidate-growth-windows.json).
+
 ## Rollback de imagen y recuperación
 
 El ciclo anterior → candidata → anterior → candidata pasó en el contenedor desechable. Las imágenes de `dab87556504a` y `d89896af25a0` registraron el mismo contrato compilado y las mismas 44 migraciones con sus sumas de verificación. La candidata aplicó cero migraciones. El respaldo lógico incluyó 826 entradas. Se confirmaron 11 posiciones v1 de laboratorio, dos reenvíos y un trabajo comercial procesado. La imagen anterior pudo volver a leer GPS, catálogo y evaluación, y se conservaron las huellas al restaurar la candidata. El RTO medido fue **15,09 s** y el RPO fue **cero posiciones** de ese ensayo. La evidencia previa de recuperación supervisada 0044, respaldo y restauración y resiliencia del worker se conserva en su revisión original. [Rollback R4](../../output/spec06-w6-r4/image/rollback.json) · [Recuperación 0044](../../output/spec06-w6/recovery-44.json) · [Backup y restauración](../../output/spec06-w6/backup-restore.json) · [Resiliencia del worker](../../output/spec06-w6/worker-resilience.json).
@@ -97,3 +110,57 @@ En la configuración candidata, el ensayo Chromium de una ráfaga encontró un 5
 Un experimento en el servidor de pruebas reutilizó la consulta de autenticación exclusivamente mientras hubiera otra solicitud de la misma sesión en curso. Expiró cada entrada al terminar la operación. Chromium pasó 22 comprobaciones de KMZ, visitas adicionales y contexto de vendedor. La ventana visual se solapó con la ráfaga de 25 dispositivos. Las 125 posiciones se confirmaron, con 14 intentos GPS HTTP 500. Se mantuvo como experimento del arnés. El ensayo breve no demuestra una mejora repetible en nominal ni la aportación de compartir autenticación frente a diferencias de I/O. [Chromium experimental](../../output/playwright/spec06-w6-r4/coalesced-auth/results.json) · [Carga coincidente](../../output/playwright/spec06-w6-r4/coalesced-auth/load.json) · [Vista experimental de visita adicional](../../output/playwright/spec06-w6-r4/coalesced-auth/01-candidatos-y-visita-adicional.png).
 
 Sin la ráfaga en su propia base, la candidata pasó 15 comprobaciones comerciales y 12 de recorrido extenso, paginación original y vista móvil. El mapa mostró pines multisedes, agrupamiento, geozonas, ruta planificada y estados de visitas. También completó las 22 comprobaciones de KMZ, fecha, dispositivo y reasignación de vendedor. Esta última repetición registró un 500 de capacidades GPS y un 503 del recorrido y se conserva como fallo de disponibilidad. Las suites visuales se aislaron porque el escenario de reasignación modifica las jornadas del fixture y los escenarios de lectura requieren su estado inicial. [Clientes, ruta y visitas](../../output/playwright/spec06-w6-r4/functional/commercial.json) · [Recorrido extenso](../../output/playwright/spec06-w6-r4/functional/long-track.json) · [KMZ y reasignación](../../output/playwright/spec06-w6-r4/functional/results.json) · [Ejemplo de visita adicional de diez minutos](../../output/playwright/spec06-w6-r4/functional/15-sin-ruta-visita-adicional-verificada-api.png).
+
+## Preparación independiente para W7
+
+**W7-A queda bloqueada por sus propios resultados con el worker apagado.** En distribuido, ACK p95 de 5,73 s y ocho 503 de mapa. En sincronizado, ACK p95 de 9,62 s, entrega p95 de 301,31 s y 61 de 141 lecturas del mapa con 503. La compatibilidad de contratos, la conciliación GPS y el rollback pasaron. Chromium aún registra errores administrativos y cartográficos.
+
+**W7-B queda bloqueada.** El ACK p95 activo incumplió en ambos modos. El perfil sincronizado dejó cinco trabajos en cola tras la ventana de drenaje. La calibración física sigue en `PENDING_FIELD` y es obligatoria antes de habilitar automatización comercial operativa. El worker completó las 25 evaluaciones del ensayo distribuido y las 25 del ensayo continuo. La recuperación supervisada y la integridad de las migraciones tienen evidencia de laboratorio.
+
+La validación usó instancias desechables, datos sintéticos e imágenes locales. Las decisiones corresponden a SPEC-06. W7 requiere autorización explícita.
+
+## Estados individuales
+
+```ini
+MAP_HTTP_500_RESOLUTION=FAIL
+MAP_HTTP_503_RESOLUTION=FAIL
+ADMISSION_CONTROL_VALIDATION=PASS_LAB
+POSTGRES_POOL_OPTIMIZATION=PARTIAL
+GPS_SQL_OPTIMIZATION=PASS_LAB
+GPS_ACK_NOMINAL=FAIL
+GPS_ACK_WITH_WORKER=FAIL
+RECOVERY_375_POSITIONS=PASS_LAB
+GPS_DATA_INTEGRITY=PASS_LAB
+NOMINAL_25_DEVICES=FAIL
+RECONNECTION_BURST_RECOVERY=PASS_LAB
+COMMERCIAL_JOB_INTEGRITY=PARTIAL
+MAP_AVAILABILITY_UNDER_LOAD=FAIL
+SOAK_VALIDATION=FAIL
+ROLLBACK_VALIDATION=PASS_LAB
+REGRESSION_VALIDATION=PARTIAL
+VISUAL_RELEASE_READINESS=BLOCKED
+COMMERCIAL_RELEASE_READINESS=BLOCKED
+COMMERCIAL_FIELD_CALIBRATION=PENDING_FIELD
+SPEC07_ISOLATION=PASS
+OPERATIONAL_ISOLATION=PASS
+APK_MODIFIED=NO
+SPEC07_MODIFIED=NO
+DEVICE_UPDATE_AUTHORIZED=NO
+STAGING_DEPLOYMENT_AUTHORIZED=NO
+PRODUCTION_DEPLOYMENT_AUTHORIZED=NO
+OPERATIONAL_WORKER_ENABLED=NO
+```
+
+`GPS_DATA_INTEGRITY` corresponde a las matrices conciliadas y su recuperación. La primera prueba visual de ráfaga terminó con 30 posiciones pendientes de esa ventana. `SOAK_VALIDATION` refleja el criterio integral, aunque el registro completo de 120 min, la conciliación y el drenaje están verificados. `REGRESSION_VALIDATION` refleja los fallos HTTP de Chromium junto con las suites funcionales y automatizadas aprobadas.
+
+## Commits de implementación y evidencia
+
+| Área | Commits |
+| --- | --- |
+| Auditoría inicial | `9be8e3a` |
+| Autenticación administrativa y cancelación cartográfica | `28498d8` |
+| Retiro de la admisión experimental | `2782fca` |
+| SQL GPS y configuración PostgreSQL de la API | `d89896a` |
+| Reenvío reproducible, arnés nominal y comparación de pools | `0b4bdd2`, `e4f7a94`, `9ca66b8` |
+| Rollback y trazabilidad visual y de regresiones | `6d4fa7d`, `6a31614` |
+| Matriz nominal, 120 minutos y reconexiones | `471408e`, `4540493`, `074a36f` |

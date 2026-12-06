@@ -1,0 +1,9 @@
+{
+  "worker": "off",
+  "result": "PASS",
+  "growth_devices": [
+    50,
+    100
+  ],
+  "nominal_phases": 4
+}
