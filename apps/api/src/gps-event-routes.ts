@@ -14,8 +14,6 @@ import {
 import { GpsRateLimited, type GpsEventService } from './gps-event-service.js';
 
 type Query = { cursor?: string; limit?: string; from?: string; to?: string; session_id?: string };
-const maxConcurrentMixedRequests = 4;
-const maxWaitingMixedRequests = 64;
 const single = (value: string | string[] | undefined): string | undefined =>
   typeof value === 'string' ? value : undefined;
 function page(query: Query, allowed: string[]): { cursor?: string; limit: number } {
@@ -30,35 +28,23 @@ export function registerGpsEventRoutes(
   adminAuth: AdminAuthService,
   sessions: DeviceSessionService,
   events: GpsEventService,
+  ingest = { sessions, events },
 ): void {
-  // Bound mixed requests before their PoP, quota and persistence database work.
-  // Four permits leave room in the default five-connection pool for other reads.
-  const pendingMixed: Array<() => void> = [];
-  let activeMixed = 0;
   async function handleMixed(request: FastifyRequest, reply: FastifyReply, version: 2 | 3) {
-    if (activeMixed >= maxConcurrentMixedRequests) {
-      if (pendingMixed.length >= maxWaitingMixedRequests) {
-        reply.header('Retry-After', '2');
-        throw new ApiError(429, 'gps_ingest_busy', 'GPS ingestion temporarily busy', true);
-      }
-      await new Promise<void>((resolve) => pendingMixed.push(resolve));
-    } else {
-      activeMixed++;
-    }
     try {
       if (reply.raw.destroyed) return;
       const raw = exactBody(request);
-      const principal = await sessions.verifyRequest(request, raw);
+      const principal = await ingest.sessions.verifyRequest(request, raw);
       // Mixed protocols retain the existing per-device session quota.
-      await events.checkQuota(principal.deviceId, 'SESSION');
+      await ingest.events.checkQuota(principal.deviceId, 'SESSION');
       const result =
         version === 3
-          ? await events.ingestOffline(
+          ? await ingest.events.ingestOffline(
               principal,
               parseGpsV3Batch(request.body, raw.length),
               request.id,
             )
-          : await events.ingestMixed(
+          : await ingest.events.ingestMixed(
               principal,
               parseGpsV2Batch(request.body, raw.length),
               request.id,
@@ -76,10 +62,6 @@ export function registerGpsEventRoutes(
         };
       }
       throw error;
-    } finally {
-      const next = pendingMixed.shift();
-      if (next) next();
-      else activeMixed--;
     }
   }
   app.post('/v2/device/gps/batches', { bodyLimit: 256 * 1024 }, (request, reply) =>

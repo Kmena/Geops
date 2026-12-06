@@ -89,6 +89,7 @@ export interface AppOptions {
   gpsHealth?: GpsHealthService;
   gpsDeviceConfig?: GpsDeviceConfigService;
   gpsEvents?: GpsEventService;
+  gpsMixedIngest?: { events: GpsEventService; sessions: DeviceSessionService };
   deviceDiagnostics?: DeviceDiagnosticsService;
   gpsAdministration?: GpsAdministrationService;
   gpsContinuity?: GpsContinuityMonitor;
@@ -147,7 +148,13 @@ export function createApp(options: AppOptions): FastifyInstance {
     if (options.gpsDeviceConfig && options.deviceSessions)
       registerGpsDeviceConfigRoute(app, options.deviceSessions, options.gpsDeviceConfig);
     if (options.gpsEvents && options.deviceSessions)
-      registerGpsEventRoutes(app, options.adminAuth, options.deviceSessions, options.gpsEvents);
+      registerGpsEventRoutes(
+        app,
+        options.adminAuth,
+        options.deviceSessions,
+        options.gpsEvents,
+        options.gpsMixedIngest,
+      );
     if (options.deviceDiagnostics && options.deviceSessions)
       registerDeviceDiagnosticsRoutes(
         app,
