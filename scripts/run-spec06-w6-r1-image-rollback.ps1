@@ -1,9 +1,11 @@
 # Rehearse image replacement on one disposable PostgreSQL database. No registry is used for output.
-param([string]$Candidate = 'HEAD', [switch]$ReuseImages, [switch]$OfflineRuntimeInstall)
+param([string]$Candidate = 'HEAD',
+  [string]$Baseline = '1fd3ff0608bdac06bfae2e64f769faf771e54f29',
+  [switch]$ReuseImages, [switch]$OfflineRuntimeInstall, [switch]$W6R3Evidence)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-$out = Join-Path $root 'output/spec06-w6-r1/image'
+$out = Join-Path $root $(if ($W6R3Evidence) { 'output/spec06-w6-r3/image' } else { 'output/spec06-w6-r1/image' })
 $tmp = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) "geops-w6-r1-image-$PID")
 $tag = "geops-spec06-w6-r1-image-$PID"
 $pg = "$tag-db"
@@ -132,7 +134,7 @@ function Fingerprint {
 Push-Location -LiteralPath $root
 try {
   New-Item -ItemType Directory -Force -Path $out | Out-Null
-  $priorRev = '1fd3ff0608bdac06bfae2e64f769faf771e54f29'
+  $priorRev = (git rev-parse --verify "$Baseline^{commit}" | Out-String).Trim()
   $candidateRev = (git rev-parse --verify "$Candidate^{commit}").Trim()
   if ($candidateRev -eq $priorRev) { throw 'Two distinct source revisions required.' }
   $prior = Build-ApiImage 'prior' $priorRev

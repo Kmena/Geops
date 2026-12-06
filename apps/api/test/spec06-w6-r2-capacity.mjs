@@ -14,7 +14,10 @@ const captureSeconds = 60;
 const syncSeconds = 300;
 const workerBudget = { scanLimit: 100, jobLimit: 1 };
 const revision = process.env.GEOPS_W6_R3_REVISION || undefined;
-assert.ok(revision === undefined || ['baseline', 'candidate', 'candidate-soak'].includes(revision));
+assert.ok(
+  revision === undefined ||
+    ['baseline', 'candidate', 'candidate-soak', 'candidate-scale'].includes(revision),
+);
 const directory = revision ? 'output/spec06-w6-r3' : 'output/spec06-w6-r2';
 const script = (name) => fileURLToPath(new URL(name, import.meta.url));
 
@@ -347,16 +350,23 @@ async function mapRead(origin, cookie, row, start, end, plans, firstPoll) {
   return items;
 }
 
-function regularOffers(rows, mode, duration, virtualStart) {
+function regularOffers(rows, plan, virtualStart) {
+  const interval = plan.sync_s ?? syncSeconds;
   return rows.flatMap((row, index) => {
-    const offset = mode === 'distributed' ? Math.floor((index * syncSeconds) / rows.length) : 0;
-    return Array.from({ length: Math.ceil(duration / syncSeconds) }, (_, cycle) => {
-      const due = cycle * syncSeconds + offset;
-      const first = virtualStart + due - syncSeconds;
-      const late = virtualStart + offset - syncSeconds + 2 * captureSeconds;
-      const captures = Array.from({ length: 5 }, (_, i) => first + i * captureSeconds).filter(
-        (capture) => !(cycle === 0 && index % 5 === 0 && capture === late),
-      );
+    const offset = plan.jitter_s
+      ? createHash('sha256').update(row.device).digest().readUInt32BE() % plan.jitter_s
+      : plan.mode === 'distributed'
+        ? Math.floor((index * interval) / rows.length)
+        : 0;
+    const defersFix = index % 5 === 0 && offset + interval < plan.seconds;
+    return Array.from({ length: Math.ceil(plan.seconds / interval) }, (_, cycle) => {
+      const due = cycle * interval + offset;
+      const first = virtualStart + due - interval;
+      const late = virtualStart + offset - interval + 2 * captureSeconds;
+      const captures = Array.from(
+        { length: interval / captureSeconds },
+        (_, i) => first + i * captureSeconds,
+      ).filter((capture) => !(cycle === 0 && defersFix && capture === late));
       if (cycle === 1 && index % 5 === 0) captures.unshift(late);
       return {
         row,
@@ -366,7 +376,7 @@ function regularOffers(rows, mode, duration, virtualStart) {
         replay: cycle === 0 && index === 0,
         overlap: cycle === 1 && index === 0,
       };
-    }).filter((entry) => entry.due < duration);
+    }).filter((entry) => entry.due < plan.seconds);
   });
 }
 
@@ -423,7 +433,7 @@ async function runPhase(context, plan) {
           (_, slot) => 3600 - ((i < plan.count ? plan.outage : 5) - slot) * captureSeconds,
         ),
       }))
-    : regularOffers(rows, plan.mode, plan.seconds, 3600);
+    : regularOffers(rows, plan, 3600);
   const worker = plan.active ? child('spec06-w6-r2-capacity.mjs', 'worker') : null;
   try {
     await worker?.ready();
@@ -475,8 +485,7 @@ async function runPhase(context, plan) {
     });
   };
   let samplePromise;
-  const drainLimit =
-    !plan.outage && plan.count === 100 ? 720 : !plan.outage && plan.count === 50 ? 330 : 240;
+  const drainLimit = plan.count === 100 ? 720 : plan.count === 50 ? 330 : 240;
   let drainSeconds = 0;
   let drained = false;
   let commercial = [];
@@ -773,20 +782,55 @@ function plansFor(mode, selection) {
   if (mode === 'reconnection') return reconnections;
   if (mode === 'recheck') {
     const keys = selection.split(',');
+    const scaledRecon = [50, 100].map((count) => ({
+      ...reconnections[2],
+      count,
+      supervisors: 5,
+      sites: count === 50 ? 2000 : 5000,
+    }));
+    const inactiveScale = all
+      .filter((phase) => phase.scenario !== 'nominal')
+      .map((phase) => ({ ...phase, active: false }));
+    const inactiveRecon = [...reconnections, ...scaledRecon].map((phase) => ({
+      ...phase,
+      active: false,
+    }));
+    const jitter = [0, 30, 60, 120].map((jitter_s) => ({
+      scenario: 'jitter',
+      mode: 'synchronized',
+      active: true,
+      seconds: 150,
+      sync_s: 600,
+      jitter_s,
+      count: 25,
+      supervisors: 3,
+      sites: 650,
+    }));
     const phases = new Map(
-      [...reconnections, ...all].map((phase) => [
-        phase.outage
-          ? `reconnection-${phase.count}-${phase.outage}`
-          : `${phase.scenario}-${phase.count}-${phase.mode}-${phase.active ? 'on' : 'off'}`,
-        phase,
-      ]),
+      [...reconnections, ...scaledRecon, ...inactiveRecon, ...all, ...inactiveScale, ...jitter].map(
+        (phase) => {
+          if (phase.outage)
+            return [
+              `reconnection-${phase.count}-${phase.outage}${phase.active ? '' : '-off'}`,
+              phase,
+            ];
+          if (phase.jitter_s !== undefined) return [`jitter-25-${phase.jitter_s}`, phase];
+          return [
+            `${phase.scenario}-${phase.count}-${phase.mode}-${phase.active ? 'on' : 'off'}`,
+            phase,
+          ];
+        },
+      ),
     );
     assert.ok(
       keys.every((key) => phases.has(key)),
       'Use exact capacity case names',
     );
     assert.equal(new Set(keys).size, keys.length, 'Capacity case selection has duplicates');
-    return [...phases].filter(([key]) => keys.includes(key)).map(([, phase]) => phase);
+    return [...phases]
+      .filter(([key]) => keys.includes(key))
+      .map(([, phase]) => phase)
+      .sort((left, right) => left.sites - right.sites);
   }
   assert.ok(mode === 'all' || mode === 'remaining');
   return [
@@ -809,7 +853,7 @@ export async function runCapacity(context) {
     sync_s: syncSeconds,
     worker: { ...workerBudget, debounce_s: 60, tick_s: 5 },
     transport:
-      'Signed real v3 API (v2 fallback in smoke only), synthetic capture timestamps, 300 s real transmission cadence',
+      'Signed v3 API (v2 fallback in smoke), synthetic captures, 300 s regular cadence. Tagged jitter phases offer one burst of 600 s batches.',
     started_utc: new Date().toISOString(),
     phases: [],
     complete: false,
