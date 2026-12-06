@@ -1,5 +1,5 @@
 # Disposable SPEC-06 R1 commercial regression. Never use an operational database.
-param([switch]$WithPerformance, [switch]$WithR2, [switch]$WithW5, [switch]$OnlyR2, [switch]$OnlyR2Performance, [switch]$OnlyConcurrency, [switch]$OnlySpatial, [switch]$OnlyUpgrade, [switch]$OnlyMdm, [switch]$OnlyGps, [switch]$SkipConcurrency, [switch]$W6Regressions, [switch]$W6R1Regressions)
+param([switch]$WithPerformance, [switch]$WithR2, [switch]$WithW5, [switch]$OnlyR2, [switch]$OnlyR2Performance, [switch]$OnlyConcurrency, [switch]$OnlySpatial, [switch]$OnlyUpgrade, [switch]$OnlyMdm, [switch]$OnlyGps, [switch]$SkipConcurrency, [switch]$W6Regressions, [switch]$W6R1Regressions, [switch]$W6R3Regressions)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec06-r1-$PID"
@@ -105,8 +105,8 @@ try {
     }
     & docker stats --no-stream --format 'R1 PostGIS container: CPU {{.CPUPerc}}, memory {{.MemUsage}}' $container
   }
-  if ($W6Regressions -or $W6R1Regressions) {
-    $evidence = if ($W6R1Regressions) { 'output/spec06-w6-r1' } else { 'output/spec06-w6' }
+  if ($W6Regressions -or $W6R1Regressions -or $W6R3Regressions) {
+    $evidence = if ($W6R3Regressions) { 'output/spec06-w6-r3' } elseif ($W6R1Regressions) { 'output/spec06-w6-r1' } else { 'output/spec06-w6' }
     New-Item -ItemType Directory -Path $evidence -Force | Out-Null
     $regressions = @()
     $separateTests = @(

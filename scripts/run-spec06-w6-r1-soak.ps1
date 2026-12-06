@@ -1,11 +1,13 @@
 # Scoped Windows power request. The thread clears it on exit, without editing the power plan.
-param([ValidateSet('all','smoke','nominal','growth-stress','reconnection','remaining','recheck')][string]$CapacityPlan,
-  [string]$CapacityCases)
+param([ValidateSet('all','smoke','nominal','growth-stress','reconnection','remaining','recheck','continuous')][string]$CapacityPlan,
+  [string]$CapacityCases,
+  [ValidateSet('baseline','candidate','candidate-soak')][string]$CapacityRevision)
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw 'This soak wrapper requires Windows.' }
 if (($CapacityPlan -eq 'recheck') -ne [bool]$CapacityCases) {
   throw 'CapacityCases is required for recheck and applies only to that plan.'
 }
+if ($CapacityRevision -and -not $CapacityPlan) { throw 'CapacityRevision requires CapacityPlan.' }
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -48,7 +50,7 @@ public sealed class GeopsSoakPowerRequest : IDisposable {
 
 $began = Get-Date
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-$evidence = Join-Path $root $(if ($CapacityPlan) { 'output/spec06-w6-r2' } else { 'output/spec06-w6-r1' })
+$evidence = Join-Path $root $(if ($CapacityRevision) { 'output/spec06-w6-r3' } elseif ($CapacityPlan) { 'output/spec06-w6-r2' } else { 'output/spec06-w6-r1' })
 New-Item -ItemType Directory -Force -Path $evidence | Out-Null
 $scheme = (powercfg /getactivescheme | Out-String).Trim()
 $power = [GeopsSoakPowerRequest]::new()
@@ -56,7 +58,9 @@ $runCompleted = $false
 try {
   Write-Output "Temporary Windows system sleep request acquired for isolated capacity validation (PID $PID)."
   if ($CapacityPlan) {
-    & (Join-Path $PSScriptRoot 'run-spec06-w6-load.ps1') -CapacityPlan $CapacityPlan -CapacityCases $CapacityCases
+    $capacityArgs = @{ CapacityPlan = $CapacityPlan; CapacityCases = $CapacityCases }
+    if ($CapacityRevision) { $capacityArgs.CapacityRevision = $CapacityRevision }
+    & (Join-Path $PSScriptRoot 'run-spec06-w6-load.ps1') @capacityArgs
   } else {
     & (Join-Path $PSScriptRoot 'run-spec06-w6-load.ps1') -R1 -Tuned -SoakSeconds 7200
   }
@@ -74,6 +78,6 @@ try {
     active_power_scheme_unchanged = $unchanged
     kernel_sleep_events = $powerEvents
     runner_completed = $runCompleted
-  } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence $(if ($CapacityPlan) { "$CapacityPlan-windows.json" } else { 'soak-windows.json' }))
+  } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence $(if ($CapacityRevision) { "$CapacityRevision-windows.json" } elseif ($CapacityPlan) { "$CapacityPlan-windows.json" } else { 'soak-windows.json' }))
 }
 if ($powerEvents.Count) { throw 'Windows reported a sleep or standby event during the soak.' }

@@ -13,7 +13,9 @@ const exec = promisify(execFile);
 const captureSeconds = 60;
 const syncSeconds = 300;
 const workerBudget = { scanLimit: 100, jobLimit: 1 };
-const directory = 'output/spec06-w6-r2';
+const revision = process.env.GEOPS_W6_R3_REVISION || undefined;
+assert.ok(revision === undefined || ['baseline', 'candidate', 'candidate-soak'].includes(revision));
+const directory = revision ? 'output/spec06-w6-r3' : 'output/spec06-w6-r2';
 const script = (name) => fileURLToPath(new URL(name, import.meta.url));
 
 function child(file, role) {
@@ -92,6 +94,21 @@ function usage(pool) {
 }
 
 export async function serveCapacity(app, pool, persistence) {
+  const errors = [];
+  if (revision) {
+    app.addHook('onError', (request, _reply, error, done) => {
+      const kind =
+        error.message === 'timeout exceeded when trying to connect'
+          ? 'pool_acquire_timeout'
+          : error.message === 'Query read timeout'
+            ? 'query_read_timeout'
+            : typeof error.code === 'string' && /^[a-zA-Z0-9_]{1,64}$/.test(error.code)
+              ? error.code
+              : 'unclassified';
+      errors.push({ route: request.routeOptions.url, kind });
+      done();
+    });
+  }
   const origin = await app.listen({ host: '127.0.0.1', port: 0 });
   await new Promise((resolve) => {
     process.on('disconnect', resolve);
@@ -100,7 +117,7 @@ export async function serveCapacity(app, pool, persistence) {
       if (type === 'sample')
         process.send({
           type,
-          value: { ...usage(pool), requests: persistence.splice(0) },
+          value: { ...usage(pool), requests: persistence.splice(0), errors: errors.splice(0) },
         });
     });
     process.send({ type: 'ready', value: origin });
@@ -237,11 +254,13 @@ async function post(origin, row, packet, version) {
       body: packet.body,
       signal: AbortSignal.timeout(30_000),
     });
-    const ack = await response.json();
+    const body = await response.text();
+    const ack = JSON.parse(body);
     return {
       status: response.status,
       ack_ms: performance.now() - at,
       ack,
+      response_bytes: Buffer.byteLength(body),
       retryAfter: response.headers.get('retry-after'),
     };
   } catch (error) {
@@ -414,6 +433,7 @@ async function runPhase(context, plan) {
   }
   const resources = [];
   const apiRequests = [];
+  const apiErrors = [];
   const workerTicks = [];
   const requestSamples = [];
   const previousEvent = new Map();
@@ -422,6 +442,10 @@ async function runPhase(context, plan) {
   const attempts = [];
   const faults = [];
   const stop = new AbortController();
+  const dbSize = async () =>
+    (await database.query('SELECT pg_database_size(current_database())::float AS bytes')).rows[0]
+      .bytes;
+  const initialDatabaseBytes = revision ? await dbSize() : null;
   const at = performance.now();
   const wall = Date.now();
   const phaseStart = new Date(wall).toISOString();
@@ -436,8 +460,9 @@ async function runPhase(context, plan) {
       samplePostgis(),
     ]);
     apiRequests.push(...apiSample.requests);
+    apiErrors.push(...apiSample.errors);
     if (workerSample) workerTicks.push(...workerSample.ticks);
-    const { requests: _requests, ...apiUsage } = apiSample;
+    const { requests: _requests, errors: _errors, ...apiUsage } = apiSample;
     const { ticks: _ticks, ...workerUsage } = workerSample ?? {};
     resources.push({
       seconds: (performance.now() - at) / 1000,
@@ -466,6 +491,8 @@ async function runPhase(context, plan) {
         status: result.status,
         ack_ms: result.ack_ms,
         deliberate_replay: deliberateReplay,
+        body_bytes: Buffer.byteLength(packet.body),
+        response_bytes: result.response_bytes ?? 0,
       });
       if (result.status === 200 || retry === 5) break;
       if (!(typeof result.status === 'string' || result.status === 429 || result.status >= 500))
@@ -677,6 +704,8 @@ async function runPhase(context, plan) {
     resources,
     requestSamples,
     apiRequests,
+    apiErrors,
+    database_bytes_growth: revision ? (await dbSize()) - initialDatabaseBytes : null,
     attempts,
     maps,
   };
@@ -735,6 +764,10 @@ function plansFor(mode, selection) {
     })),
   );
   if (mode === 'smoke') return [{ ...reconnections[0], scenario: 'smoke', outage: 15, seconds: 9 }];
+  if (mode === 'continuous') {
+    const distributed = all.find((entry) => entry.mode === 'distributed' && entry.active);
+    return [{ ...distributed, scenario: 'stability', seconds: 7200 }];
+  }
   if (mode === 'nominal') return all.filter((entry) => entry.scenario === 'nominal');
   if (mode === 'growth-stress') return all.filter((entry) => entry.scenario !== 'nominal');
   if (mode === 'reconnection') return reconnections;
@@ -771,6 +804,7 @@ export async function runCapacity(context) {
   const api = child('spec06-w6-gps-load.mjs', 'api');
   const data = {
     mode,
+    ...(revision ? { revision } : {}),
     capture_s: captureSeconds,
     sync_s: syncSeconds,
     worker: { ...workerBudget, debounce_s: 60, tick_s: 5 },
@@ -781,7 +815,7 @@ export async function runCapacity(context) {
     complete: false,
   };
   await mkdir(directory, { recursive: true });
-  const path = `${directory}/${mode}.json`;
+  const path = `${directory}/${revision ?? mode}.json`;
   async function save() {
     await writeFile(`${path}.tmp`, `${JSON.stringify(data, null, 2)}\n`);
     await rename(`${path}.tmp`, path);
