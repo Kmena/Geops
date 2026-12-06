@@ -1383,6 +1383,26 @@
         }
       }
     },
+    "/v3/device/config": {
+      "get": {
+        "tags": ["GpsDevice"],
+        "operationId": "getDeviceGpsConfigV3",
+        "description": "Authenticated policy delivery. A verified Corporate MDM proof authorizes persistent capture; API credentials remain mandatory for transmission. Generic HTTP errors are not revocations. Personal keeps the 12-hour offline bound.",
+        "security": [{"deviceBearer": [], "deviceProof": []}],
+        "parameters": [
+          {"$ref": "#/components/parameters/KeyId"},
+          {"$ref": "#/components/parameters/Timestamp"},
+          {"$ref": "#/components/parameters/Nonce"},
+          {"$ref": "#/components/parameters/Signature"}
+        ],
+        "responses": {
+          "200": {"description": "Policy with optional signed Corporate decision", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConfigSnapshotV3"}}}},
+          "401": {"description": "Unauthenticated; does not revoke an existing Corporate capture grant"},
+          "403": {"description": "Forbidden; does not by itself revoke an existing Corporate capture grant"},
+          "503": {"description": "Unavailable; last verified Corporate policy remains in effect"}
+        }
+      }
+    },
     "/v2/device/config": {
       "get": {
         "tags": ["GpsDevice"],
@@ -2673,6 +2693,48 @@
             "format": "date-time"
           }
         }
+      },
+      "ConfigSnapshotV3": {
+        "description": "Version 3 endpoint retains schema_version 2 for the base GPS recurrence and adds an independently signed Corporate decision only when the authenticated device is Corporate MDM. The signed payload is the original JSON object without corporate_proof; signatures cover the GEOPS-CORPORATE-POLICY-V1 domain prefix and payload bytes.",
+        "type": "object",
+        "required": ["schema_version", "capture_anchor_id", "device_id", "installation_id", "assignment_version", "authorization_version", "ownership", "tracking_mode", "active", "server_time", "verified_at", "offline_not_after", "window_instances"],
+        "properties": {
+          "schema_version": {"const": 2},
+          "capture_anchor_id": {"type": "string", "format": "uuid"},
+          "device_id": {"type": "string", "format": "uuid"},
+          "installation_id": {"type": "string", "format": "uuid"},
+          "assignment_version": {"type": "integer", "minimum": 0},
+          "authorization_version": {"type": "integer", "minimum": 0},
+          "ownership": {"type": "string", "enum": ["CORPORATE_MANAGED", "PERSONAL_BYOD", "UNVERIFIED"]},
+          "tracking_mode": {"type": "string", "enum": ["CONTINUOUS", "WORK_WINDOW", "OFF"]},
+          "active": {"type": "boolean"},
+          "server_time": {"type": "string", "format": "date-time"},
+          "verified_at": {"type": "string", "format": "date-time"},
+          "offline_not_after": {"type": "string", "format": "date-time", "description": "Applies to Personal and legacy grants; not an expiry for a verified Corporate continuity proof."},
+          "window_instances": {"type": "array", "items": {"$ref": "#/components/schemas/WindowInstance"}},
+          "policy_id": {"type": "string", "format": "uuid"},
+          "policy_revision": {"type": "integer", "minimum": 1},
+          "assignment_start": {"type": "string", "format": "date-time"},
+          "authorization_until": {"type": "string", "format": "date-time"},
+          "tzdb_version": {"type": "string"},
+          "policy": {"type": "object"},
+          "tenant_id": {"type": "string", "minLength": 1, "maxLength": 128},
+          "corporate_decision": {"type": "string", "enum": ["AUTHORIZE", "REVOKE", "NO_CHANGE"]},
+          "corporate_continuity": {"type": "boolean"},
+          "corporate_proof": {
+            "type": "object", "additionalProperties": false,
+            "required": ["algorithm", "payload", "signature"],
+            "properties": {
+              "algorithm": {"const": "RS256"},
+              "payload": {"type": "string", "description": "Base64url original signed JSON payload"},
+              "signature": {"type": "string", "description": "Base64url RSA-SHA256 signature"}
+            }
+          }
+        },
+        "allOf": [
+          {"if": {"properties": {"active": {"const": true}}, "required": ["active"]}, "then": {"required": ["policy_id", "policy_revision", "assignment_start", "authorization_until", "tzdb_version", "policy"]}},
+          {"if": {"properties": {"corporate_continuity": {"const": true}}, "required": ["corporate_continuity"]}, "then": {"required": ["tenant_id", "corporate_decision", "corporate_proof"]}}
+        ]
       },
       "ConfigSnapshotV2": {
         "type": "object",

@@ -103,7 +103,9 @@ internal class DeviceRequestTarget(baseUrl: String) {
 
 class PopConfigTransport(private val http: PopHttpClient) : AuthenticatedConfigTransport {
     override fun fetch(identity: Identity): Snapshot {
-        val modern = http.request("GET", "/v2/device/config")
+        val latest = http.request("GET", "/v3/device/config")
+        val modern = if (latest.status == 404 || latest.status == 405)
+            http.request("GET", "/v2/device/config") else latest
         val result = if (modern.status == 404 || modern.status == 405)
             http.request("GET", "/v1/device/config") else modern
         require(result.status == 200) { "config_http_${result.status}" }
@@ -122,7 +124,10 @@ object ConfigParser {
             "assignment_version", "active", "policy_id", "policy_revision", "policy",
             "server_time", "verified_at", "offline_not_after", "tzdb_version", "window_instances",
             "assignment_start", "authorization_until", "ownership",
-            "authorization_version", "tracking_mode"))
+            "authorization_version", "tracking_mode", "tenant_id",
+            "corporate_decision", "corporate_continuity", "corporate_proof"))
+        require(!o.has("corporate_proof") || (schema == 2 && o.has("tenant_id") &&
+            o.has("corporate_decision") && o.optBoolean("corporate_continuity")))
         require(schema == 2 || (!o.has("assignment_start") && !o.has("authorization_until")))
         if (o.has("ownership") || o.has("authorization_version") || o.has("tracking_mode")) {
             require(schema == 2 && o.has("ownership") && o.has("authorization_version") &&
@@ -192,6 +197,11 @@ object ConfigParser {
                         ex.optString("end_local").takeUnless { it.isEmpty() })
                 })
         } else null
+        val proof = o.optJSONObject("corporate_proof")
+        proof?.let {
+            keys(it, setOf("algorithm", "payload", "signature"))
+            require(it.getString("algorithm") == "RS256")
+        }
         return Snapshot(identity, o.getLong("assignment_version"), active, o.getString("capture_anchor_id"),
             at(o.getString("server_time")), at(o.getString("verified_at")),
             at(o.getString("offline_not_after")), windows, policy, display, schema,
@@ -200,7 +210,11 @@ object ConfigParser {
             if (schema == 2 && active) o.getString("tzdb_version") else null,
             if (schema == 2 && o.has("ownership")) o.getString("ownership") else null,
             if (schema == 2 && o.has("tracking_mode")) o.getString("tracking_mode") else null,
-            if (schema == 2 && o.has("authorization_version")) o.getLong("authorization_version") else null)
+            if (schema == 2 && o.has("authorization_version")) o.getLong("authorization_version") else null,
+            o.optString("tenant_id").takeUnless { it.isEmpty() },
+            o.optString("corporate_decision").takeUnless { it.isEmpty() },
+            o.optBoolean("corporate_continuity", false),
+            proof?.getString("payload"), proof?.getString("signature"))
     }
     private fun at(value: String) = Instant.parse(value).toEpochMilli()
     private fun keys(o: JSONObject, allowed: Set<String>) {

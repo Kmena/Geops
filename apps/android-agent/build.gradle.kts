@@ -19,8 +19,9 @@ tasks.register<JavaExec>("storageWave2Benchmark") {
     dependsOn(tasks.named("testClasses"))
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("com.geops.agent.StorageWave2BenchmarkKt")
-    maxHeapSize = "512m"
+    maxHeapSize = providers.gradleProperty("w2Heap").orNull ?: "512m"
     val sizes = providers.gradleProperty("w2Sizes").orNull
+    if (providers.gradleProperty("w2Mix").orNull == "true") args("mixed")
     if (sizes != null) args(sizes.split(","))
 }
 
@@ -29,4 +30,10 @@ tasks.register<JavaExec>("storageWave2MigrationMatrix") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("com.geops.agent.StorageWave2MigrationMatrixKt")
     maxHeapSize = "512m"
+}
+
+tasks.register<JavaExec>("corporateContinuityTest") {
+    dependsOn(tasks.named("testClasses"))
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.geops.agent.CorporateContinuityTestsKt")
 }

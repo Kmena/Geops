@@ -44,6 +44,15 @@ await SwaggerParser.validate(gpsPackageFile);
 assert.deepEqual(gpsPackaged.paths['/v2/device/config']?.get?.security, [
   { deviceBearer: [], deviceProof: [] },
 ]);
+assert.deepEqual(gpsPackaged.paths['/v3/device/config']?.get?.security, [
+  { deviceBearer: [], deviceProof: [] },
+]);
+assert.equal(gpsPackaged.components.schemas.ConfigSnapshotV3.properties.schema_version.const, 2);
+assert.equal(
+  gpsPackaged.components.schemas.ConfigSnapshotV3.properties.corporate_proof.properties.algorithm
+    .const,
+  'RS256',
+);
 assert.deepEqual(gpsPackaged.paths['/v3/device/gps/batches']?.post?.security, [
   { deviceBearer: [], deviceProof: [] },
 ]);

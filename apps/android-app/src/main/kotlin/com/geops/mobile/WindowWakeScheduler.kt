@@ -46,7 +46,8 @@ internal object WindowWakeScheduler {
             AgentStateFiles.resolve(context.filesDir.toPath(), identity, key), key)
         store.read().snapshot?.let(AppVariant::requireSnapshot)
         LocalState(PolicyEngine(identity, AndroidAgentClock(context) { AgentRuntime.currentBootId(context) },
-            store) { android.icu.util.TimeZone.getTZDataVersion() },
+            store, AppVariant.corporatePolicyVerifier, AppVariant.corporateRevocationFloor) {
+                android.icu.util.TimeZone.getTZDataVersion() },
             EncryptedDiagnosticJournal(
                 DiagnosticFiles.scoped(context.noBackupFilesDir.toPath(), identity), key), store)
     }.getOrNull()
@@ -177,11 +178,12 @@ internal object WindowWakeScheduler {
             if (active) DiagnosticReason.NONE else reason)
         if (active) reconcile(context, includeCurrentWindow = false)
         else if (reason == DiagnosticReason.AUTH_REJECTED) {
+            val captureContinues = AppVariant.corporate && local.policy.autonomousEligible()
             runCatching { local.store.update {
-                it.autonomousEnabled = false
+                if (!captureContinues) it.autonomousEnabled = false
                 it.uploadAuthBlocked = true
             } }
-            cancel(context)
+            if (!captureContinues) cancel(context)
         }
         else {
             val window = local.policy.assessReadOnly().window
@@ -192,12 +194,13 @@ internal object WindowWakeScheduler {
 
     @Synchronized fun blockForAuthorization(context: Context) {
         val local = local(context)
+        val captureContinues = AppVariant.corporate && local?.policy?.autonomousEligible() == true
         record(local, DiagnosticKind.WINDOW_WAKE_BLOCKED, DiagnosticReason.AUTH_REJECTED)
         runCatching { local?.store?.update {
-            it.autonomousEnabled = false
+            if (!captureContinues) it.autonomousEnabled = false
             it.uploadAuthBlocked = true
         } }
-        cancel(context)
+        if (!captureContinues) cancel(context)
     }
 
     /** A failed promotion can destroy the service before recovery reports its result. */

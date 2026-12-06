@@ -209,7 +209,9 @@ object AgentRuntime {
                 com.geops.agent.HttpsEnrollmentTransport(SYNTHETIC_STAGING_BASE_URL))
             val http = PopHttpClient(SYNTHETIC_STAGING_BASE_URL, sessionProvider,
                 AndroidKeys.existingSigningKey(SIGNING_ALIAS, keyId), clock)
-            val policy = PolicyEngine(identity, clock, store) { android.icu.util.TimeZone.getTZDataVersion() }
+            val policy = PolicyEngine(identity, clock, store, AppVariant.corporatePolicyVerifier,
+                AppVariant.corporateRevocationFloor) {
+                android.icu.util.TimeZone.getTZDataVersion() }
             synchronized(this) { activePolicy = policy }
             store.read().snapshot?.let(AppVariant::requireSnapshot)
             lastGpsCallbackMs = -1
@@ -262,9 +264,11 @@ object AgentRuntime {
             val config = AppVariant.checked(PopConfigTransport(http))
             try { controller.refreshConfig(config); lastConfigIssue = null }
             catch (failure: Exception) {
-                if (!transientConfigFailure(failure) ||
+                if (!(transientConfigFailure(failure) || policy.autonomousEligible()) ||
                     !(recovery || policy.autonomousEligible())) throw failure
-                lastConfigIssue = "Sin conexión; se usa la última política válida dentro de su vigencia."
+                lastConfigIssue = if (AppVariant.corporate && policy.autonomousEligible())
+                    "No se pudo consultar la política; continúa la última autorización Corporate verificada."
+                else "Sin conexión; se usa la última política válida dentro de su vigencia."
             }
             // A fresh authenticated config is required to clear a prior upload-auth rejection.
             if (store.read().uploadAuthBlocked) {
@@ -373,7 +377,7 @@ object AgentRuntime {
                                     synchronized(this) { runGeneration != stopGeneration }
                             }.status) {
                                 UploadStatus.AUTH_REQUIRED -> {
-                                    SyncJobs.cancelUploads(context)
+                                    if (!AppVariant.corporate) SyncJobs.cancelUploads(context)
                                     onUploadAuthorizationRejected(context)
                                 }
                                 UploadStatus.IDENTITY_MISMATCH -> SyncJobs.cancelUploads(context)
@@ -408,13 +412,18 @@ object AgentRuntime {
                             controller.refreshConfig(config)
                             lastConfigAt = System.currentTimeMillis()
                             lastConfigIssue = null
+                            if (store.readMetadata().uploadAuthBlocked) {
+                                store.updateMetadata { it.uploadAuthBlocked = false }
+                                SyncJobs.enqueuePending(context,
+                                    (store.readMetadata().snapshot?.policy?.syncIntervalS ?: 300) * 1000L)
+                            }
                             WindowWakeScheduler.reconcile(context, includeCurrentWindow = false)
                         }
                         catch (failure: Exception) {
                             lastConfigIssue = if (failure.message == "config_http_401" || failure.message == "config_http_403")
-                                "El servidor rechazó la configuración: sesión o dispositivo revocado."
+                                "El servidor rechazó la consulta de política; la sesión API requiere revisión."
                             else "No se pudo actualizar la política; se usa la última copia válida mientras siga autorizada."
-                            if (!transientConfigFailure(failure)) {
+                            if (!transientConfigFailure(failure) && !policy.autonomousEligible()) {
                                 WindowWakeScheduler.blockForAuthorization(context)
                                 controller.stop("AUTH_REVOKED")
                                 locationService.stopSelf()
@@ -560,7 +569,8 @@ object AgentRuntime {
                 object : com.geops.agent.AgentStore {
                     override fun read() = state
                     override fun update(block: (AgentState) -> Unit) = error("read_only")
-                }, { android.icu.util.TimeZone.getTZDataVersion() }).evaluateReadOnly()
+                }, AppVariant.corporatePolicyVerifier, AppVariant.corporateRevocationFloor,
+                { android.icu.util.TimeZone.getTZDataVersion() }).evaluateReadOnly()
         } catch (_: Exception) { null }
         val pending = state.pending.count { it.kind == RecordKind.LOCATION && !it.quarantined }
         val quarantined = state.pending.count { it.kind == RecordKind.LOCATION && it.quarantined }
@@ -714,6 +724,13 @@ object AgentRuntime {
 
     /** Called by upload-only JobService after a definitive 401/403. Never starts capture. */
     fun onUploadAuthorizationRejected(context: Context) {
+        val captureContinues = synchronized(this) {
+            activePolicy?.autonomousEligible() == true && AppVariant.corporate
+        }
+        if (captureContinues) {
+            synchronized(this) { activeStore?.updateMetadata { it.uploadAuthBlocked = true } }
+            return
+        }
         val runningService: GeopsLocationService?
         synchronized(this) {
             try { activeController?.stop("AUTH_REVOKED") } catch (_: Exception) { }
@@ -722,6 +739,18 @@ object AgentRuntime {
         }
         runningService?.stopSelf()
         WindowWakeScheduler.blockForAuthorization(context)
+    }
+
+    fun onManagedIdentityMismatch(context: Context) {
+        val runningService: GeopsLocationService?
+        synchronized(this) {
+            try { activeStore?.updateMetadata { it.autonomousEnabled = false } } catch (_: Exception) { }
+            try { activeController?.stop("MDM_IDENTITY_MISMATCH") } catch (_: Exception) { }
+            runningService = service
+            stop()
+        }
+        runningService?.stopSelf()
+        WindowWakeScheduler.cancelForUser(context)
     }
 
     fun onServiceDestroyed(destroyed: GeopsLocationService) {
@@ -903,7 +932,8 @@ object AgentRuntime {
             val key = AndroidKeys.existingStateKey(STATE_ALIAS)
             val file = AgentStateFiles.resolve(context.filesDir.toPath(), identity, key)
             PolicyEngine(identity, AndroidAgentClock(context) { bootId(context) },
-                JournalAgentStore(file, key),
+                JournalAgentStore(file, key), AppVariant.corporatePolicyVerifier,
+                AppVariant.corporateRevocationFloor,
                 { android.icu.util.TimeZone.getTZDataVersion() }).autonomousEligible()
         }
     } catch (_: Exception) { false }

@@ -1,6 +1,12 @@
 package com.geops.agent
 
 import java.io.FileOutputStream
+import java.io.BufferedReader
+import java.io.BufferedWriter
+import java.io.BufferedInputStream
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.security.MessageDigest
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
@@ -9,6 +15,8 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
+import javax.crypto.CipherInputStream
+import javax.crypto.CipherOutputStream
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONArray
@@ -77,6 +85,8 @@ class JournalAgentStore(
     override fun readMetadata(): AgentState = synchronized(context) {
         load().let { it.copy(session = it.session?.copy(), pending = mutableListOf()) }
     }
+
+    override fun pendingCount(): Int = synchronized(context) { load().pending.size }
 
     override fun update(block: (AgentState) -> Unit) = updateInternal(emptySet(), block)
 
@@ -205,17 +215,8 @@ class JournalAgentStore(
         val generation = context.generation + 1
         val target = checkpointPath(generation)
         Files.createDirectories(target.parent)
-        val bytes = seal(StateCodec.encode(state).toByteArray(Charsets.UTF_8),
-            "GEOPS-AGENT-CHECKPOINT-V2")
-        require(bytes.size.toLong() <= capacityBytes) { "queue_bytes_full" }
-        val available = Files.getFileStore(target.parent).usableSpace
-        require(available >= minimumFreeBytes && available - minimumFreeBytes >= bytes.size) {
-            "queue_device_space_full"
-        }
-        writeAtomic(target, bytes)
-        val verified = StateCodec.decode(String(open(Files.readAllBytes(target),
-            "GEOPS-AGENT-CHECKPOINT-V2"), Charsets.UTF_8))
-        require(StateCodec.encode(verified) == StateCodec.encode(state)) { "checkpoint_mismatch" }
+        writeCheckpoint(target, state)
+        backupCheckpoint(target)
         faultHook?.invoke("compaction_checkpoint")
         writeAtomic(root.resolve("manifest"), seal(generation.toString().toByteArray(Charsets.US_ASCII),
             "GEOPS-AGENT-MANIFEST-V2"))
@@ -224,9 +225,10 @@ class JournalAgentStore(
         context.segment = 0
         context.segmentBytes = 0
         context.journalBytes = 0
-        context.diskBytes = Files.size(target) + Files.size(root.resolve("manifest"))
-        refreshUsage(verified)
-        context.state = verified
+        context.diskBytes = Files.size(target) + Files.size(checkpointBackup(generation)) +
+            Files.size(root.resolve("manifest"))
+        refreshUsage(state)
+        context.state = state
         faultHook?.invoke("compaction_manifest")
         Files.list(root).use { paths -> paths.filter { it.fileName.toString().startsWith("gen-") &&
             it.fileName.toString() != generationName(generation) }.forEach { old ->
@@ -244,20 +246,9 @@ class JournalAgentStore(
             val initial = if (Files.exists(legacyFile)) EncryptedFileAgentStore(legacyFile, key).read()
                 else AgentState()
             val checkpoint = checkpointPath(0)
-            val initialBytes = seal(StateCodec.encode(initial).toByteArray(Charsets.UTF_8),
-                "GEOPS-AGENT-CHECKPOINT-V2")
-            require(initialBytes.size.toLong() <= capacityBytes) { "queue_bytes_full" }
-            if (Files.exists(legacyFile)) {
-                val available = Files.getFileStore(root).usableSpace
-                require(available >= minimumFreeBytes && available - minimumFreeBytes >= initialBytes.size) {
-                    "queue_device_space_full"
-                }
-            }
-            writeAtomic(checkpoint, initialBytes)
+            writeCheckpoint(checkpoint, initial)
             // Do not select the new format until the checkpoint has been decrypted and checked.
-            val verified = StateCodec.decode(String(open(Files.readAllBytes(checkpoint),
-                "GEOPS-AGENT-CHECKPOINT-V2"), Charsets.UTF_8))
-            require(StateCodec.encode(verified) == StateCodec.encode(initial)) { "migration_mismatch" }
+            backupCheckpoint(checkpoint)
             faultHook?.invoke("migration_checkpoint")
             writeAtomic(manifest, seal("0".toByteArray(Charsets.US_ASCII), "GEOPS-AGENT-MANIFEST-V2"))
             faultHook?.invoke("migration_manifest")
@@ -266,8 +257,15 @@ class JournalAgentStore(
         val generation = String(open(Files.readAllBytes(manifest), "GEOPS-AGENT-MANIFEST-V2"),
             Charsets.US_ASCII).toInt()
         val checkpoint = checkpointPath(generation)
-        val state = StateCodec.decode(String(open(Files.readAllBytes(checkpoint),
-            "GEOPS-AGENT-CHECKPOINT-V2"), Charsets.UTF_8))
+        val state = try { readCheckpoint(checkpoint) } catch (primaryFailure: Exception) {
+            val backup = checkpointBackup(generation)
+            if (!Files.exists(backup)) throw primaryFailure
+            val recovered = readCheckpoint(backup)
+            // Restore the exact authenticated bytes; journal replay still follows.
+            copyFileAtomic(backup, checkpoint)
+            recovered
+        }
+        if (!Files.exists(checkpointBackup(generation))) backupCheckpoint(checkpoint)
         val pending = LinkedHashMap<String, PendingRecord>(state.pending.size)
         state.pending.forEach { require(pending.put(it.id, it) == null) { "queue_duplicate_id" } }
         var sequence = 0L
@@ -306,7 +304,8 @@ class JournalAgentStore(
         context.segment = segment
         context.segmentBytes = lastSegmentSize
         context.journalBytes = journalBytes
-        context.diskBytes = Files.size(checkpoint) + Files.size(manifest) + journalBytes
+        context.diskBytes = Files.size(checkpoint) + Files.size(checkpointBackup(generation)) +
+            Files.size(manifest) + journalBytes
         state.bufferUsageBytes = context.diskBytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         state.bufferAlertLevel = alertLevel(context.diskBytes, state.pending.size, capacityBytes, capacityRecords)
         context.state = state
@@ -334,6 +333,10 @@ class JournalAgentStore(
 
     private fun copyMetadata(from: AgentState, to: AgentState) {
         to.snapshot = from.snapshot; to.highestAssignmentVersion = from.highestAssignmentVersion
+        to.highestAuthorizationVersion = from.highestAuthorizationVersion
+        to.corporateReceivedAtMs = from.corporateReceivedAtMs
+        to.corporateAppliedAtMs = from.corporateAppliedAtMs
+        to.corporateRevocationAppliedAtMs = from.corporateRevocationAppliedAtMs
         to.anchorElapsedMs = from.anchorElapsedMs; to.anchorBootId = from.anchorBootId
         to.session = from.session; to.lastLocationDueMs = from.lastLocationDueMs
         to.lastHealthDueMs = from.lastHealthDueMs; to.lastStartAttemptAtMs = from.lastStartAttemptAtMs
@@ -351,6 +354,140 @@ class JournalAgentStore(
         session = state.session?.copy(),
         pending = state.pending.map { it.copy() }.toMutableList()
     )
+
+    /** V3 checkpoint streams one authenticated AES-GCM message without a giant JSON array. */
+    private fun writeCheckpoint(path: Path, state: AgentState) {
+        Files.createDirectories(path.parent)
+        require(Files.getFileStore(path.parent).usableSpace - minimumFreeBytes >= 1024 * 1024) {
+            "queue_device_space_full"
+        }
+        val tmp = Files.createTempFile(path.parent, ".checkpoint-", ".tmp")
+        try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            val nonce = requireNotNull(cipher.iv)
+            require(nonce.size == 12) { "state_iv_size" }
+            cipher.updateAAD(checkpointAad(path))
+            FileOutputStream(tmp.toFile()).use { output ->
+                output.write(3)
+                output.write(nonce)
+                BufferedWriter(OutputStreamWriter(CipherOutputStream(output, cipher), Charsets.UTF_8)).use { writer ->
+                    writer.write(StateCodec.encode(state, includePending = false))
+                    writer.newLine()
+                    state.pending.forEachIndexed { index, record ->
+                        val line = StateCodec.encodeRecord(record).toString()
+                        require(line.length <= MAX_FRAME_BYTES) { "checkpoint_record_too_large" }
+                        writer.write(line)
+                        writer.newLine()
+                        if (index % 128 == 0) {
+                            writer.flush()
+                            require(Files.getFileStore(path.parent).usableSpace -
+                                minimumFreeBytes >= 1024 * 1024) {
+                                "queue_device_space_full"
+                            }
+                        }
+                    }
+                }
+            }
+            FileChannel.open(tmp, StandardOpenOption.WRITE).use { it.force(true) }
+            require(Files.size(tmp) <= capacityBytes) { "queue_bytes_full" }
+            require(Files.getFileStore(path.parent).usableSpace >= minimumFreeBytes) {
+                "queue_device_space_full"
+            }
+            // Authenticate and parse the entire stream before changing the authority.
+            val verified = readCheckpoint(tmp)
+            require(stateDigest(verified).contentEquals(stateDigest(state))) { "checkpoint_mismatch" }
+            Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } finally { Files.deleteIfExists(tmp) }
+    }
+
+    private fun readCheckpoint(path: Path): AgentState {
+        BufferedInputStream(Files.newInputStream(path), 64 * 1024).use { input ->
+            val format = input.read()
+            if (format == 2) {
+                // Legacy W2 checkpoints remain readable during in-place upgrade.
+                return StateCodec.decode(String(open(Files.readAllBytes(path),
+                    "GEOPS-AGENT-CHECKPOINT-V2"), Charsets.UTF_8))
+            }
+            require(format == 3) { "checkpoint_format" }
+            val nonce = ByteArray(12)
+            var nonceBytes = 0
+            while (nonceBytes < nonce.size) {
+                val count = input.read(nonce, nonceBytes, nonce.size - nonceBytes)
+                require(count > 0) { "checkpoint_truncated" }
+                nonceBytes += count
+            }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, nonce))
+            cipher.updateAAD(checkpointAad(path))
+            BufferedReader(InputStreamReader(CipherInputStream(input, cipher), Charsets.UTF_8),
+                64 * 1024).use { reader ->
+                val metadata = reader.readLine() ?: error("checkpoint_truncated")
+                require(metadata.length <= MAX_FRAME_BYTES) { "checkpoint_metadata_too_large" }
+                val state = StateCodec.decode(metadata)
+                val ids = HashSet<String>()
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    require(line.length <= MAX_FRAME_BYTES && state.pending.size < capacityRecords) {
+                        "checkpoint_record_limit"
+                    }
+                    val record = StateCodec.decodeRecord(JSONObject(line))
+                    require(ids.add(record.id)) { "queue_duplicate_id" }
+                    state.pending.add(record)
+                }
+                return state
+            }
+        }
+    }
+
+    private fun checkpointAad(path: Path): ByteArray =
+        "GEOPS-AGENT-CHECKPOINT-V3:${path.parent.fileName}".toByteArray(Charsets.US_ASCII)
+
+    private fun checkpointBackup(generation: Int) = generationPath(generation).resolve("checkpoint.bak")
+
+    private fun backupCheckpoint(checkpoint: Path) {
+        val backup = checkpoint.parent.resolve("checkpoint.bak")
+        require(Files.size(checkpoint) <= capacityBytes / 2) { "queue_bytes_full" }
+        copyFileAtomic(checkpoint, backup)
+        require(fileDigest(backup).contentEquals(fileDigest(checkpoint))) {
+            "checkpoint_backup_mismatch" }
+    }
+
+    private fun fileDigest(path: Path): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+        Files.newInputStream(path).use { stream ->
+            val bytes = ByteArray(64 * 1024)
+            while (true) {
+                val count = stream.read(bytes)
+                if (count < 0) break
+                digest.update(bytes, 0, count)
+            }
+        }
+        return digest.digest()
+    }
+
+    private fun copyFileAtomic(source: Path, target: Path) {
+        require(Files.getFileStore(target.parent).usableSpace - minimumFreeBytes >=
+            Files.size(source)) { "queue_device_space_full" }
+        val tmp = Files.createTempFile(target.parent, ".checkpoint-copy-", ".tmp")
+        try {
+            Files.copy(source, tmp, StandardCopyOption.REPLACE_EXISTING)
+            FileChannel.open(tmp, StandardOpenOption.WRITE).use { it.force(true) }
+            require(Files.getFileStore(target.parent).usableSpace >= minimumFreeBytes) {
+                "queue_device_space_full" }
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } finally { Files.deleteIfExists(tmp) }
+    }
+
+    private fun stateDigest(state: AgentState): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.update(StateCodec.encode(state, includePending = false).toByteArray(Charsets.UTF_8))
+        state.pending.forEach {
+            digest.update(0)
+            digest.update(StateCodec.encodeRecord(it).toString().toByteArray(Charsets.UTF_8))
+        }
+        return digest.digest()
+    }
 
     private fun seal(raw: ByteArray, aad: String): ByteArray {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")

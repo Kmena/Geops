@@ -12,7 +12,7 @@ if (
 const pool = new pg.Pool({ connectionString: url, max: 2 });
 try {
   const migrations = await loadMigrations();
-  assert.equal(migrations.length, 44);
+  assert.equal(migrations.length, 45);
   assert.equal(migrations[34].version, '0035_legacy_device_decommission.sql');
   assert.deepEqual(
     migrations.slice(35).map((m) => m.version),
@@ -26,6 +26,7 @@ try {
       '0042_mdm_policy_workflow.sql',
       '0043_spec06_commercial_workdays.sql',
       '0044_spec06_commercial_queue.sql',
+      '0045_corporate_policy_continuity.sql',
     ],
   );
   assert.equal(
@@ -93,7 +94,7 @@ try {
     ).rows[0].n,
     0,
   );
-  console.log('B32 0035 -> SPEC-06 0044, rollback, retry, checksums, GPS/MDM compatibility: PASS');
+  console.log('B32 0035 -> SPEC-07 0045, rollback, retry, checksums, GPS/MDM compatibility: PASS');
 } finally {
   await pool.end();
 }

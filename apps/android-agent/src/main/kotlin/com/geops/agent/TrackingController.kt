@@ -44,10 +44,15 @@ class TrackingController(
                     (incoming.schemaVersion == 1 && old.windows != incoming.windows) ||
                     incoming.authorizedUntilMs != old.authorizedUntilMs ||
                     (incoming.schemaVersion == 1 && incoming.offlineNotAfterMs < old.offlineNotAfterMs)
-                if (current != null && current.state == "RUNNING" && changed) {
+                if (current != null && current.state == "RUNNING" && changed &&
+                    incoming.corporateDecision != "REVOKE") {
                     stop(if (incoming.active) "POLICY_REPLACED" else "POLICY_REVOKED", keepService = true)
                     store.update { it.lastStartAttemptAtMs = -1; it.lastStartAttemptBootId = null }
                 }
+            }
+            if (snapshot.corporateDecision == "REVOKE" &&
+                store.readMetadata().session?.state == "RUNNING") {
+                stop("POLICY_REVOKED", keepService = false)
             }
             diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.POLICY_RECEIVED, clock.read().wallMs,
                 assignmentVersion = snapshot.assignmentVersion, policyRevision = snapshot.policy?.revision,

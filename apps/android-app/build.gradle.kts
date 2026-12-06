@@ -15,6 +15,10 @@ android {
         targetSdk = 35
         versionCode = 4
         versionName = "1.0.3-spec05-wave4"
+        val corporatePolicyKey = providers.environmentVariable("GEOPS_CORPORATE_POLICY_PUBLIC_KEY_SPKI_B64")
+            .orNull.orEmpty()
+        require(corporatePolicyKey.matches(Regex("[A-Za-z0-9+/=]*"))) { "Invalid Corporate public key" }
+        buildConfigField("String", "CORPORATE_POLICY_PUBLIC_KEY_SPKI_B64", "\"$corporatePolicyKey\"")
     }
     flavorDimensions += "ownership"
     productFlavors {

@@ -51,6 +51,7 @@ interface Anchor {
   policy_revision: number | null;
   assignment_start: Date | null;
   authorized_until: Date | null;
+  corporate_continuity: boolean;
 }
 interface Effective {
   id: string;
@@ -161,7 +162,9 @@ export class GpsEventService {
       (anchor.session_boot_id !== null && anchor.session_boot_id !== bootId) ||
       (anchor.health_boot_id !== null && anchor.health_boot_id !== bootId) ||
       observed < anchor.server_time.getTime() ||
-      (!terminal && observed >= anchor.offline_not_after.getTime()) ||
+      (!anchor.corporate_continuity &&
+        !terminal &&
+        observed >= anchor.offline_not_after.getTime()) ||
       Math.abs(observed - (anchor.server_time.getTime() + elapsed - anchorElapsed)) > 30_000
     )
       invalid(eventId);
@@ -191,10 +194,24 @@ export class GpsEventService {
       !anchor.policy_id ||
       !anchor.assignment_start ||
       observed < anchor.server_time.getTime() ||
-      (!terminal && observed >= anchor.authorized_until.getTime()) ||
-      (terminal && observed > anchor.authorized_until.getTime() + DAY)
+      (!anchor.corporate_continuity &&
+        !terminal &&
+        observed >= anchor.authorized_until.getTime()) ||
+      (!anchor.corporate_continuity &&
+        terminal &&
+        observed > anchor.authorized_until.getTime() + DAY)
     )
       invalid(eventId);
+    if (anchor.corporate_continuity) {
+      const knownRevocation = await db.query(
+        `SELECT 1 FROM gps_policy_delivery
+         WHERE device_id=$1 AND installation_id=$2 AND health_tenant_id=$3
+           AND corporate_decision='REVOKE' AND corporate_policy_signature IS NOT NULL
+           AND server_time>=$4 AND server_time<=$5 LIMIT 1`,
+        [anchor.device_id, anchor.installation_id, anchor.health_tenant_id, anchor.server_time, at],
+      );
+      if (knownRevocation.rowCount) invalid(eventId);
+    }
     await db.query(
       `INSERT INTO gps_offline_boot_clock(capture_anchor_id,boot_id,first_reported_at,first_elapsed_ms)
        VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
@@ -253,8 +270,16 @@ export class GpsEventService {
        FROM gps_effective_assignment e JOIN gps_policy_revision r
          ON r.policy_id=e.policy_id AND r.revision=e.revision
        WHERE e.device_id=$1 AND e.assignment_version=$2 AND e.policy_id=$3 AND e.revision=$4
-         AND e.effective_range @> $5::timestamptz LIMIT 2`,
-      [deviceId, anchor.assignment_version, anchor.policy_id, anchor.policy_revision, at],
+         AND (e.effective_range @> $5::timestamptz OR
+           ($6::boolean AND lower(e.effective_range)<= $5::timestamptz)) LIMIT 2`,
+      [
+        deviceId,
+        anchor.assignment_version,
+        anchor.policy_id,
+        anchor.policy_revision,
+        at,
+        anchor.corporate_continuity,
+      ],
     );
     const row = assignment.rows[0];
     if (assignment.rows.length !== 1 || !row) return null;
@@ -266,8 +291,8 @@ export class GpsEventService {
       time - 2 * DAY,
     );
     const upper = Math.min(
-      row.upper_at.getTime(),
-      anchor.authorized_until.getTime(),
+      anchor.corporate_continuity ? Number.POSITIVE_INFINITY : row.upper_at.getTime(),
+      anchor.corporate_continuity ? Number.POSITIVE_INFINITY : anchor.authorized_until.getTime(),
       time + 2 * DAY,
     );
     const spec: GpsPolicySpec = {
@@ -282,7 +307,9 @@ export class GpsEventService {
       heartbeat_missing_after_s: 900,
       health_interval_s: 300,
       valid_from: row.valid_from.toISOString(),
-      valid_until: row.valid_until.toISOString(),
+      valid_until: anchor.corporate_continuity
+        ? new Date(upper).toISOString()
+        : row.valid_until.toISOString(),
       exceptions: (row.exceptions ?? []).map((ex) => ({
         local_date: ex.local_date,
         mode: ex.mode,

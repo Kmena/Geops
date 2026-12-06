@@ -32,7 +32,10 @@ data class Snapshot(
     val schemaVersion: Int = 1, val assignmentStartMs: Long? = null,
     val authorizedUntilMs: Long? = null, val tzdbVersion: String? = null,
     val ownership: String? = null, val trackingMode: String? = null,
-    val authorizationVersion: Long? = null
+    val authorizationVersion: Long? = null,
+    val corporateTenantId: String? = null, val corporateDecision: String? = null,
+    val corporateContinuity: Boolean = false,
+    val corporateProofPayload: String? = null, val corporateProofSignature: String? = null
 )
 
 /** Defense in depth for the two APKs; server ownership and PoP remain authoritative. */
@@ -70,8 +73,19 @@ data class PolicyAssessment(val window: AuthorizedWindow?, val reason: Diagnosti
 
 class PolicyEngine(
     private val identity: Identity, private val clock: AgentClock, private val store: AgentStore,
+    private val corporateVerifier: CorporatePolicyVerifier? = null,
+    private val corporateRevocationFloor: CorporateRevocationFloor? = null,
     private val localTzdbVersion: (String) -> String? = { null }
 ) {
+    private fun signedCorporate(s: Snapshot): Boolean = s.ownership == "CORPORATE_MANAGED" &&
+        s.corporateContinuity && corporateVerifier?.verify(s) == true
+
+    private fun persistentCorporate(s: Snapshot): Boolean = s.active &&
+        s.corporateDecision == "AUTHORIZE" && signedCorporate(s) &&
+        s.authorizationVersion?.let { version ->
+            corporateRevocationFloor != null &&
+                version > corporateRevocationFloor.highestRevoked(identity)
+        } == true
     private data class FixAnchor(val id: String, val bootId: String,
                                  val wallBaseMs: Long, val elapsedBaseMs: Long)
     // Only callbacks still in flight can need this; they do not survive process death.
@@ -90,10 +104,27 @@ class PolicyEngine(
         require(before.bootId == after.bootId && after.elapsedMs >= before.elapsedMs) { "boot_changed" }
         require(after.elapsedMs - before.elapsedMs <= 30_000L) { "snapshot_rtt_exceeded" }
         validate(incoming)
-        val old = store.read()
+        val old = store.readMetadata()
+        if (incoming.corporateContinuity) require(signedCorporate(incoming)) { "corporate_proof_invalid" }
+        if (incoming.corporateContinuity && old.lastEvaluatedMs >= 0)
+            require(incoming.serverTimeMs >= old.lastEvaluatedMs - 30_000L) {
+                "corporate_policy_replay" }
+        if (incoming.corporateDecision == "AUTHORIZE")
+            require(persistentCorporate(incoming)) { "corporate_revoked_floor" }
+        if (old.snapshot?.corporateContinuity == true) {
+            require(old.snapshot!!.corporateTenantId == incoming.corporateTenantId) {
+                "corporate_tenant_mismatch" }
+            require(incoming.corporateContinuity) { "corporate_authority_required" }
+        }
+        require((incoming.authorizationVersion ?: -1) >= old.highestAuthorizationVersion) {
+            "authorization_downgrade" }
+        if (incoming.corporateDecision == "NO_CHANGE")
+            return old.snapshot ?: incoming
+        if (incoming.corporateDecision == "REVOKE")
+            require(!incoming.active) { "invalid_revocation" }
         // A new installation must not relabel unsent ciphertext from an earlier identity.
         require(old.snapshot == null || old.snapshot!!.identity == incoming.identity ||
-            old.pending.isEmpty()) { "pending_foreign_identity" }
+            store.pendingCount() == 0) { "pending_foreign_identity" }
         require(incoming.assignmentVersion >= old.highestAssignmentVersion) { "assignment_downgrade" }
         if (incoming.assignmentVersion == old.highestAssignmentVersion && old.snapshot != null) {
             val upgrade = old.snapshot!!.schemaVersion == 1 && incoming.schemaVersion == 2
@@ -102,13 +133,20 @@ class PolicyEngine(
             val expiredTombstone = old.snapshot!!.active && !incoming.active &&
                 (incoming.schemaVersion == 2 ||
                     old.snapshot!!.authorizedUntilMs?.let { incoming.serverTimeMs >= it } == true)
-            require(expiredTombstone ||
+            val revocationFloor = corporateRevocationFloor?.highestRevoked(identity) ?: -1
+            val reauthorized = incoming.corporateDecision == "AUTHORIZE" &&
+                revocationFloor >= 0 &&
+                (incoming.authorizationVersion ?: -1) > revocationFloor
+            require(expiredTombstone || reauthorized ||
                 (incoming.active == old.snapshot!!.active && incoming.policy == old.snapshot!!.policy &&
                     (upgrade || (incoming.authorizedUntilMs == old.snapshot!!.authorizedUntilMs &&
                         incoming.display == old.snapshot!!.display)))) {
                 "same_version_conflict"
             }
         }
+        if (incoming.corporateDecision == "REVOKE")
+            requireNotNull(corporateRevocationFloor) { "revocation_floor_missing" }
+                .record(identity, requireNotNull(incoming.authorizationVersion))
         // A future window in the response is not online validation of that future instance.
         val onlineWindow = incoming.windows.firstOrNull { incoming.serverTimeMs >= it.startMs &&
             incoming.serverTimeMs < it.endMs }
@@ -131,6 +169,14 @@ class PolicyEngine(
         store.updateMetadata { state ->
             require(incoming.assignmentVersion >= state.highestAssignmentVersion) { "assignment_downgrade" }
             state.highestAssignmentVersion = incoming.assignmentVersion
+            state.highestAuthorizationVersion = maxOf(state.highestAuthorizationVersion,
+                incoming.authorizationVersion ?: -1)
+            if (incoming.corporateContinuity) {
+                state.corporateReceivedAtMs = after.wallMs
+                state.corporateAppliedAtMs = after.wallMs
+                if (incoming.corporateDecision == "REVOKE")
+                    state.corporateRevocationAppliedAtMs = after.wallMs
+            }
             state.snapshot = incoming
             state.autonomousEnabled = incoming.schemaVersion == 2 && incoming.active
             state.anchorElapsedMs = after.elapsedMs
@@ -195,6 +241,8 @@ class PolicyEngine(
         val p = s.policy ?: return denied(DiagnosticReason.NO_ACTIVE_POLICY)
         val reading = clock.read()
         if (!s.active) return denied(DiagnosticReason.NO_ACTIVE_POLICY)
+        if (s.corporateContinuity && !signedCorporate(s))
+            return denied(DiagnosticReason.NO_ACTIVE_POLICY)
         if (s.identity != identity) return denied(DiagnosticReason.IDENTITY_MISMATCH)
         if (s.assignmentVersion < state.highestAssignmentVersion) return denied(DiagnosticReason.ASSIGNMENT_DOWNGRADE)
         if (s.schemaVersion == 2) return assessLocal(state, s, p, reading, persistClock)
@@ -255,13 +303,17 @@ class PolicyEngine(
     fun autonomousEligible(): Boolean {
         val state = store.readMetadata()
         val s = state.snapshot ?: return false
-        if (!state.autonomousEnabled || state.uploadAuthBlocked || s.schemaVersion != 2 || !s.active ||
+        val persistent = persistentCorporate(s)
+        if (!state.autonomousEnabled || (state.uploadAuthBlocked && !persistent) ||
+            (s.corporateContinuity && !persistent) || s.schemaVersion != 2 || !s.active ||
             s.identity != identity || s.assignmentVersion < state.highestAssignmentVersion ||
             s.policy == null) return false
         val now = localTime(state, clock.read()) ?: return false
-        return now >= s.serverTimeMs - 30_000L && now < s.authorizedUntilMs!! &&
-            now < s.policy.validUntilMs &&
-            (sameTzdb(s) || s.windows.any { it.endMs > now && it.startMs < s.authorizedUntilMs })
+        return now >= s.serverTimeMs - 30_000L &&
+            (persistent || now < s.offlineNotAfterMs) &&
+            (persistent || (now < s.authorizedUntilMs!! && now < s.policy.validUntilMs)) &&
+            (persistent || sameTzdb(s) ||
+                s.windows.any { it.endMs > now && it.startMs < s.authorizedUntilMs!! })
     }
 
     /** Earliest future boundary supported by the authenticated offline authorization. */
@@ -269,11 +321,21 @@ class PolicyEngine(
         val state = store.readMetadata()
         val s = state.snapshot ?: return null
         val p = s.policy ?: return null
-        if (!state.autonomousEnabled || state.uploadAuthBlocked || s.schemaVersion != 2 || !s.active ||
+        val persistent = persistentCorporate(s)
+        if (!state.autonomousEnabled || (state.uploadAuthBlocked && !persistent) ||
+            (s.corporateContinuity && !persistent) || s.schemaVersion != 2 || !s.active ||
             s.identity != identity || s.assignmentVersion < state.highestAssignmentVersion) return null
         val now = localTime(state, clock.read(), persistClock = false) ?: return null
+        if (persistent) {
+            val zone = ZoneId.of(s.display?.timeZone ?: return null)
+            val nextDay = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(1)
+            return maxOf(resolveBoundary(nextDay, LocalTime.MIDNIGHT, zone, false),
+                s.assignmentStartMs ?: return null, p.validFromMs)
+        }
         val authorizedUntil = s.authorizedUntilMs ?: return null
-        if (now < s.serverTimeMs - 30_000L || now >= authorizedUntil || now >= p.validUntilMs)
+        if (now < s.serverTimeMs - 30_000L ||
+            (!persistent && now >= s.offlineNotAfterMs) ||
+            (!persistent && (now >= authorizedUntil || now >= p.validUntilMs)))
             return null
         val assignmentStart = s.assignmentStartMs ?: return null
         val starts = if (sameTzdb(s)) {
@@ -336,11 +398,14 @@ class PolicyEngine(
         if (now < s.serverTimeMs - 30_000) return denied(DiagnosticReason.CLOCK_INVALID)
         if (now < p.validFromMs || now < (s.assignmentStartMs ?: Long.MAX_VALUE))
             return denied(DiagnosticReason.POLICY_NOT_YET_VALID)
-        if (now >= p.validUntilMs || now >= (s.authorizedUntilMs ?: Long.MIN_VALUE))
+        val persistent = persistentCorporate(s)
+        if (s.corporateContinuity && !persistent) return denied(DiagnosticReason.NO_ACTIVE_POLICY)
+        if (!persistent && now >= s.offlineNotAfterMs) return denied(DiagnosticReason.OFFLINE_EXPIRED)
+        if (!persistent && (now >= p.validUntilMs || now >= (s.authorizedUntilMs ?: Long.MIN_VALUE)))
             return denied(DiagnosticReason.POLICY_EXPIRED)
         // If the OS and server use different timezone data, only the exact UTC
         // windows delivered with the authenticated policy can authorize capture.
-        val matchingTzdb = sameTzdb(s)
+        val matchingTzdb = persistent || sameTzdb(s)
         val window = (if (matchingTzdb) localWindow(s, now) else
             s.windows.firstOrNull { it.startMs <= now && now < it.endMs })
             ?: return denied(if (matchingTzdb) DiagnosticReason.OUTSIDE_WINDOW else
@@ -378,6 +443,16 @@ class PolicyEngine(
     }
 
     private fun localWindow(s: Snapshot, now: Long): Window? {
+        if (persistentCorporate(s)) {
+            val zone = ZoneId.of(s.display?.timeZone ?: return null)
+            val day = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+            val start = resolveBoundary(day, LocalTime.MIDNIGHT, zone, false)
+            val end = resolveBoundary(day.plusDays(1), LocalTime.MIDNIGHT, zone, true)
+            if (now < maxOf(start, s.assignmentStartMs ?: Long.MAX_VALUE,
+                    s.policy?.validFromMs ?: Long.MAX_VALUE) || now >= end) return null
+            val seed = "${identity.deviceId}:${s.assignmentVersion}:${day}:${start}:${end}"
+            return Window(UUID.nameUUIDFromBytes(seed.toByteArray(Charsets.UTF_8)).toString(), start, end)
+        }
         val rule = s.display ?: return null
         val zone = ZoneId.of(rule.timeZone)
         val date = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()

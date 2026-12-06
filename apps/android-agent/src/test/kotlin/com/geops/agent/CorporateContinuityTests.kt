@@ -1,0 +1,131 @@
+package com.geops.agent
+
+import java.security.KeyPairGenerator
+import java.security.Signature
+import java.time.Instant
+import java.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
+
+private const val DEVICE = "11111111-1111-4111-8111-111111111111"
+private const val INSTALLATION = "22222222-2222-4222-8222-222222222222"
+private const val TENANT = "33333333-3333-4333-8333-333333333333"
+private const val POLICY = "44444444-4444-4444-8444-444444444444"
+private const val ANCHOR = "55555555-5555-4555-8555-555555555555"
+private const val WINDOW = "66666666-6666-4666-8666-666666666666"
+private const val BOOT = "77777777-7777-4777-8777-777777777777"
+private const val HOUR = 3_600_000L
+private const val DAY = 24 * HOUR
+private val epoch = Instant.parse("2026-01-01T00:00:00Z").toEpochMilli()
+private fun iso(time: Long) = Instant.ofEpochMilli(time).toString()
+
+private class TestClock(var now: Long = epoch, var elapsed: Long = 1_000L,
+                        var boot: String = BOOT) : AgentClock {
+    override fun read() = ClockReading(now, elapsed, boot)
+    fun advance(delta: Long) { now += delta; elapsed += delta }
+}
+
+private class TestFloor : CorporateRevocationFloor {
+    var floor = -1L
+    override fun highestRevoked(identity: Identity) = floor
+    override fun record(identity: Identity, authorizationVersion: Long) {
+        floor = maxOf(floor, authorizationVersion)
+    }
+}
+
+private fun body(active: Boolean = true, corporate: Boolean = true, version: Long = 1,
+                 decision: String = "AUTHORIZE", at: Long = epoch): JSONObject {
+    val o = JSONObject().put("schema_version", 2).put("capture_anchor_id", ANCHOR)
+        .put("device_id", DEVICE).put("installation_id", INSTALLATION)
+        .put("assignment_version", 1).put("active", active)
+        .put("server_time", iso(at)).put("verified_at", iso(at))
+        .put("offline_not_after", iso(at + 12 * HOUR))
+        .put("ownership", if (corporate) "CORPORATE_MANAGED" else "PERSONAL_BYOD")
+        .put("tracking_mode", if (!active) "OFF" else if (corporate) "CONTINUOUS" else "WORK_WINDOW")
+        .put("authorization_version", version)
+        .put("window_instances", JSONArray().also { windows ->
+            if (active) windows.put(JSONObject().put("scheduled_session_id", WINDOW)
+                .put("start_at", iso(at)).put("end_at", iso(at + DAY)))
+        })
+    if (corporate) o.put("tenant_id", TENANT).put("corporate_decision", decision)
+        .put("corporate_continuity", true)
+    if (active) o.put("policy_id", POLICY).put("policy_revision", 1)
+        .put("assignment_start", iso(epoch)).put("authorization_until", iso(at + DAY))
+        .put("tzdb_version", "test")
+        .put("policy", JSONObject().put("name", "Test").put("days_iso",
+            JSONArray().also { days -> (1..7).forEach(days::put) })
+            .put("start_local", "00:00").put("end_local", if (corporate) "00:00" else "23:59")
+            .put("time_zone", "UTC").put("capture_interval_s", 60)
+            .put("sync_interval_s", 300).put("heartbeat_missing_after_s", 900)
+            .put("health_interval_s", 300)
+            .put("valid_from", iso(epoch)).put("valid_until", iso(at + DAY))
+            .put("exceptions", JSONArray()).also { if (corporate) it.put("mdm_continuous", true) })
+    return o
+}
+
+fun main() {
+    val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+    val publicKey = Base64.getEncoder().encodeToString(pair.public.encoded)
+    val verifier = CorporatePolicyVerifier(publicKey)
+    fun signed(o: JSONObject): Snapshot {
+        val payload = o.toString().toByteArray(Charsets.UTF_8)
+        val signer = Signature.getInstance("SHA256withRSA")
+        signer.initSign(pair.private)
+        signer.update("GEOPS-CORPORATE-POLICY-V1\n".toByteArray(Charsets.US_ASCII))
+        signer.update(payload)
+        val envelope = JSONObject(o.toString()).put("corporate_proof", JSONObject()
+            .put("algorithm", "RS256")
+            .put("payload", Base64.getUrlEncoder().withoutPadding().encodeToString(payload))
+            .put("signature", Base64.getUrlEncoder().withoutPadding().encodeToString(signer.sign())))
+        return ConfigParser.parse(envelope.toString(), Identity(DEVICE, INSTALLATION))
+    }
+    val floor = TestFloor()
+    val store = MemoryAgentStore()
+    val clock = TestClock()
+    val engine = PolicyEngine(Identity(DEVICE, INSTALLATION), clock, store, verifier, floor) { "test" }
+    val authorized = signed(body())
+    check(verifier.verify(authorized))
+    engine.acceptFetched(authorized, clock.read(), clock.read())
+    for (target in listOf(12 * HOUR, 48 * HOUR, 7 * DAY, 30 * DAY, 35 * DAY)) {
+        clock.advance(target - (clock.now - epoch))
+        check(engine.assess().window != null && engine.autonomousEligible())
+        check(engine.nextWindowStartReadOnly()?.let { it > clock.now } == true)
+    }
+    clock.now -= HOUR
+    check(engine.assess().window == null)
+    clock.now += HOUR
+    clock.boot = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    clock.elapsed = 1_000L
+    check(engine.assess().window != null && engine.autonomousEligible())
+    check(PolicyEngine(Identity(DEVICE, INSTALLATION), clock, MemoryAgentStore(),
+        verifier, TestFloor()) { "test" }.assess().window == null)
+    store.updateMetadata { it.uploadAuthBlocked = true }
+    check(engine.assess().window != null && engine.autonomousEligible())
+    check(runCatching { engine.refresh(object : AuthenticatedConfigTransport {
+        override fun fetch(identity: Identity): Snapshot = error("config_http_503")
+    }) }.isFailure && engine.assess().window != null)
+    val forged = authorized.copy(corporateTenantId = "88888888-8888-4888-8888-888888888888")
+    check(!verifier.verify(forged))
+    check(runCatching { engine.acceptFetched(forged, clock.read(), clock.read()) }.isFailure)
+    check(!verifier.verify(authorized.copy(identity = Identity(
+        "99999999-9999-4999-8999-999999999999", INSTALLATION))))
+    val revoked = signed(body(active = false, version = 2, decision = "REVOKE", at = clock.now))
+    engine.acceptFetched(revoked, clock.read(), clock.read())
+    check(floor.floor == 2L && engine.assess().window == null)
+    store.updateMetadata { it.snapshot = authorized; it.highestAuthorizationVersion = 1 }
+    check(engine.assess().window == null)
+    check(runCatching { engine.acceptFetched(authorized, clock.read(), clock.read()) }.isFailure)
+    val renewed = signed(body(version = 3, at = clock.now))
+    engine.acceptFetched(renewed, clock.read(), clock.read())
+    check(engine.assess().window != null)
+    println("PASS Corporate signed continuity, tamper, revocation floor and reauthorization")
+
+    val personalClock = TestClock()
+    val personal = PolicyEngine(Identity(DEVICE, INSTALLATION), personalClock,
+        MemoryAgentStore(), null, null) { "test" }
+    personal.acceptFetched(ConfigParser.parse(body(corporate = false).toString(),
+        Identity(DEVICE, INSTALLATION)), personalClock.read(), personalClock.read())
+    personalClock.advance(12 * HOUR)
+    check(personal.assess().reason == DiagnosticReason.OFFLINE_EXPIRED)
+    println("PASS Personal 12-hour offline boundary")
+}

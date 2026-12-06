@@ -35,6 +35,9 @@ data class TrackingIntent(
 )
 data class AgentState(
     var snapshot: Snapshot? = null, var highestAssignmentVersion: Long = -1,
+    var highestAuthorizationVersion: Long = -1,
+    var corporateReceivedAtMs: Long = -1, var corporateAppliedAtMs: Long = -1,
+    var corporateRevocationAppliedAtMs: Long = -1,
     var anchorElapsedMs: Long = -1, var anchorBootId: String? = null,
     var session: LocalSession? = null, val pending: MutableList<PendingRecord> = mutableListOf(),
     var lastLocationDueMs: Long = -1, var lastHealthDueMs: Long = -1,
@@ -66,6 +69,7 @@ fun AgentState.hasUploadWork(identity: Identity): Boolean =
 interface AgentStore {
     fun read(): AgentState
     fun readMetadata(): AgentState = read().also { it.pending.clear() }
+    fun pendingCount(): Int = read().pending.size
     fun update(block: (AgentState) -> Unit)
     fun updateMetadata(block: (AgentState) -> Unit) = update(block)
     /** Only a validated, ID-specific durable server ACK may remove pending records. */
@@ -195,6 +199,10 @@ class EncryptedFileAgentStore(private val file: Path, private val key: SecretKey
 internal object StateCodec {
     fun encode(s: AgentState, includePending: Boolean = true): String {
         val o = JSONObject().put("schema", 1).put("highest", s.highestAssignmentVersion)
+            .put("highest_authorization", s.highestAuthorizationVersion)
+            .put("corporate_received_at", s.corporateReceivedAtMs)
+            .put("corporate_applied_at", s.corporateAppliedAtMs)
+            .put("corporate_revoked_at", s.corporateRevocationAppliedAtMs)
             .put("anchor_elapsed", s.anchorElapsedMs).put("anchor_boot", s.anchorBootId)
             .put("last_location_due", s.lastLocationDueMs).put("last_health_due", s.lastHealthDueMs)
             .put("last_start_attempt", s.lastStartAttemptAtMs)
@@ -216,6 +224,11 @@ internal object StateCodec {
                 .put("authorized_until", v.authorizedUntilMs).put("tzdb", v.tzdbVersion)
                 .put("ownership", v.ownership).put("tracking_mode", v.trackingMode)
                 .put("authorization_version", v.authorizationVersion)
+                .put("corporate_tenant", v.corporateTenantId)
+                .put("corporate_decision", v.corporateDecision)
+                .put("corporate_continuity", v.corporateContinuity)
+                .put("corporate_payload", v.corporateProofPayload)
+                .put("corporate_signature", v.corporateProofSignature)
             val windows = JSONArray()
             v.windows.forEach { windows.put(JSONObject().put("id", it.scheduledSessionId).put("start", it.startMs).put("end", it.endMs)) }
             snap.put("windows", windows)
@@ -248,7 +261,12 @@ internal object StateCodec {
     fun decode(raw: String): AgentState {
         val o = JSONObject(raw)
         require(o.getInt("schema") == 1) { "state_schema" }
-        val s = AgentState(highestAssignmentVersion = o.getLong("highest"), anchorElapsedMs = o.getLong("anchor_elapsed"),
+        val s = AgentState(highestAssignmentVersion = o.getLong("highest"),
+            highestAuthorizationVersion = o.optLong("highest_authorization", -1),
+            corporateReceivedAtMs = o.optLong("corporate_received_at", -1),
+            corporateAppliedAtMs = o.optLong("corporate_applied_at", -1),
+            corporateRevocationAppliedAtMs = o.optLong("corporate_revoked_at", -1),
+            anchorElapsedMs = o.getLong("anchor_elapsed"),
             anchorBootId = o.optString("anchor_boot").takeUnless { it.isEmpty() || it == "null" },
             lastLocationDueMs = o.getLong("last_location_due"), lastHealthDueMs = o.getLong("last_health_due"),
             lastStartAttemptAtMs = o.optLong("last_start_attempt", -1),
@@ -292,7 +310,12 @@ internal object StateCodec {
                 v.optString("ownership").takeUnless { it.isEmpty() || it == "null" },
                 v.optString("tracking_mode").takeUnless { it.isEmpty() || it == "null" },
                 v.optLong("authorization_version").takeIf {
-                    v.has("authorization_version") && !v.isNull("authorization_version") })
+                    v.has("authorization_version") && !v.isNull("authorization_version") },
+                v.optString("corporate_tenant").takeUnless { it.isEmpty() || it == "null" },
+                v.optString("corporate_decision").takeUnless { it.isEmpty() || it == "null" },
+                v.optBoolean("corporate_continuity", false),
+                v.optString("corporate_payload").takeUnless { it.isEmpty() || it == "null" },
+                v.optString("corporate_signature").takeUnless { it.isEmpty() || it == "null" })
         }
         o.optJSONObject("session")?.let { s.session = LocalSession(it.getString("id"), it.getString("scheduled"),
             it.getLong("version"), it.getInt("revision"), it.getLong("started"), it.getString("state")) }

@@ -1,5 +1,15 @@
 # Alcance funcional y técnico
 
+## Adenda W2-R1: continuidad Corporate y límites de esta wave
+
+La autorización aprobada para Corporate MDM previamente autorizado persiste hasta una nueva política válida o revocación explícita verificable. La captura continúa sin red, con token API vencido o servidor/ManageEngine inaccesibles, incluso después de 12 h, 48 h, 7 días o 30 días, sujeta a Android, GPS, permisos, batería y capacidad física. Ninguna de esas fallas de comunicación revoca la captura. Personal conserva su límite offline de 12 h, jornadas y restricciones fuera de jornada. Toda transmisión sigue requiriendo autenticación válida y TLS.
+
+La autoridad Corporate debe ser firmada por el servidor y ligada a dispositivo, instalación y tenant, con secuencia y revisión, contenido original, evidencia de recepción/aplicación y revocación durable. El cliente rechaza manipulación, replay, rollback, cruce de identidad/tenant y cambio de reloj que intente reactivar seguimiento. La política principal y su respaldo cifrado se escriben atómicamente y se recuperan sin perder pendientes; la imposibilidad de recuperar una autoridad válida impide iniciar seguimiento. Una revocación válida detiene captura y conserva la cola para conciliación autorizada.
+
+El backend evalúa la revisión conocida al capturar y conserva IDs y timestamps originales. Una política nueva o revocación remota no se aplica retroactivamente como si el dispositivo desconectado la hubiera recibido; se registran por separado emisión, recepción verificable y aplicación. La evidencia ambigua o rechazada permanece en estado explícito para revisión restringida. La identidad, tenant, coordenada, precisión, idempotencia y controles temporales se mantienen.
+
+La cuota W2 permanece en 128 MiB/100 000 registros y reserva física de 64 MiB, con alertas 70/85/95/100 %. Se ensayan 100, 1 000, 10 000, 43 200, 54 000, 86 400 y 100 000 registros y mezcla de tipos; 100 000 es límite configurado, no capacidad física garantizada. W2-R1 no inicia W3 ni modifica filtros >50 m, sync 600 s, Alive Signal o evaluación comercial de 600 s.
+
 SPEC-07 prepara Corporate 1.0.8 mediante W0 documental. Se conservan la autorización de captura, el registro de dispositivo, la identidad de instalación, las claves, la cola cifrada y los contratos SPEC-06. Ninguna frecuencia solicitada garantiza callbacks o ejecución exacta de Android.
 
 ## Requisitos

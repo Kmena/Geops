@@ -1,5 +1,17 @@
 # Plan por waves
 
+## W2-R1 autorizado (sin promoción operativa)
+
+| Bloque | Entrega y verificación | Estado |
+|---|---|---|
+| A–E | Prueba firmada Corporate, política principal/respaldo, revocación durable, contrato e ingesta histórica, aislamiento Personal | `PASS_LAB` funcional; anti-rollback completo, ACK de aplicación y conciliación restringida pendientes |
+| F | Compactación por flujo y matriz 100–100 000 con 512 MiB; memoria, latencia, disco, CPU, recuperación y concurrencia | `PASS_LAB` sintético; margen de heap estrecho, pico temporal de 54 000 medido; pico de 100 000 y Moto G06 pendientes |
+| G–H | Digests/IDs históricos; matriz temporal y de fallos Corporate/Personal; conciliación sin descarte | `PASS_LAB` sintético; revisión de evidencia ambigua pendiente |
+| I | Inspección de APK y procedimiento in-place no destructivo; sin versionCode final | Pendiente de evidencia externa verificable |
+| J | Regresión SPEC-05/06, GPS v16, W1/W2, API/PostGIS, builds y worker sintético | `PASS_LOCAL_WITH_LIMITS`; dashboard repetido sin carga Android pasó, CI remoto y dispositivo pendientes |
+
+W2-R1 no autoriza W3, despliegue, ManageEngine ni intervención en dispositivos o datos operativos. Una simulación temporal no equivale a 30 días físicos; resultados JVM/emulador no prueban Moto G06.
+
 | Wave | Entrega | Gate de salida |
 |---|---|---|
 | W0 | auditoría, arquitectura, contratos, trazabilidad, actualización/campo | commit documental y decisiones abiertas visibles |
@@ -13,3 +25,5 @@
 | W8 | revisión, aprobación explícita, promoción/monitoreo y recuperación | gate operativo firmado |
 
 W1 cerró `SPEC07_W1_PASS_LAB`. W2 cerró `SPEC07_W2_PARTIAL`: capacidad sintética 54 000, migración, integridad, recuperación y regresión local pasaron; autorización offline v2, firma/upgrade MDM y perfilado físico quedan abiertos. El propietario autorizó W2 **solo para almacenamiento, capacidad, migración y sus regresiones** en `codex/spec07-adaptive-gps-v108`; el filtro >50 m y la transmisión 600 s quedan fuera de W2. La autorización offline vigente no se amplía. Ningún cambio en main, ramas fuente ni promoción SPEC-06 desde esta rama. W3 requiere autorización separada.
+
+El párrafo anterior registra el cierre histórico de W2. La autorización W2-R1 al inicio de este documento amplía exclusivamente la continuidad Corporate MDM verificada; no cambia Personal ni habilita W3.

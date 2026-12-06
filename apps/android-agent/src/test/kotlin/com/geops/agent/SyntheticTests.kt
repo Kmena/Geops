@@ -55,7 +55,7 @@ private class RecordingDiagnostics : DiagnosticRecorder {
     override fun recent(): List<DiagnosticEvent> = events.toList()
 }
 private fun engine(clock: FakeClock, store: AgentStore = MemoryAgentStore()): Pair<PolicyEngine, AgentStore> =
-    PolicyEngine(Identity(device, installation), clock, store, ::tzdb) to store
+    PolicyEngine(Identity(device, installation), clock, store, null, null, ::tzdb) to store
 private fun PolicyEngine.load(snapshot: Snapshot) { refresh(object : AuthenticatedConfigTransport {
     override fun fetch(identity: Identity) = snapshot
 }) }
@@ -384,7 +384,7 @@ fun main() {
         clock.bootId = UUID.randomUUID().toString(); check(p.current() == null)
         clock.bootId = boot; clock.advance(7 * 3_600_000); check(p.current() == null)
     }
-    test("ADR-020 v2 authorizes later offline journeys and survives restart within explicit validity") {
+    test("W2-R1 unsigned v2 cannot extend Personal capture past 12 hours") {
         val clock = FakeClock()
         val (policy, store) = engine(clock)
         val offline = snap(until = start + 4 * 86_400_000L).copy(
@@ -397,14 +397,14 @@ fun main() {
         check(policy.current() == null && !policy.autonomousEligible())
         clock.automaticTime = true
         clock.advance(14 * 3_600_000L)
-        check(policy.current() == null && policy.autonomousEligible())
+        check(policy.current() == null && !policy.autonomousEligible())
         clock.advance(10 * 3_600_000L)
-        check(policy.current() != null && policy.current()!!.window.startMs == start + 86_400_000L)
-        val restarted = PolicyEngine(Identity(device, installation), clock, store, ::tzdb)
-        check(restarted.current() != null)
+        check(policy.current() == null)
+        val restarted = PolicyEngine(Identity(device, installation), clock, store, null, null, ::tzdb)
+        check(restarted.current() == null)
         clock.wall += 86_400_000L; clock.elapsed = 1000
         clock.bootId = UUID.randomUUID().toString()
-        check(restarted.current() != null)
+        check(restarted.current() == null)
         clock.wall = start - 1000; clock.bootId = UUID.randomUUID().toString()
         check(restarted.current() == null)
         clock.wall = start + 2 * 86_400_000L; clock.bootId = UUID.randomUUID().toString()
@@ -527,7 +527,7 @@ fun main() {
             override fun read() = store.read()
             override fun update(block: (AgentState) -> Unit): Unit = error("read_only")
         }
-        val diagnostic = PolicyEngine(Identity(device, installation), clock, readOnlyStore, ::tzdb)
+        val diagnostic = PolicyEngine(Identity(device, installation), clock, readOnlyStore, null, null, ::tzdb)
         check(diagnostic.assessReadOnly().reason == DiagnosticReason.OUTSIDE_WINDOW)
         check(diagnostic.nextWindowStartReadOnly() == firstStart)
         clock.advance(2 * 60_000L)
@@ -599,7 +599,7 @@ fun main() {
         clock.elapsed = 120_000
         clock.bootId = UUID.randomUUID().toString()
         val restarted = TrackingController(Identity(device, installation), clock,
-            PolicyEngine(Identity(device, installation), clock, store, ::tzdb), store, FakeRuntime(), FakeHealth())
+            PolicyEngine(Identity(device, installation), clock, store, null, null, ::tzdb), store, FakeRuntime(), FakeHealth())
         restarted.tick()
         check(store.read().pending.count { it.kind == RecordKind.SESSION &&
             JSONObject(it.payload).optString("type") == "STARTED" } == 2)
@@ -664,7 +664,7 @@ fun main() {
         check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0,
             clock.read(), clock.wall)) == DiagnosticReason.NONE)
     }
-    test("ADR-020 v2 exception OFF and replacement are enforced offline") {
+    test("ADR-020 v2 exception OFF and replacement require a fresh Personal authorization") {
         val clock = FakeClock()
         val (policy, _) = engine(clock)
         policy.load(snap(until = start + 4 * 86_400_000L).copy(
@@ -677,6 +677,8 @@ fun main() {
         check(policy.current() == null)
         clock.advance(86_400_000L)
         check(policy.current() == null)
+        policy.load(policy.snapshot()!!.copy(serverTimeMs = clock.wall, verifiedAtMs = clock.wall,
+            offlineNotAfterMs = clock.wall + 12 * 3_600_000L))
         clock.advance(3_600_000L)
         check(policy.current() != null)
     }
@@ -1858,6 +1860,14 @@ fun main() {
         damaged[damaged.lastIndex] = (damaged.last().toInt() xor 1).toByte()
         Files.write(checkpoint, damaged)
         JournalAgentStore.forgetForTest(path)
+        check(JournalAgentStore(path, key).read().pending.map { it.id } ==
+            ids.drop(1) + "after-checkpoint")
+        val backup = directory.resolve("gen-00000001/checkpoint.bak")
+        val brokenBackup = Files.readAllBytes(backup)
+        brokenBackup[brokenBackup.lastIndex] = (brokenBackup.last().toInt() xor 1).toByte()
+        Files.write(backup, brokenBackup)
+        Files.write(checkpoint, damaged)
+        JournalAgentStore.forgetForTest(path)
         check(runCatching { JournalAgentStore(path, key).read() }.isFailure)
         check(Files.readAllBytes(path).contentEquals(legacy))
         Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
@@ -1954,9 +1964,10 @@ fun main() {
         val root = Files.createTempDirectory("geops-w2-reserve-")
         val path = root.resolve("state.bin")
         val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
-        val store = JournalAgentStore(path, key, minimumFreeBytes = Long.MAX_VALUE)
-        check(store.read().pending.isEmpty())
-        check(runCatching { store.appendLocation(PendingRecord("reserved", RecordKind.LOCATION,
+        check(JournalAgentStore(path, key).read().pending.isEmpty())
+        JournalAgentStore.forgetForTest(path)
+        val constrained = JournalAgentStore(path, key, minimumFreeBytes = Long.MAX_VALUE)
+        check(runCatching { constrained.appendLocation(PendingRecord("reserved", RecordKind.LOCATION,
             "{}", start)) }.exceptionOrNull()?.message == "queue_device_space_full")
         JournalAgentStore.forgetForTest(path)
         check(JournalAgentStore(path, key).read().pending.isEmpty())

@@ -1,5 +1,11 @@
 # Contratos y compatibilidad
 
+## Extensión W2-R1 Corporate
+
+`GET /v3/device/config` conserva `schema_version: 2` y añade, solo para Corporate MDM, `tenant_id`, `corporate_decision` (`AUTHORIZE`, `REVOKE`, `NO_CHANGE`), `corporate_continuity: true` y `corporate_proof` con `algorithm: RS256`, payload JSON original en base64url y firma sobre `GEOPS-CORPORATE-POLICY-V1\n` seguida de los bytes originales. La verificación móvil usa una clave pública fijada en el APK y compara todos los campos interpretados con el payload firmado. La respuesta `/v2/device/config` anterior no añade esos campos y conserva el límite de 12 h. Una política sin prueba válida no autoriza continuidad persistente.
+
+`gps_policy_delivery` conserva `offline_not_after` para v1/Personal y agrega `corporate_continuity`, decisión, payload y firma originales. La ingesta v3 solo ignora el límite temporal de entrega y de revisión para una entrega marcada Corporate; conserva identidad, instalación, tenant, revisión, reloj relativo por boot, geometría e idempotencia. Una revocación firmada emitida después del ancla impide aceptar bajo esa ancla posiciones fechadas desde la emisión; las anteriores se evalúan con su contrato original. Las posiciones rechazadas quedan pendientes en la cola local; una operación de conciliación supervisada para evidencia ambigua anterior a W2-R1 continúa pendiente.
+
 ## Evento local y wire
 
 `event_id` y `installation_id/device_id` identifican de forma estable cada evidencia; `captured_at` es hora de fix y `received_at` es hora de servidor. Mantener `client_session_id`, assignment/policy revision, precisión, boot/ancla cuando el contrato actual lo exige. Agregar clasificación de movimiento/permanencia como metadato versionado, sin alterar el significado de LOCATION anterior. Una evidencia de permanencia incluye coordenada original, precisión y timestamp; no repetir una coordenada antigua para rellenar intervalos. Se conserva el wireVersion de cada pendiente tras actualizar.

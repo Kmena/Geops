@@ -1,5 +1,17 @@
 # Matriz de trazabilidad SPEC-07
 
+## Adenda W2-R1
+
+| ID | Decisión aprobada | Evidencia exigida |
+|---|---|---|
+| W2-R1-A/B | Corporate MDM previamente autorizado persiste sin expiración offline; autoridad firmada, principal/respaldo cifrado, piso anti-rollback y revocación durable | 12/48 h, 7/30/>30 días simulados; reinicio, actualización cortada, corrupción, otro tenant/dispositivo, replay y revocación |
+| W2-R1-C/D | Token/red/HTTP genérico independientes de captura; ingesta histórica bajo política conocida, sin aceptación indiscriminada después de revocación | Reconexión 48 h/7/30 días, identidad/tenant/firma, tiempos de emisión/recepción/aplicación, ACK/idempotencia y cuarentena |
+| W2-R1-E | Personal mantiene 12 h y jornada; flavor local no confiere Corporate | Suites Personal, Corporate y contrato API |
+| W2-R1-F | 128 MiB/100 000, reserva 64 MiB; eliminar OOM 86 400 a 512 MiB sin ampliar cuota | Mezcla 100/1 000/10 000/43 200/54 000/86 400/100 000; heap, CPU, IO, p50/p95/p99, recuperación |
+| W2-R1-G–J | Pendientes previos íntegros, ManageEngine solo verificación no destructiva, SPEC-06 original y CI | Conteo/digest antes/después, certificado/APK instalada pendiente, suites SPEC-05/06/GPS v16/W1/W2 |
+
+Los resultados y puertas abiertas de esta adenda se registran en [w2-r1-final-report.md](w2-r1-final-report.md). Las puertas físicas, operativas y de W3 no se infieren de pruebas sintéticas.
+
 La evidencia de W0 es diseño o auditoría. W1 integró GPS v16 sobre SPEC-06 y cerró `PASS_LAB`. W2 se autorizó para almacenamiento/migración; la implementación y sus límites se documentan en [w2-storage-architecture.md](w2-storage-architecture.md). W3–W8 no están autorizadas en esta rama.
 
 | ID | Requisito / componente actual | Diseño / wave | Verificación futura |

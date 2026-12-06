@@ -1,5 +1,16 @@
 # Decisiones y aprobaciones
 
+## W2-R1 — autorización expresa del propietario
+
+Esta adenda sustituye, solo para Corporate MDM con prueba válida, la decisión histórica de W2 que mantenía el límite offline de 12 horas. Las secciones W1/W2 siguientes documentan el estado anterior; Personal conserva ese límite.
+
+- Para **Corporate previamente autorizado y administrado por MDM**, la última política corporativa auténtica y aplicable sigue autorizando captura sin expiración temporal local; 12 h, 48 h, 7 días y 30 días desconectado no constituyen revocación. No se renuevan artificialmente tokens. Una nueva política válida reemplaza la anterior; una revocación explícita, autenticada y durable detiene captura y conserva pendientes.
+- La autorización de captura, identidad/tenant, política GPS, sesión API, permiso de transmisión, vínculo MDM, revocación, red y proveedor GPS son estados independientes. Un 401/403 genérico, expiración de sesión, error de red/servidor o falta de ManageEngine no equivale a revocación. La transmisión requiere sesión válida, PoP y TLS.
+- La autoridad Corporate persistente requiere prueba firmada por el servidor, anclada a dispositivo, instalación, tenant, secuencia y revisión de política; TLS/PoP de la entrega por sí solos no prueban la autenticidad de una copia restaurada. Una APK no puede declararse Corporate ni autorizarse con configuración local.
+- Personal conserva el límite offline de 12 h y la jornada autorizada; no hereda continuidad Corporate. Una revisión posterior no invalida retroactivamente la evidencia capturada bajo la última política Corporate conocida. Revocación emitida, recibida y aplicada son tiempos distintos; los registros ambiguos se concilian con estado explícito, sin borrado ni falsificación.
+- La cuota sigue en 128 MiB/100 000 registros con reserva física de 64 MiB. El OOM de 86 400 se resuelve reduciendo materializaciones en compactación, no aumentando cuota o heap. Capacidad garantizada depende del primer límite alcanzado por una mezcla real de tipos.
+- W2-R1 no autoriza W3, instalación operativa, ManageEngine, staging, producción, filtro >50 m, transmisión 600 s, nuevo Alive Signal ni cambios a la regla comercial SPEC-06 de 600 s.
+
 ## Aprobado por propietario para Corporate 1.0.8
 
 | Parámetro | Valor |

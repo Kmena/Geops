@@ -79,7 +79,8 @@ class PendingUploadJobService : JobService() {
                         when (result.status) {
                             UploadStatus.PENDING -> nextDelayMs = result.nextDelayMs
                             UploadStatus.AUTH_REQUIRED -> {
-                                SyncJobs.cancelUploads(context)
+                                if (AppVariant.corporate) nextDelayMs = 5 * 60_000L
+                                else SyncJobs.cancelUploads(context)
                                 AgentRuntime.onUploadAuthorizationRejected(context)
                             }
                             UploadStatus.IDENTITY_MISMATCH -> SyncJobs.cancelUploads(context)
@@ -131,7 +132,7 @@ class PendingUploadJobService : JobService() {
                                      store: JournalAgentStore, key: javax.crypto.SecretKey) {
         val state = store.read()
         // A user stop or authentication rejection must never be undone by a background poll.
-        if (state.uploadAuthBlocked || state.snapshot == null ||
+        if ((!AppVariant.corporate && state.uploadAuthBlocked) || state.snapshot == null ||
             (!state.autonomousEnabled && state.snapshot?.active != false)) return
         val clock = AndroidAgentClock(context) { AgentRuntime.currentBootId(context) }
         val diagnostics = EncryptedDiagnosticJournal(
@@ -142,7 +143,8 @@ class PendingUploadJobService : JobService() {
                 HttpsEnrollmentTransport(SYNTHETIC_STAGING_BASE_URL))
             val http = PopHttpClient(SYNTHETIC_STAGING_BASE_URL, session,
                 AndroidKeys.existingSigningKey(AgentRuntime.SIGNING_ALIAS, keyId), clock)
-            val policy = PolicyEngine(identity, clock, store) {
+            val policy = PolicyEngine(identity, clock, store, AppVariant.corporatePolicyVerifier,
+                AppVariant.corporateRevocationFloor) {
                 android.icu.util.TimeZone.getTZDataVersion()
             }
             val before = clock.read()
@@ -150,9 +152,13 @@ class PendingUploadJobService : JobService() {
             val incoming = AppVariant.checked(PopConfigTransport(http)).fetch(identity)
             if (stopped.get() || AgentRuntime.isRunning()) return
             val latest = store.read()
-            if (latest.uploadAuthBlocked ||
+            if ((!AppVariant.corporate && latest.uploadAuthBlocked) ||
                 (!latest.autonomousEnabled && latest.snapshot?.active != false)) return
             val snapshot = policy.acceptFetched(incoming, before, clock.read())
+            if (store.readMetadata().uploadAuthBlocked) {
+                store.updateMetadata { it.uploadAuthBlocked = false }
+                if (store.read().hasUploadWork(identity)) SyncJobs.enqueuePending(context, 300_000L)
+            }
             diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.POLICY_RECEIVED,
                 System.currentTimeMillis(), assignmentVersion = snapshot.assignmentVersion,
                 policyRevision = snapshot.policy?.revision))

@@ -1,5 +1,15 @@
 # Diseño de arquitectura (propuesto)
 
+## Adenda W2-R1: dominios y recuperación
+
+La identidad de dispositivo/instalación y tenant se verifica antes de usar una autorización. La autoridad de captura Corporate es una política firmada por el backend y persistida con su contenido original y firma; no deriva del token API, conexión, estado del GPS ni una bandera local de flavor. El vínculo MDM se constata al emitir la política. La sesión API y TLS solo habilitan transmisión. Personal aplica la política offline/jornada existente. `/v3/device/config` agrega prueba RS256 a la respuesta de esquema 2; `/v2/device/config` conserva la forma estricta previa. La clave privada se configura fuera del repositorio y la clave pública se fija en el build Corporate. Sin ambas no se habilita continuidad persistente.
+
+El checkpoint principal y `checkpoint.bak` cifrado se escriben y verifican antes de conmutar el manifiesto; la recuperación autentica el respaldo y después reproduce el diario. La revocación firmada crea primero un marcador independiente en AndroidKeyStore y luego se persiste en el diario antes de cancelar captura; nunca purga pendientes. El marcador impide reactivar una autorización con versión anterior o igual mediante rollback de archivos. La protección completa contra rollback de políticas no revocatorias y la recuperación de una actualización de política posterior al último checkpoint requieren un piso monotónico/backup adicional; permanecen como gate antes de release. Una actualización interrumpida conserva la autoridad confirmada anterior o falla cerrado.
+
+La ingesta usa la entrega histórica inmutable, revisión y secuencia asociadas a cada evidencia. El dispositivo registra localmente recepción/aplicación y el servidor registra emisión; un ACK de aplicación independiente aún está pendiente. Una entrega de revocación Corporate firmada bloquea la ingesta bajo anclas anteriores de evidencia fechada desde esa emisión; evidencia anterior conserva su evaluación histórica. Los eventos desconocidos durante desconexión requieren conciliación auditada. Los rechazados no generan ACK que borre la cola. El worker comercial sigue separado de autorización de captura y no se activa en operación.
+
+El checkpoint de W2-R1 se escribe como flujo AES-GCM autenticado, con metadatos y registros procesados uno a uno. La verificación completa antecede al cambio atómico de manifiesto; los formatos W2 existentes se leen para migración sin alterar IDs, payloads ni timestamps. La reserva de espacio y los dos límites de cuota se comprueban durante escritura.
+
 ## Componentes
 
 ```mermaid
