@@ -3,7 +3,7 @@ import { AdminUserAdministrationService } from './admin-auth/user-administration
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { checkReadiness } from './db/migration-manager.js';
-import { createPool } from './db/pool.js';
+import { createApiPool } from './db/pool.js';
 import { gateAllowsTraffic } from './db/restore-gate.js';
 import { DeviceRepository } from './device-identity/repository.js';
 import { EnrollmentService } from './device-identity/enrollment.js';
@@ -39,7 +39,7 @@ async function main(): Promise<void> {
   const config = loadConfig(process.env);
   const gatePath = process.env.GEOPS_SECURITY_GATE_PATH;
   if (!gatePath) throw new Error('External restore gate is required');
-  const pool = createPool(config.databaseUrl);
+  const pool = createApiPool(config.databaseUrl);
   const restoreGate = () => gateAllowsTraffic(pool, gatePath);
   const auth = new AdminAuthService(pool, {
     sessionKey: config.adminSessionKey,

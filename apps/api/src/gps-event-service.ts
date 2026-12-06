@@ -1,6 +1,7 @@
 import { createCipheriv, randomBytes, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { appendAudit } from './audit/index.js';
+import { guardClient } from './db/client-guard.js';
 import { resolveGpsDeviceScope } from './gps-device-scope.js';
 import type { DevicePrincipal } from './device-identity/session.js';
 import { ApiError } from './errors.js';
@@ -74,6 +75,12 @@ interface PositionContext {
   offline?: boolean;
   lockedSession?: Effective | undefined;
   bootClocks?: Map<string, OfflineBootClock> | undefined;
+  priorPositions?: Map<string, PositionHistory> | undefined;
+}
+interface PositionHistory {
+  event_id: string;
+  payload_digest: Buffer | null;
+  transition: string | null;
 }
 interface Receipt {
   payload_digest: Buffer;
@@ -488,6 +495,8 @@ export class GpsEventService {
     if (batch.device_id !== principal.deviceId)
       throw new ApiError(403, 'device_mismatch', 'Forbidden', true);
     const db = await this.pool.connect();
+    const release = guardClient(db);
+    let discard = false;
     try {
       await db.query('BEGIN');
       const scope = await this.scope(db, principal, batch.installation_id);
@@ -601,6 +610,28 @@ export class GpsEventService {
         lockedSession: sessions.length === 0 ? (current ?? undefined) : undefined,
         bootClocks: offline ? new Map() : undefined,
       };
+      if (positionContext.lockedSession && positions.length > 1) {
+        // The device and effective session remain locked throughout the transaction.
+        // Event IDs in a parsed mixed batch are unique, so inserts cannot change these results.
+        const history = await db.query<PositionHistory>(
+          `SELECT offered.event_id, p.payload_digest, history.type AS transition
+           FROM unnest($3::uuid[], $4::timestamptz[]) AS offered(event_id, captured_at)
+           LEFT JOIN position_event p ON p.device_id=$1 AND p.event_id=offered.event_id
+           LEFT JOIN LATERAL (
+             SELECT type FROM gps_session_event WHERE device_id=$1 AND session_id=$2
+               AND occurred_at<=offered.captured_at
+               AND type IN ('STARTED','INTERRUPTED','RESUMED','STOPPED')
+             ORDER BY occurred_at DESC,event_id DESC LIMIT 1
+           ) history ON p.event_id IS NULL`,
+          [
+            principal.deviceId,
+            positionContext.lockedSession.id,
+            positionIds,
+            positions.map((event) => event.captured_at),
+          ],
+        );
+        positionContext.priorPositions = new Map(history.rows.map((row) => [row.event_id, row]));
+      }
       for (const event of positions) {
         const isDuplicate = await this.positionEvent(
           db,
@@ -660,10 +691,12 @@ export class GpsEventService {
         processing: 'complete',
       };
     } catch (error) {
-      await db.query('ROLLBACK');
+      await db.query('ROLLBACK').catch(() => {
+        discard = true;
+      });
       throw error;
     } finally {
-      db.release();
+      release(discard);
     }
   }
 
@@ -676,6 +709,8 @@ export class GpsEventService {
     if (batch.device_id !== principal.deviceId)
       throw new ApiError(403, 'device_mismatch', 'Forbidden', true);
     const db = await this.pool.connect();
+    const release = guardClient(db);
+    let discard = false;
     try {
       await db.query('BEGIN');
       const scope = await this.scope(db, principal, batch.installation_id);
@@ -846,10 +881,12 @@ export class GpsEventService {
         processing: 'complete',
       };
     } catch (error) {
-      await db.query('ROLLBACK');
+      await db.query('ROLLBACK').catch(() => {
+        discard = true;
+      });
       throw error;
     } finally {
-      db.release();
+      release(discard);
     }
   }
 
@@ -1148,15 +1185,20 @@ export class GpsEventService {
     scope: Scope,
     event: PositionEvent,
     anchors: Map<string, Anchor>,
-    { offline = false, lockedSession, bootClocks }: PositionContext = {},
+    { offline = false, lockedSession, bootClocks, priorPositions }: PositionContext = {},
   ): Promise<boolean> {
     const hash = digest(event);
-    const previous = await db.query<{ payload_digest: Buffer }>(
-      'SELECT payload_digest FROM position_event WHERE device_id=$1 AND event_id=$2',
-      [deviceId, event.event_id],
-    );
-    if (previous.rows[0]) {
-      if (!previous.rows[0].payload_digest.equals(hash)) conflict();
+    const history = priorPositions?.get(event.event_id);
+    const previous = history
+      ? history.payload_digest
+      : (
+          await db.query<{ payload_digest: Buffer }>(
+            'SELECT payload_digest FROM position_event WHERE device_id=$1 AND event_id=$2',
+            [deviceId, event.event_id],
+          )
+        ).rows[0]?.payload_digest;
+    if (previous) {
+      if (!previous.equals(hash)) conflict();
       return true;
     }
     const effective =
@@ -1203,13 +1245,17 @@ export class GpsEventService {
           effective.scheduled_session_id,
         );
     if (!window || window.id !== effective.scheduled_session_id) invalid(event.event_id);
-    const last = await db.query<{ type: string }>(
-      `SELECT type FROM gps_session_event WHERE device_id=$1 AND session_id=$2
+    const transition = history
+      ? history.transition
+      : (
+          await db.query<{ type: string }>(
+            `SELECT type FROM gps_session_event WHERE device_id=$1 AND session_id=$2
        AND occurred_at<=$3 AND type IN ('STARTED','INTERRUPTED','RESUMED','STOPPED')
        ORDER BY occurred_at DESC,event_id DESC LIMIT 1`,
-      [deviceId, effective.id, event.captured_at],
-    );
-    if (!['STARTED', 'RESUMED'].includes(last.rows[0]?.type ?? '')) invalid(event.event_id);
+            [deviceId, effective.id, event.captured_at],
+          )
+        ).rows[0]?.type;
+    if (!['STARTED', 'RESUMED'].includes(transition ?? '')) invalid(event.event_id);
     await db.query(
       `INSERT INTO position_event(device_id,event_id,session_id,assignment_version,
        captured_at,capture_anchor_id,boot_id,anchor_elapsed_realtime_ms,elapsed_realtime_ms,
