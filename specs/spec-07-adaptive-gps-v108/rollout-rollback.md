@@ -1,0 +1,5 @@
+# Promoción y recuperación futura
+
+W0 no despliega. Antes de W8: aprobar firma/versionCode, piloto 48 h, reversión ensayada y conciliación de pendientes; fijar cohorte pequeña de ManageEngine, ventanas y umbrales de alerta. Monitorear callbacks, fixes válidos, cola más antigua, ACK, heartbeat, estado de comunicación, batería, pool/HTTP 500 y evaluación SPEC-06. Pausar distribución si hay pérdida de cola, clave inaccesible, captura ausente, duplicación, visitas erróneas o degradación grave.
+
+Rollback de servidor/API se ensaya con compatibilidad hacia eventos de APK nueva y anterior. Downgrade de APK solo si Android/ManageEngine permiten versionCode y el esquema local nuevo es legible; en caso contrario mantener versión nueva aislada y recuperar desde archivo cifrado verificado mediante procedimiento aprobado. Nunca desinstalar para recuperar. Un ACK ya persistido se reconcilia por ID; no reescribir hora de captura. Documentar responsable, snapshots, pasos de detención y criterio de reanudación antes de producción.

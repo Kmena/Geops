@@ -1,0 +1,15 @@
+# Plan por waves
+
+| Wave | Entrega | Gate de salida |
+|---|---|---|
+| W0 | auditoría, arquitectura, contratos, trazabilidad, actualización/campo | commit documental y decisiones abiertas visibles |
+| W1 | motores de captura/persistencia/transmisión separados; integrar fixes GPS divergentes | cola intacta y captura sin red |
+| W2 | movimiento >50 m, referencia persistente, calidad y permanencia original | equivalencia de evidencia SPEC-06 |
+| W3 | sync 600 s, recuperación red/GPS, lotes, fase/jitter/backoff | ACK parcial y backlog sin duplicar |
+| W4 | heartbeat 600 s, API/estados/Web y compatibilidad comercial | estados/frescura separados y contratos aprobados |
+| W5 | watchdog y proveedor alterno, cooldown/diagnóstico | huecos y recuperación calibrados Moto G06 |
+| W6 | migración, actualización in-place, capacidad, rendimiento, seguridad, CI | identidad/claves/pendientes íntegros, API y PostGIS reales |
+| W7 | candidata v1.0.8 firmada, piloto ManageEngine, 48 h física | evidencia integral y autorización específica |
+| W8 | revisión, aprobación explícita, promoción/monitoreo y recuperación | gate operativo firmado |
+
+W1 comienza solo con nueva autorización. Ningún cambio en main ni promoción SPEC-06 desde esta rama.

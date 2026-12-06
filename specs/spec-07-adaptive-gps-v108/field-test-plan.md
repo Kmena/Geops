@@ -1,0 +1,21 @@
+# Protocolo físico de 48 horas — Motorola Moto G06
+
+Ejecución futura en piloto autorizado por ManageEngine; W0 solo prepara protocolo. Registrar modelo/build Android, versión APK, package, versionCode, firma, política MDM, permisos, batería y hora fiable antes del inicio. Conservar identidad y datos; no desinstalar. Definir observador y cadena de custodia de exportes diagnósticos sin credenciales/coordenadas innecesarias.
+
+## Matriz temporal
+
+| Bloque | Condición | Evidencia mínima |
+|---|---|---|
+| Inicio | estacionario, pantalla encendida/apagada | solicitudes, callbacks y fixes válidos originales |
+| 0–8 h | inmóvil prolongado con Wi-Fi utilizable | permanencia, heartbeat, cola/ACK, batería |
+| 8–16 h | paseo a pie y vehículo | movimiento acumulado >50 m, geozona, saltos/precisión |
+| 16–24 h | Wi-Fi sin Internet/portal, después ausencia total de red | captura y persistencia independientes, cola creciente |
+| 24–32 h | GPS ausente con red presente; recuperación GPS | estados, watchdog, cooldown, primer fix nuevo, sync |
+| 32–40 h | red recuperada con backlog; cambio Wi-Fi/datos cuando posible | primer intento, lotes, ACK parciales, drenaje |
+| 40–48 h | pantalla apagada, reinicio autorizado, reposo y movimiento | continuidad tras reboot, referencia persistente, claves/identidad |
+
+Repetir variantes con dispositivo exclusivamente Wi-Fi. Acompañar con ensayos offline controlados de 10/30/60 min, 8/24/48 h y >48 h **solo si la autorización de política lo permite**; documentar explícitamente el límite offline de 12 h de la base y no confundirlo con expiración de cola.
+
+## Registro y aceptación
+
+Para cada minuto registrar solicitud, callback, fix válido/rechazado, hora de captura/recepción, precisión, movimiento/permanencia, persistencia, provider, red, heartbeat, disparo sync, intento, ACK, pendientes, CPU/RSS, batería y temperatura disponible. Correlacionar por IDs y reloj monotónico; conservar evidencia de huecos de 7–10 min y el estado Android/MDM sin concluir causa solo por ausencia de callback. Un bloque PASS exige trazabilidad captura→archivo→transmisión→ACK y ninguna pérdida/duplicado comercial. App abierta por sí sola no es PASS. Reportar intervalos sin evidencia como discontinuidad, sin acreditar permanencia. Comparar visitas estacionarias 15 min, entrada/salida de geozona <50 m y evidencia acumulada no consecutiva con SPEC-06.
