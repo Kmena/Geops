@@ -25,7 +25,7 @@ W6-R1 usó una batería acelerada y una prueba de 120 min con diez dispositivos 
 
 ## Matriz nominal de 25 dispositivos
 
-Cada fase ofreció 75 lotes firmados de cinco posiciones de referencia, con captura cada 60 s, sincronización cada 300 s, 650 sedes y tres supervisores concurrentes con sesiones separadas. Cada fase nominal de 15 min incluyó posiciones tardías y reenvíos. Las cuatro fases se ejecutaron sucesivamente. Los 500 del arnés GPS y los fallos del mapa se conservan en el denominador y en los percentiles de intentos. Se informa también el p95 hasta completar la entrega, con los reenvíos y recuperación. El p99 de ACK individual queda sin estimación en las fases de 75 lotes. [Fases y trazas](../../output/spec06-w6-r4/candidate-nominal.json) · [Continuidad de Windows](../../output/spec06-w6-r4/candidate-nominal-windows.json).
+Cada fase ofreció 75 lotes firmados y 375 posiciones, con cinco posiciones por lote típico. La captura se simuló cada 60 s y la sincronización cada 300 s, con 650 sedes y tres supervisores concurrentes con sesiones independientes. Cada fase nominal de 15 min incluyó posiciones tardías y reenvíos. Las cuatro fases se ejecutaron sucesivamente. Los 500 del arnés GPS y los fallos del mapa se conservan en el denominador y en los percentiles de intentos. Se informa también el p95 hasta completar la entrega, con los reenvíos y recuperación. El p99 de ACK individual queda sin estimación en las fases de 75 lotes. [Fases y trazas](../../output/spec06-w6-r4/candidate-nominal.json) · [Continuidad de Windows](../../output/spec06-w6-r4/candidate-nominal-windows.json).
 
 | Modo | Worker | ACK p50 / p95 (s) | Intentos p95, con fallos (s) | Entrega p95 (s) | Posiciones conciliadas | GPS 500 / timeout | Mapa 503 / total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -43,11 +43,31 @@ La matriz conciliada contiene **1.500 posiciones** distintas. En la fase sincron
 | Sincronizado | Apagado | 5,89 | 3,87 | 0,55 | 0,38 | 0,34 | 5 |
 | Sincronizado | Activo | 4,81 | 3,15 | 0,65 | 0,42 | 0,20 | 6 |
 
-Las conexiones observadas incluyen el observador y el worker cuando corresponde. La espera GPS refleja las adquisiciones acumuladas de PoP, cuota y transacción, además de la carga principal. La evidencia raw contiene CPU y memoria de API, worker y PostGIS, bytes, contadores PostgreSQL, esperas de lock, recursos y latencias cartográficas. El pool y la política fija de timeouts se mantuvieron. Las muestras de la matriz incluyen `WalSync` y `WALWrite`. La instrumentación de tiempos acumulados de I/O del servidor se habilitó para las fases posteriores. La comparación con R3 es de metodología y resultados de laboratorio con I/O variable, sin proyección de costo de AWS.
+Las conexiones observadas incluyen el observador y el worker cuando corresponde. La espera GPS refleja las adquisiciones acumuladas de PoP, cuota y transacción, además de la carga principal. Las trazas contienen CPU y memoria de API, worker y PostGIS, bytes, contadores PostgreSQL, esperas de lock, recursos y latencias cartográficas. El pool y la política fija de timeouts se mantuvieron. Las muestras de la matriz incluyen `WalSync` y `WALWrite`. La instrumentación de tiempos acumulados de I/O del servidor se habilitó para las fases posteriores. La comparación con R3 es de metodología y resultados de laboratorio con I/O variable, sin proyección de costo de AWS.
 
 Las cuatro rutas cartográficas instrumentadas de la matriz sumaron cero HTTP 500 y 76 HTTP 503 en 563 consultas. En sincronizado apagado, 61 de 141 respuestas fueron 503. Se clasificaron en 38 expiraciones de espera en pool, nueve expiraciones al establecer la conexión, ocho de lectura del driver y seis cancelaciones PostgreSQL. La disponibilidad sigue debajo del criterio. Las rutas administrativas adicionales de Chromium sí registraron HTTP 500. El p95 del recorrido sintético osciló entre 5,19 y 9,59 s, y el de visitas adicionales entre 3,85 y 7,52 s.
 
 El worker tuvo 25 evaluaciones completadas con los 600 s acreditados en distribuido y vació la cola posterior en 55,21 s. En sincronizado, escaneó todas las posiciones y conservó cinco trabajos pendientes tras la ventana de drenaje de 240,91 s, con 20 trabajos finalizados y 16 expiraciones transitorias del worker. No se detectó desaparición de trabajos en esa cohorte. El vaciado nominal sostenido sigue sin demostrarse bajo ráfagas. El p95 activo observado fue 16,8 % menor en distribuido y 13,5 % menor en sincronizado frente a sus fases apagadas. La contención de I/O y la secuencia del host impiden tomar esas diferencias como un efecto causal o como certificación del worker.
+
+## Ensayo continuo de 120 minutos
+
+Se observó una ventana con 25 dispositivos distribuidos, tres supervisores y worker de laboratorio activo. El registro verificó 7.200 s de carga y 7.258,44 s con drenaje, un mayor intervalo de muestreo de 38,16 s, cero suspensiones del host y devolución de su solicitud temporal de energía. PostGIS confirmó **3.000/3.000** posiciones sin duplicación indebida ni cambios de timestamp. Los 25 trabajos terminaron y los pendientes GPS y comerciales llegaron a cero. El drenaje tomó 55,81 s.
+
+| Métrica | Resultado |
+| --- | --- |
+| ACK p50 / p95 / p99 | 0,60 / 3,85 / 7,33 s |
+| Primer intento p50 / p95 / p99 | 0,60 / 4,01 / 10,68 s |
+| Todos los intentos GPS p95 / fallidos p95 | 4,36 / 19,04 s |
+| Oferta a entrega p95 / máximo | 6,20 / 84,46 s |
+| Tráfico | 0,42 posiciones/s, 0,083 lotes nuevos/s y 0,090 intentos GPS/s |
+| GPS y mapa | 45 GPS HTTP 500 y 56 HTTP 503 en 1.086 lecturas de mapa. Cero HTTP 500 en las cuatro rutas del generador cartográfico. |
+| Mapa HTTP 503 por causa | 30 por espera de pool, seis por establecimiento de conexión, cuatro por lectura del driver y 16 por cancelación PostgreSQL |
+| Pool, SQL y commit GPS p95 | 2,00 / 3,79 / 0,59 s |
+| Conexiones y espera | Seis conexiones observadas como máximo. Cinco activas, consulta activa más antigua de 19,70 s, transacción de 22,90 s y bloqueo de 1,20 s en muestras separadas. |
+| CPU y memoria | API y worker en promedio 1,46 % y 0,20 % de un núcleo. PostgreSQL promedió 2,64 % en las muestras dentro del presupuesto. Se preservaron ocho valores de Docker superiores al 100 % del núcleo asignado. RSS máxima API/worker de 118,7/74,0 MiB y memoria PostGIS de 159,3 MiB. |
+| PostgreSQL I/O y WAL | 56.587.048 bytes de WAL, 29,59 s de escritura WAL, 1.026,60 s acumulados de sincronización WAL en 6.964 operaciones, 59,48 s de escritura de relaciones, 98,22 s de su sincronización y 12.009.472 bytes de crecimiento de base. |
+
+Se verificaron duración, persistencia y drenaje. Los errores GPS y cartográficos y el ACK p95 impiden aprobar el criterio integral de estabilidad. [Ensayo continuo y muestras](../../output/spec06-w6-r4/candidate-soak.json) · [Continuidad de Windows](../../output/spec06-w6-r4/candidate-soak-windows.json).
 
 ## Rollback de imagen y recuperación
 

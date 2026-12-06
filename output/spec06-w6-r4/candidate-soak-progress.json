@@ -1,0 +1,9 @@
+{
+  "started_at": "2026-12-06T16:20:47.939Z",
+  "observed_seconds": 7200.2476645,
+  "planned_seconds": 7200,
+  "offered": 3000,
+  "acknowledged": 3000,
+  "http_failures": 45,
+  "map_failures": 56
+}
