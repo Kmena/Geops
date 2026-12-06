@@ -16,7 +16,9 @@ const workerBudget = { scanLimit: 100, jobLimit: 1 };
 const revision = process.env.GEOPS_W6_R3_REVISION || undefined;
 assert.ok(
   revision === undefined ||
-    ['baseline', 'candidate', 'candidate-soak', 'candidate-scale'].includes(revision),
+    ['baseline', 'candidate', 'candidate-admission', 'candidate-soak', 'candidate-scale'].includes(
+      revision,
+    ),
 );
 const directory = revision ? 'output/spec06-w6-r3' : 'output/spec06-w6-r2';
 const script = (name) => fileURLToPath(new URL(name, import.meta.url));
@@ -185,16 +187,17 @@ function percentiles(values) {
   };
 }
 
-function positions(row, start, first, count) {
+function positions(row, start, first, count, moving = false) {
   return Array.from({ length: count }, (_, index) => {
-    const offset = (first + index * captureSeconds) * 1000;
+    const seconds = first + index * captureSeconds;
+    const offset = seconds * 1000;
     return {
       event_id: randomUUID(),
       client_session_id: row.client_session,
       assignment_version: 1,
       captured_at: new Date(start.getTime() + offset).toISOString(),
       latitude: 19,
-      longitude: -114.999,
+      longitude: -114.999 + (moving ? ((seconds - 3600) / captureSeconds) * 0.0007 : 0),
       accuracy_m: 5,
       boot_id: row.boot,
       capture_anchor_id: row.anchor,
@@ -520,7 +523,10 @@ async function runPhase(context, plan) {
     const due = at + offer.due * 1000;
     await sleep(Math.max(0, due - performance.now()));
     const version = plan.scenario === 'smoke' && offer.row.i % 2 !== 0 ? 2 : 3;
-    const events = offer.captures.flatMap((capture) => positions(offer.row, start, capture, 1));
+    const moving = revision === 'candidate-scale' && offer.row.i % 2 === 1;
+    const events = offer.captures.flatMap((capture) =>
+      positions(offer.row, start, capture, 1, moving),
+    );
     const priorEvent = offer.overlap ? previousEvent.get(offer.row.device) : null;
     const repeated = priorEvent ? [priorEvent.event_id] : [];
     const packet = encode(offer.row, priorEvent ? [priorEvent, ...events] : events, version);
@@ -640,6 +646,7 @@ async function runPhase(context, plan) {
   );
   return {
     ...plan,
+    movement: revision === 'candidate-scale' ? 'stationary and moving' : 'stationary',
     phase_started_utc: phaseStart,
     wall_monotonic_delta_s: Math.abs(Date.now() - wall - (performance.now() - at)) / 1000,
     largest_resource_gap_s: Math.max(

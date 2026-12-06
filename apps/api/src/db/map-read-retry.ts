@@ -7,11 +7,21 @@ function poolWaitExpired(error: unknown): boolean {
   return error instanceof Error && error.message === 'timeout exceeded when trying to connect';
 }
 
+function queryReadExpired(error: unknown): boolean {
+  return error instanceof Error && error.message === 'Query read timeout';
+}
+
+function mapBusy(reply: FastifyReply): never {
+  reply.header('Retry-After', '1');
+  throw new ApiError(503, 'map_read_busy', 'Map temporarily unavailable');
+}
+
 /** Retry only map GETs, and only when pg-pool could not provide a connection. */
 export async function retryMapRead<T>(reply: FastifyReply, read: () => Promise<T>): Promise<T> {
   try {
     return await read();
   } catch (error) {
+    if (queryReadExpired(error)) mapBusy(reply);
     if (!poolWaitExpired(error) || reply.raw.destroyed) throw error;
   }
 
@@ -20,9 +30,8 @@ export async function retryMapRead<T>(reply: FastifyReply, read: () => Promise<T
     try {
       return await read();
     } catch (error) {
-      if (!poolWaitExpired(error)) throw error;
+      if (!poolWaitExpired(error) && !queryReadExpired(error)) throw error;
     }
   }
-  reply.header('Retry-After', '1');
-  throw new ApiError(503, 'map_read_busy', 'Map temporarily unavailable');
+  return mapBusy(reply);
 }

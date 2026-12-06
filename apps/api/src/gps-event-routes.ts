@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { requireAdmin } from './admin-auth/routes.js';
 import type { AdminAuthService } from './admin-auth/service.js';
 import { retryMapRead } from './db/map-read-retry.js';
@@ -14,6 +14,8 @@ import {
 import { GpsRateLimited, type GpsEventService } from './gps-event-service.js';
 
 type Query = { cursor?: string; limit?: string; from?: string; to?: string; session_id?: string };
+const maxConcurrentMixedRequests = 4;
+const maxWaitingMixedRequests = 64;
 const single = (value: string | string[] | undefined): string | undefined =>
   typeof value === 'string' ? value : undefined;
 function page(query: Query, allowed: string[]): { cursor?: string; limit: number } {
@@ -29,13 +31,38 @@ export function registerGpsEventRoutes(
   sessions: DeviceSessionService,
   events: GpsEventService,
 ): void {
-  app.post('/v2/device/gps/batches', { bodyLimit: 256 * 1024 }, async (request, reply) => {
-    const principal = await sessions.verifyRequest(request, exactBody(request));
+  // Bound mixed requests before their PoP, quota and persistence database work.
+  // Four permits leave room in the default five-connection pool for other reads.
+  const pendingMixed: Array<() => void> = [];
+  let activeMixed = 0;
+  async function handleMixed(request: FastifyRequest, reply: FastifyReply, version: 2 | 3) {
+    if (activeMixed >= maxConcurrentMixedRequests) {
+      if (pendingMixed.length >= maxWaitingMixedRequests) {
+        reply.header('Retry-After', '2');
+        throw new ApiError(429, 'gps_ingest_busy', 'GPS ingestion temporarily busy', true);
+      }
+      await new Promise<void>((resolve) => pendingMixed.push(resolve));
+    } else {
+      activeMixed++;
+    }
     try {
-      // Shares the existing per-device session quota until a separately reviewed limit is needed.
+      if (reply.raw.destroyed) return;
+      const raw = exactBody(request);
+      const principal = await sessions.verifyRequest(request, raw);
+      // Mixed protocols retain the existing per-device session quota.
       await events.checkQuota(principal.deviceId, 'SESSION');
-      const batch = parseGpsV2Batch(request.body, exactBody(request).length);
-      const result = await events.ingestMixed(principal, batch, request.id);
+      const result =
+        version === 3
+          ? await events.ingestOffline(
+              principal,
+              parseGpsV3Batch(request.body, raw.length),
+              request.id,
+            )
+          : await events.ingestMixed(
+              principal,
+              parseGpsV2Batch(request.body, raw.length),
+              request.id,
+            );
       reply.code('pending_event_ids' in result ? 202 : 200);
       return result;
     } catch (error) {
@@ -49,29 +76,18 @@ export function registerGpsEventRoutes(
         };
       }
       throw error;
+    } finally {
+      const next = pendingMixed.shift();
+      if (next) next();
+      else activeMixed--;
     }
-  });
-  app.post('/v3/device/gps/batches', { bodyLimit: 256 * 1024 }, async (request, reply) => {
-    const principal = await sessions.verifyRequest(request, exactBody(request));
-    try {
-      await events.checkQuota(principal.deviceId, 'SESSION');
-      const batch = parseGpsV3Batch(request.body, exactBody(request).length);
-      const result = await events.ingestOffline(principal, batch, request.id);
-      reply.code('pending_event_ids' in result ? 202 : 200);
-      return result;
-    } catch (error) {
-      if (error instanceof GpsRateLimited) reply.header('Retry-After', error.retryAfter);
-      if (error instanceof GpsValidationError) {
-        reply.code(422);
-        return {
-          code: error.code,
-          correlation_id: request.id,
-          invalid_event_ids: error.invalidIds,
-        };
-      }
-      throw error;
-    }
-  });
+  }
+  app.post('/v2/device/gps/batches', { bodyLimit: 256 * 1024 }, (request, reply) =>
+    handleMixed(request, reply, 2),
+  );
+  app.post('/v3/device/gps/batches', { bodyLimit: 256 * 1024 }, (request, reply) =>
+    handleMixed(request, reply, 3),
+  );
   app.post(
     '/v1/device/gps-session-events/batches',
     { bodyLimit: 128 * 1024 },
