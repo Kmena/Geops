@@ -1,0 +1,92 @@
+[
+  {
+    "summary": [
+      "client catalog integration: 83 checks passed"
+    ],
+    "exit": 0,
+    "test": "client-catalog.integration.mjs"
+  },
+  {
+    "summary": [
+      "route catalog integration: 76 checks passed"
+    ],
+    "exit": 0,
+    "test": "route-catalog.integration.mjs"
+  },
+  {
+    "summary": [
+      "visit schedule integration: 70 checks passed"
+    ],
+    "exit": 0,
+    "test": "visit-schedule.integration.mjs"
+  },
+  {
+    "summary": [
+      "SPEC-03 Wave 4A integration: 41 checks passed (synthetic PostGIS)"
+    ],
+    "exit": 0,
+    "test": "visit-evaluation.integration.mjs"
+  },
+  {
+    "summary": [
+      "Wave 4B agent/device and persisted-GPS integration: 62 checks passed"
+    ],
+    "exit": 0,
+    "test": "agent-device-links.integration.mjs"
+  },
+  {
+    "summary": [
+      "SPEC-03 Wave 5 performance: 1d: 38 visits, p95 211ms; 7d: 197 visits, p95 197ms; 31d: 799 visits, p95 248ms",
+      "SPEC-03 Wave 5 dashboard integration: 76 checks passed"
+    ],
+    "exit": 0,
+    "test": "compliance-dashboard.integration.mjs"
+  },
+  {
+    "summary": [
+      "SPEC-06 W5 worker: 18 checks passed (synthetic PostGIS)"
+    ],
+    "exit": 0,
+    "test": "spec06-w5-worker.integration.mjs"
+  },
+  {
+    "summary": [
+      "GPS policy integration PASS: 48 assertions; disposable DB geops_verify_20261206091022"
+    ],
+    "exit": 0,
+    "test": "gps-policy.integration.mjs"
+  },
+  {
+    "summary": [
+      "GPS health integration PASS: 37 assertions; disposable DB geops_verify_20261206091022"
+    ],
+    "exit": 0,
+    "test": "gps-health.integration.mjs"
+  },
+  {
+    "summary": [
+      "gps-mixed integration PASS: 72 assertions"
+    ],
+    "exit": 0,
+    "test": "gps-mixed.integration.mjs"
+  },
+  {
+    "summary": [
+      "gps-operations integration PASS: 72 assertions"
+    ],
+    "exit": 0,
+    "test": "gps-operations.integration.mjs"
+  },
+  {
+    "summary": [],
+    "exit": 0,
+    "test": "mdm-managed-enrollment.integration.mjs"
+  },
+  {
+    "summary": [
+      "device-diagnostics integration PASS: 26 assertions"
+    ],
+    "exit": 0,
+    "test": "device-diagnostics.integration.mjs"
+  }
+]

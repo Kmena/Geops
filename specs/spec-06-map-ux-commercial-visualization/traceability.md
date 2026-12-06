@@ -76,3 +76,14 @@ W5 aporta nueva evidencia a W3 y W4, pero sus criterios de medición integral y 
 | W6-A, G01–G04 | Ledger 0044, respaldo y restauración, controles de identidad y rollback de la transacción interrumpida. | Un cambio de imagen compatible todavía requiere ensayo del paquete correspondiente. |
 | W6-B/C/E y T12/T13 | Comparación de ACK por escala, carga mixta, métricas y ensayos de fallos. | La decisión de rendimiento y estabilidad queda en el [informe W6](w6-lab-report.md). |
 | W6-F / H01–H04 | Evidencias vinculadas al código de laboratorio. | Promoción requiere cumplir gates y autorización posterior de W7. |
+
+## Trazabilidad W6-R4
+
+| Requisito | Evidencia |
+| --- | --- |
+| R4-A/B · HTTP 500 y 503 | [Clasificación histórica por ruta, diagnóstico reproducido y correcciones](w6-r4-http-audit.md). La lectura de catálogo prueba recuperación ante adquisición y cancelación PostgreSQL. |
+| R4-C/D/E · Admisión, GPS y PostgreSQL | [Comparación de pool compartido y 3+2](w6-r4-http-audit.md#ensayo-con-las-mismas-cinco-conexiones). [Operaciones por lote y durabilidad](w6-r4-lab-report.md#cambios-de-rendimiento). |
+| R4-F · Reenvío de 375 posiciones | [Conciliación por ID, timestamp y recibo](w6-r4-lab-report.md#conciliación-de-375-posiciones). |
+| R4-G/H/I/J · Capacidad, ráfagas y worker | [Informe de capacidad y decisiones de promoción](w6-r4-lab-report.md). La calibración física conserva el estado `PENDING_FIELD`. |
+| R4-K · Validación visual | [API real, Chromium y registros de carga por ráfaga](../../output/playwright/spec06-w6-r4/results.json). |
+| R4-L · Estabilidad, recuperación y rollback | [Evidencia del ciclo de imágenes](w6-r4-lab-report.md#rollback-de-imagen-y-recuperación). [Regresiones que conservan los contratos](w6-r4-lab-report.md#regresiones). |

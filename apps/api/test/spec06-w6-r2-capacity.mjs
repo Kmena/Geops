@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { requestProofBytes } from '@geops/api-contracts';
 import { CommercialExtraWorker } from '../src/commercial-extra-worker.ts';
 import { createPool } from '../src/db/pool.ts';
+import { assessSoakCoverage } from './spec06-w6-soak-coverage.mjs';
 
 const exec = promisify(execFile);
 const captureSeconds = 60;
@@ -111,29 +112,26 @@ function usage(pool) {
   };
 }
 
+export function kindOf(error) {
+  if (error.message === 'timeout exceeded when trying to connect') return 'pool_acquire_timeout';
+  if (error.message === 'Connection terminated due to connection timeout')
+    return 'pool_connection_timeout';
+  if (error.message === 'Query read timeout') return 'query_read_timeout';
+  if (error.code === '57014' && error.message === 'canceling statement due to statement timeout') {
+    return 'postgres_statement_timeout';
+  }
+  if (typeof error.code === 'string' && /^[a-zA-Z0-9_]{1,64}$/.test(error.code)) return error.code;
+  if (
+    error.message.startsWith('Connection terminated') ||
+    error.message === 'Client has encountered a connection error and is not queryable'
+  ) {
+    return 'connection_lost';
+  }
+  return 'unclassified';
+}
+
 export async function serveCapacity(app, pool, persistence, ingestPool) {
   const errors = [];
-  function kindOf(error) {
-    if (error.message === 'timeout exceeded when trying to connect') return 'pool_acquire_timeout';
-    if (error.message === 'Connection terminated due to connection timeout')
-      return 'pool_connection_timeout';
-    if (error.message === 'Query read timeout') return 'query_read_timeout';
-    if (
-      error.code === '57014' &&
-      error.message === 'canceling statement due to statement timeout'
-    ) {
-      return 'postgres_statement_timeout';
-    }
-    if (typeof error.code === 'string' && /^[a-zA-Z0-9_]{1,64}$/.test(error.code))
-      return error.code;
-    if (
-      error.message.startsWith('Connection terminated') ||
-      error.message === 'Client has encountered a connection error and is not queryable'
-    ) {
-      return 'connection_lost';
-    }
-    return 'unclassified';
-  }
   if (revision || r4Run) {
     app.addHook('onError', (request, _reply, error, done) => {
       const kind = kindOf(error);
@@ -716,6 +714,7 @@ async function runPhase(context, plan) {
   const at = performance.now();
   const wall = Date.now();
   const phaseStart = new Date(wall).toISOString();
+  let nextCheckpoint = 0;
   const sample = async () => {
     const [db, apiSample, workerSample, docker] = await Promise.all([
       sampleDatabase(),
@@ -750,6 +749,28 @@ async function runPhase(context, plan) {
       active_pg_waits: db.active_pg_waits,
       queue: db.queue,
     });
+    const seconds = resources.at(-1).seconds;
+    if (r4Run && plan.scenario === 'stability' && seconds >= nextCheckpoint) {
+      nextCheckpoint += 300;
+      const path = `${directory}/${r4Run}-progress.json`;
+      await writeFile(
+        `${path}.tmp`,
+        JSON.stringify(
+          {
+            started_at: phaseStart,
+            observed_seconds: seconds,
+            planned_seconds: plan.seconds,
+            offered: offeredEvents.length,
+            acknowledged: expected.length,
+            http_failures: attempts.filter((attempt) => attempt.status !== 200).length,
+            map_failures: maps.filter((entry) => entry.status !== 200).length,
+          },
+          null,
+          2,
+        ),
+      );
+      await rename(`${path}.tmp`, path);
+    }
   };
   let samplePromise;
   const drainLimit =
@@ -947,6 +968,14 @@ async function runPhase(context, plan) {
   const initial = resources[0];
   const last = resources.at(-1);
   const elapsed = last.seconds - initial.seconds;
+  const coverage =
+    plan.scenario === 'stability'
+      ? assessSoakCoverage(
+          plan.seconds,
+          last.seconds,
+          resources.map((sample) => ({ elapsed_s: sample.seconds })),
+        )
+      : undefined;
   const cores = (key) => {
     const first = initial[key]?.cpu;
     const end = last[key]?.cpu;
@@ -966,6 +995,7 @@ async function runPhase(context, plan) {
     ...plan,
     movement: revision === 'candidate-scale' ? 'stationary and moving' : 'stationary',
     phase_started_utc: phaseStart,
+    ...(coverage ? { continuous_observation: coverage } : {}),
     wall_monotonic_delta_s: Math.abs(Date.now() - wall - (performance.now() - at)) / 1000,
     largest_resource_gap_s: Math.max(
       initial.seconds,

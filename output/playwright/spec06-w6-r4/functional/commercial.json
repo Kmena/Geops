@@ -1,0 +1,15 @@
+{
+  "result": "PASS",
+  "checks": 15,
+  "captures": 14,
+  "source": "REAL_API_POSTGIS",
+  "tiles": {
+    "requests": 73,
+    "responses": 64,
+    "failed": 9,
+    "firstFailure": {
+      "url": "https://tile.openstreetmap.org/14/4091/7490.png",
+      "error": "net::ERR_ABORTED"
+    }
+  }
+}

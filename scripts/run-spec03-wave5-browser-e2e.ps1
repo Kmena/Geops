@@ -1,7 +1,8 @@
 # SPEC-03 Waves 1-3 and 5 browser verification on synthetic PostGIS.
 # Everything runs on loopback and uses a temporary, synthetic database inside a volume-free container.
 param([switch]$OnlyR1, [switch]$OnlyR2, [switch]$WithW5, [switch]$WithW6, [switch]$WithW6R1,
-  [switch]$W6R3Evidence, [switch]$W6R4Evidence)
+  [switch]$W6R3Evidence, [switch]$W6R4Evidence, [switch]$W6R4Functional,
+  [switch]$W6R4CoalesceAuth)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec03-e2e-$PID"
@@ -25,9 +26,10 @@ $containerStarted = $false
 $browserStarted = $false
 $cliLocationPushed = $false
 $loadProcess = $null
-$r4Evidence = Join-Path $root 'output/playwright/spec06-w6-r4'
+$r4RelativeEvidence = if ($W6R4Functional) { 'output/playwright/spec06-w6-r4/functional' } elseif ($W6R4CoalesceAuth) { 'output/playwright/spec06-w6-r4/coalesced-auth' } else { 'output/playwright/spec06-w6-r4' }
+$r4Evidence = Join-Path $root $r4RelativeEvidence
 $r4Environment = @{}
-foreach ($name in @('GEOPS_W6_R4_RUN','GEOPS_W6_R4_VISUAL_DIR','GEOPS_W6_R2','GEOPS_COMMERCIAL_AUTO_EVALUATION')) {
+foreach ($name in @('GEOPS_W6_R4_RUN','GEOPS_W6_R4_VISUAL_DIR','GEOPS_W6_R4_COALESCE_AUTH','GEOPS_W6_R2','GEOPS_COMMERCIAL_AUTO_EVALUATION')) {
   $r4Environment[$name] = [Environment]::GetEnvironmentVariable($name,'Process')
 }
 
@@ -56,16 +58,30 @@ function Wait-Endpoint([string]$url, [System.Diagnostics.Process]$process) {
   throw "Local server did not become ready: $url"
 }
 
+function Invoke-R4FunctionalSuite([string]$source, [string]$previousEvidence, [string]$name) {
+  $run = Join-Path $cliDirectory "$name.js"
+  $code = (Get-Content -Raw -LiteralPath $source).Replace($previousEvidence, $r4RelativeEvidence)
+  "async (page) => { await page.context().clearCookies(); return ($code)(page); }" | Set-Content -LiteralPath $run
+  $output = & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" --raw run-code --filename $run
+  if ($LASTEXITCODE -ne 0) { throw "W6-R4 $name browser scenario failed: $output" }
+  $result = ($output | Out-String).Trim() | ConvertFrom-Json
+  $result | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $r4Evidence "$name.json")
+  if ($result.result -ne 'PASS') { throw "Unexpected W6-R4 $name browser result: $output" }
+  Write-Output "W6-R4 Chromium $name passed."
+}
+
 Push-Location -LiteralPath $root
 try {
   if ($WithW6 -and (-not $OnlyR2 -or $WithW5)) { throw 'Use -OnlyR2 -WithW6 for the W6 browser matrix.' }
   if ($WithW6R1 -and (-not $OnlyR2 -or $WithW5 -or $WithW6 -or $OnlyR1)) { throw 'Use -OnlyR2 -WithW6R1 for the W6-R1 map checks.' }
   if ($W6R3Evidence -and -not $WithW6R1) { throw 'W6R3Evidence requires WithW6R1.' }
-  if ($W6R4Evidence -and (-not $WithW6R1 -or $W6R3Evidence)) { throw 'W6R4Evidence requires WithW6R1.' }
+  if ($W6R4Evidence -and ($W6R3Evidence -or (-not $WithW6R1 -and -not ($OnlyR2 -and $W6R4Functional)))) { throw 'Choose an R4 visual scenario.' }
+  if ($W6R4Functional -and -not $W6R4Evidence) { throw 'W6R4Functional requires W6R4Evidence.' }
+  if ($W6R4CoalesceAuth -and (-not $W6R4Evidence -or $W6R4Functional)) { throw 'W6R4CoalesceAuth requires the R4 workload.' }
   foreach ($port in @(3500, 3501)) { Assert-PortFree $port }
   & docker image inspect 'postgis/postgis:18-3.6' *> $null
   if ($LASTEXITCODE -ne 0) { throw 'The PostGIS image is not cached locally.' }
-  $startup = if ($WithW6 -or $WithW6R1) { @('-e', 'PGCTLTIMEOUT=300') } else { @() }
+  $startup = if ($WithW6 -or $WithW6R1 -or $W6R4Evidence) { @('-e', 'PGCTLTIMEOUT=300') } else { @() }
   if ($W6R4Evidence) { $startup += @('--cpus', '1', '--memory', '1g') }
   & docker run --rm --name $container -e POSTGRES_PASSWORD=synthetic-only @startup -p '127.0.0.1::5432' -d 'postgis/postgis:18-3.6' | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Could not start disposable PostGIS.' }
@@ -80,7 +96,7 @@ try {
   }
   if (-not $databaseUrl) { throw 'Could not resolve disposable PostGIS loopback port.' }
   $ready = $false
-  $readyAttempts = if ($WithW6 -or $WithW6R1) { 600 } else { 360 }
+  $readyAttempts = if ($WithW6 -or $WithW6R1 -or $W6R4Evidence) { 600 } else { 360 }
   for ($attempt = 0; $attempt -lt $readyAttempts; $attempt++) {
     & docker exec $container pg_isready -h 127.0.0.1 -U postgres *> $null
     if ($LASTEXITCODE -eq 0) { $ready = $true; break }
@@ -121,10 +137,16 @@ try {
   if ($W6R4Evidence) {
     $env:GEOPS_W6_R4_RUN = 'visual'
     $env:GEOPS_W6_R4_VISUAL_DIR = $cliDirectory
+    $env:GEOPS_W6_R4_COALESCE_AUTH = if ($W6R4CoalesceAuth) { '1' } else { '0' }
     $env:GEOPS_W6_R2 = '1'
     $env:GEOPS_COMMERCIAL_AUTO_EVALUATION = 'lab'
   }
-  $apiProcess = Start-Process -FilePath $node -ArgumentList @('--import', 'tsx', 'apps/api/test/client-catalog-browser-server.mjs') -WorkingDirectory $root -WindowStyle Hidden -PassThru
+  $apiArgs = @{}
+  if ($W6R4Evidence) {
+    New-Item -ItemType Directory -Force -Path $r4Evidence | Out-Null
+    $apiArgs.RedirectStandardError = Join-Path $r4Evidence 'api-errors.log'
+  }
+  $apiProcess = Start-Process @apiArgs -FilePath $node -ArgumentList @('--import', 'tsx', 'apps/api/test/client-catalog-browser-server.mjs') -WorkingDirectory $root -WindowStyle Hidden -PassThru
   Wait-Endpoint 'http://127.0.0.1:3500/health/live' $apiProcess
   $vite = Join-Path $root 'node_modules/vite/bin/vite.js'
   $webRoot = Join-Path $root 'apps/web'
@@ -189,18 +211,24 @@ try {
     } elseif ($WithW6R1) {
       $evidence = if ($W6R4Evidence) { $r4Evidence } else { Join-Path $root $(if ($W6R3Evidence) { 'output/playwright/spec06-w6-r3' } else { 'output/spec06-w6-r1/browser' }) }
       New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+      if ($W6R4Functional) {
+        # The W6-R1 scenario at the end revokes and reassigns fixtures shared with these reads.
+        Invoke-R4FunctionalSuite $spec06W5TestFile 'output/playwright/spec06-w5' 'long-track'
+      }
       $code = (Get-Content -Raw -LiteralPath $spec06W6R1TestFile).Replace('__W6_R1_OUTPUT__', (ConvertTo-Json -Compress $evidence))
       if ($W6R4Evidence) {
         $failureImage = ConvertTo-Json -Compress (Join-Path $evidence 'map-load-failure.png')
         $code = @"
 async (page) => {
+  await page.context().clearCookies();
   const run = ($code);
   const startedAt = new Date().toISOString();
   const serverErrors = [];
   page.on('response', (response) => {
     const url = new URL(response.url());
     if (url.origin === 'http://127.0.0.1:3501' && url.pathname.startsWith('/v1/admin/') && response.status() >= 500) {
-      serverErrors.push({ route: url.pathname, status: response.status(), at: new Date().toISOString() });
+      serverErrors.push({ route: url.pathname, id: response.headers()['x-request-id'],
+        status: response.status(), at: new Date().toISOString() });
     }
   });
   let result;
@@ -217,7 +245,7 @@ async (page) => {
       }
       $runFile = Join-Path $cliDirectory 'spec06-w6-r1-map.js'
       Set-Content -LiteralPath $runFile -Value $code
-      if ($W6R4Evidence) {
+      if ($W6R4Evidence -and -not $W6R4Functional) {
         $loadProcess = Start-Process -FilePath $node -ArgumentList @('--import', 'tsx', 'apps/api/test/spec06-w6-gps-load.mjs') -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardError (Join-Path $r4Evidence 'gps-load.log')
         $readyPath = Join-Path $cliDirectory 'load.ready'
         for ($attempt = 0; $attempt -lt 480 -and -not (Test-Path -LiteralPath $readyPath); $attempt++) {
@@ -233,15 +261,8 @@ async (page) => {
       ConvertTo-Json -Depth 10 -InputObject $result | Set-Content -LiteralPath (Join-Path $evidence 'results.json')
       if ($result.result -ne 'PASS') { throw "Unexpected W6-R1 browser result: $output" }
       Write-Output "W6-R1 Chromium: $($result.checks.Count) checks passed."
-      if ($W6R4Evidence) {
-        $longRun = Join-Path $cliDirectory 'spec06-w5-map.js'
-        (Get-Content -Raw -LiteralPath $spec06W5TestFile).Replace('output/playwright/spec06-w5', 'output/playwright/spec06-w6-r4') | Set-Content -LiteralPath $longRun
-        $longOutput = & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" --raw run-code --filename $longRun
-        if ($LASTEXITCODE -ne 0) { throw "W6-R4 long-track browser scenario failed: $longOutput" }
-        $long = ($longOutput | Out-String).Trim() | ConvertFrom-Json
-        if ($long.result -ne 'PASS') { throw "Unexpected W6-R4 long-track browser result: $longOutput" }
-        $long | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $evidence 'long-track.json')
-      }
+    } elseif ($W6R4Functional) {
+      Invoke-R4FunctionalSuite $spec06R2TestFile 'output/playwright/spec06-r2' 'commercial'
     } elseif (-not $WithW5) {
     New-Item -ItemType Directory -Force -Path (Join-Path $root 'output/playwright/spec06-r2') | Out-Null
     $r2Output = & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" --raw run-code --filename $spec06R2TestFile

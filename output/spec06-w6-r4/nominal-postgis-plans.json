@@ -1,0 +1,211 @@
+{
+  "preview": {
+    "Plan": {
+      "Node Type": "Limit",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Startup Cost": 40.86,
+      "Total Cost": 40.91,
+      "Plan Rows": 21,
+      "Plan Width": 72,
+      "Disabled": false,
+      "Plans": [
+        {
+          "Node Type": "Limit",
+          "Parent Relationship": "InitPlan",
+          "Subplan Name": "InitPlan 1",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 0.0,
+          "Total Cost": 1.64,
+          "Plan Rows": 1,
+          "Plan Width": 16,
+          "Disabled": false,
+          "Plans": [
+            {
+              "Node Type": "Seq Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Relation Name": "geops_device",
+              "Alias": "geops_device",
+              "Startup Cost": 0.0,
+              "Total Cost": 1.64,
+              "Plan Rows": 1,
+              "Plan Width": 16,
+              "Disabled": false,
+              "Filter": "(display_label = 'R2 synthetic device'::text)"
+            }
+          ]
+        },
+        {
+          "Node Type": "Sort",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 39.22,
+          "Total Cost": 39.28,
+          "Plan Rows": 21,
+          "Plan Width": 72,
+          "Disabled": false,
+          "Sort Key": [
+            "position_event.captured_at",
+            "position_event.event_id"
+          ],
+          "Plans": [
+            {
+              "Node Type": "Index Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Scan Direction": "Forward",
+              "Index Name": "position_event_tenant_device_time",
+              "Relation Name": "position_event",
+              "Alias": "position_event",
+              "Startup Cost": 0.28,
+              "Total Cost": 38.76,
+              "Plan Rows": 21,
+              "Plan Width": 72,
+              "Disabled": false,
+              "Index Cond": "((tenant_id = ANY ('{synthetic}'::text[])) AND (device_id = (InitPlan 1).col1) AND (captured_at >= '2026-12-05 12:00:00+00'::timestamp with time zone) AND (captured_at < '2026-12-05 23:00:00+00'::timestamp with time zone))"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "catalogue": {
+    "Plan": {
+      "Node Type": "Limit",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Startup Cost": 3567.14,
+      "Total Cost": 3572.42,
+      "Plan Rows": 421,
+      "Plan Width": 96,
+      "Disabled": false,
+      "Plans": [
+        {
+          "Node Type": "Incremental Sort",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 3567.14,
+          "Total Cost": 3572.42,
+          "Plan Rows": 421,
+          "Plan Width": 96,
+          "Disabled": false,
+          "Sort Key": [
+            "s.client_id",
+            "s.id"
+          ],
+          "Presorted Key": [
+            "s.client_id"
+          ],
+          "Plans": [
+            {
+              "Node Type": "Nested Loop",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Join Type": "Left",
+              "Startup Cost": 0.42,
+              "Total Cost": 3548.78,
+              "Plan Rows": 421,
+              "Plan Width": 96,
+              "Disabled": false,
+              "Inner Unique": false,
+              "Plans": [
+                {
+                  "Node Type": "Nested Loop",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Join Type": "Inner",
+                  "Startup Cost": 0.15,
+                  "Total Cost": 47.12,
+                  "Plan Rows": 421,
+                  "Plan Width": 113,
+                  "Disabled": false,
+                  "Inner Unique": false,
+                  "Join Filter": "(c.id = s.client_id)",
+                  "Plans": [
+                    {
+                      "Node Type": "Index Scan",
+                      "Parent Relationship": "Outer",
+                      "Parallel Aware": false,
+                      "Async Capable": false,
+                      "Scan Direction": "Forward",
+                      "Index Name": "client_tenant_id_id_key",
+                      "Relation Name": "client",
+                      "Alias": "c",
+                      "Startup Cost": 0.15,
+                      "Total Cost": 12.19,
+                      "Plan Rows": 1,
+                      "Plan Width": 80,
+                      "Disabled": false,
+                      "Index Cond": "(tenant_id = 'synthetic'::text)",
+                      "Filter": "(state = 'ACTIVE'::text)"
+                    },
+                    {
+                      "Node Type": "Seq Scan",
+                      "Parent Relationship": "Inner",
+                      "Parallel Aware": false,
+                      "Async Capable": false,
+                      "Relation Name": "client_site",
+                      "Alias": "s",
+                      "Startup Cost": 0.0,
+                      "Total Cost": 26.78,
+                      "Plan Rows": 652,
+                      "Plan Width": 81,
+                      "Disabled": false,
+                      "Filter": "((tenant_id = 'synthetic'::text) AND (state = 'ACTIVE'::text))"
+                    }
+                  ]
+                },
+                {
+                  "Node Type": "Limit",
+                  "Parent Relationship": "Inner",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Startup Cost": 0.28,
+                  "Total Cost": 8.3,
+                  "Plan Rows": 1,
+                  "Plan Width": 9,
+                  "Disabled": false,
+                  "Plans": [
+                    {
+                      "Node Type": "Index Scan",
+                      "Parent Relationship": "Outer",
+                      "Parallel Aware": false,
+                      "Async Capable": false,
+                      "Scan Direction": "Forward",
+                      "Index Name": "client_geofence_current",
+                      "Relation Name": "client_geofence_revision",
+                      "Alias": "client_geofence_revision",
+                      "Startup Cost": 0.28,
+                      "Total Cost": 8.3,
+                      "Plan Rows": 1,
+                      "Plan Width": 9,
+                      "Disabled": false,
+                      "Index Cond": "((tenant_id = s.tenant_id) AND (client_id = s.client_id) AND (site_id = s.id))"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "captured_utc": "2026-12-06T15:30:39.4168010Z",
+  "limits_nanos_cpu_and_bytes": "1000000000 1073741824",
+  "settings": {
+    "fsync": "on",
+    "synchronous_commit": "on",
+    "wal_sync_method": "fdatasync",
+    "track_wal_io_timing": "off",
+    "track_io_timing": "off"
+  }
+}

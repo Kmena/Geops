@@ -20,6 +20,7 @@ import { KmzService } from '../src/kmz/service.ts';
 import { KmzAnalysisService } from '../src/kmz/analysis.ts';
 import { KmzReviewService } from '../src/kmz/review.ts';
 import { createApiPool } from '../src/db/pool.ts';
+import { kindOf } from './spec06-w6-r2-capacity.mjs';
 
 const url = process.env.DATABASE_URL;
 if (
@@ -63,7 +64,28 @@ await pool.query(
   "INSERT INTO gps_device_installation(installation_id,device_id,activated_at,activation_tenant_id) VALUES($1,$2,now(),'synthetic')",
   [randomUUID(), browserDevice],
 );
-const auth = new AdminAuthService(pool, {
+class CoalescedAdminAuth extends AdminAuthService {
+  pending = new Map();
+  async authenticate(token) {
+    if (!token) return super.authenticate(token);
+    const existing = this.pending.get(token);
+    if (existing) return { ...(await existing) };
+    if (this.pending.size >= 64) return super.authenticate(token);
+    const request = super.authenticate(token);
+    this.pending.set(token, request);
+    try {
+      return { ...(await request) };
+    } finally {
+      this.pending.delete(token);
+    }
+  }
+}
+
+const Auth =
+  process.env.GEOPS_W6_R4_RUN === 'visual' && process.env.GEOPS_W6_R4_COALESCE_AUTH === '1'
+    ? CoalescedAdminAuth
+    : AdminAuthService;
+const auth = new Auth(pool, {
   sessionKey: Buffer.alloc(32, 11),
   csrfKey: Buffer.alloc(32, 12),
   allowedOrigins: ['http://127.0.0.1:3501', 'http://localhost:3501'],
@@ -115,6 +137,24 @@ const app = createApp({
   ),
   secureCookie: false,
 });
+if (process.env.GEOPS_W6_R4_RUN === 'visual') {
+  app.addHook('onError', (request, _reply, error, done) => {
+    if (!(error.statusCode < 500) && !error.validation) {
+      process.stderr.write(
+        `${JSON.stringify({
+          id: request.id,
+          route: request.routeOptions.url,
+          cause: error.cause instanceof Error ? kindOf(error.cause) : kindOf(error),
+          frames: error.stack
+            ?.split('\n')
+            .slice(1, 8)
+            .map((line) => line.trim().replaceAll('\\', '/')),
+        })}\n`,
+      );
+    }
+    done();
+  });
+}
 app.addHook('onClose', async () => pool.end());
 await app.listen({ host: '127.0.0.1', port: 3500 });
 process.once('SIGINT', () => void app.close());

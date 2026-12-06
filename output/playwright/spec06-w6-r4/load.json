@@ -1,0 +1,12 @@
+{
+  "devices": 25,
+  "cadence_s": 300,
+  "capture_s": 60,
+  "offered": 0,
+  "acknowledged": 0,
+  "persisted": 0,
+  "unscanned": 0,
+  "durableWithoutAck": 0,
+  "unpersistedOffered": 0,
+  "results": []
+}

@@ -1,0 +1,148 @@
+[
+  {
+    "test": "spec06-w5-worker.integration.mjs",
+    "summary": [
+      "SPEC-06 W5 worker: 18 checks passed (synthetic PostGIS)"
+    ],
+    "exit": 0
+  },
+  {
+    "test": "route-catalog.integration.mjs",
+    "summary": [
+      "    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {",
+      "  generatedMessage: false,",
+      "  code: 'ERR_ASSERTION',",
+      "  actual: false,",
+      "  expected: true,",
+      "  operator: '==',",
+      "  diff: 'simple'",
+      "}",
+      "",
+      "Node.js v24.16.0"
+    ],
+    "exit": 1
+  },
+  {
+    "test": "visit-schedule.integration.mjs",
+    "summary": [
+      "    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {",
+      "  generatedMessage: false,",
+      "  code: 'ERR_ASSERTION',",
+      "  actual: false,",
+      "  expected: true,",
+      "  operator: '==',",
+      "  diff: 'simple'",
+      "}",
+      "",
+      "Node.js v24.16.0"
+    ],
+    "exit": 1
+  },
+  {
+    "test": "visit-evaluation.integration.mjs",
+    "summary": [
+      "    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {",
+      "  generatedMessage: false,",
+      "  code: 'ERR_ASSERTION',",
+      "  actual: false,",
+      "  expected: true,",
+      "  operator: '==',",
+      "  diff: 'simple'",
+      "}",
+      "",
+      "Node.js v24.16.0"
+    ],
+    "exit": 1
+  },
+  {
+    "test": "agent-device-links.integration.mjs",
+    "summary": [
+      "file:///C:/Users/kmena/.codex/worktrees/spec06-map-ux/Geops/apps/api/test/agent-device-links.integration.mjs:48",
+      "  const agentA = assignment.agent_id;",
+      "                            ^",
+      "",
+      "TypeError: Cannot read properties of undefined (reading 'agent_id')",
+      "    at file:///C:/Users/kmena/.codex/worktrees/spec06-map-ux/Geops/apps/api/test/agent-device-links.integration.mjs:48:29",
+      "    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+      "",
+      "Node.js v24.16.0"
+    ],
+    "exit": 1
+  },
+  {
+    "test": "compliance-dashboard.integration.mjs",
+    "summary": [
+      "    at VisitEvaluationService.access (C:\\Users\\kmena\\.codex\\worktrees\\spec06-map-ux\\Geops\\apps\\api\\src\\visit-evaluation.ts:74:30)",
+      "    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+      "    at async VisitEvaluationService.read (C:\\Users\\kmena\\.codex\\worktrees\\spec06-map-ux\\Geops\\apps\\api\\src\\visit-evaluation.ts:85:22)",
+      "    at async file:///C:/Users/kmena/.codex/worktrees/spec06-map-ux/Geops/apps/api/test/compliance-dashboard.integration.mjs:135:22 {",
+      "  statusCode: 403,",
+      "  code: 'visit_result_forbidden',",
+      "  identity: false",
+      "}",
+      "",
+      "Node.js v24.16.0"
+    ],
+    "exit": 1
+  },
+  {
+    "test": "gps-policy.integration.mjs",
+    "summary": [
+      "GPS policy integration PASS: 48 assertions; disposable DB geops_verify_20261206090045"
+    ],
+    "exit": 0
+  },
+  {
+    "test": "gps-health.integration.mjs",
+    "summary": [
+      "GPS health integration PASS: 37 assertions; disposable DB geops_verify_20261206090045"
+    ],
+    "exit": 0
+  },
+  {
+    "test": "gps-mixed.integration.mjs",
+    "summary": [
+      "gps-mixed integration PASS: 72 assertions"
+    ],
+    "exit": 0
+  },
+  {
+    "test": "gps-operations.integration.mjs",
+    "summary": [
+      "gps-operations integration PASS: 72 assertions"
+    ],
+    "exit": 0
+  },
+  {
+    "test": "mdm-managed-enrollment.integration.mjs",
+    "summary": [
+      "    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {",
+      "  generatedMessage: true,",
+      "  code: 'ERR_ASSERTION',",
+      "  actual: 0,",
+      "  expected: 44,",
+      "  operator: 'strictEqual',",
+      "  diff: 'simple'",
+      "}",
+      "",
+      "Node.js v24.16.0"
+    ],
+    "exit": 1
+  },
+  {
+    "test": "device-diagnostics.integration.mjs",
+    "summary": [
+      "    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {",
+      "  generatedMessage: false,",
+      "  code: 'ERR_ASSERTION',",
+      "  actual: false,",
+      "  expected: true,",
+      "  operator: '==',",
+      "  diff: 'simple'",
+      "}",
+      "",
+      "Node.js v24.16.0"
+    ],
+    "exit": 1
+  }
+]

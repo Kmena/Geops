@@ -1,0 +1,38 @@
+{
+  "result": "FAIL",
+  "failure": "Cannot read properties of undefined (reading 'find')",
+  "startedAt": "2026-12-06T15:22:45.951Z",
+  "finishedAt": "2026-12-06T15:22:56.027Z",
+  "serverErrors": [
+    {
+      "route": "/v1/admin/gps-capabilities",
+      "id": "cf23582c-3782-4791-ad7e-0f7170904a70",
+      "status": 500,
+      "at": "2026-12-06T15:22:50.283Z"
+    },
+    {
+      "route": "/v1/admin/client-capabilities",
+      "id": "18951a70-f3c5-4b1a-b51d-87aee35f3a9b",
+      "status": 500,
+      "at": "2026-12-06T15:22:50.55Z"
+    },
+    {
+      "route": "/v1/admin/devices/03ae06db-eee8-427f-92b5-6a2e2b6b7e5d/locations/preview",
+      "id": "1d701eaf-084f-47f0-b01d-bf11bbfbf328",
+      "status": 503,
+      "at": "2026-12-06T15:22:55.47Z"
+    },
+    {
+      "route": "/v1/admin/kmz-imports/capabilities",
+      "id": "cf31f4e8-6f40-4295-a15e-2ef109a16725",
+      "status": 500,
+      "at": "2026-12-06T15:22:55.517Z"
+    },
+    {
+      "route": "/v1/admin/gps-devices",
+      "id": "8e38b454-8a2c-485d-a726-36fef969435d",
+      "status": 500,
+      "at": "2026-12-06T15:22:55.676Z"
+    }
+  ]
+}

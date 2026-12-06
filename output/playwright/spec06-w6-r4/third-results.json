@@ -1,0 +1,18 @@
+{
+  "result": "FAIL",
+  "failure": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.gps-kmz-pin[title=\"2 candidatos KMZ\"]') to be visible\u001b[22m\n",
+  "startedAt": "2026-12-06T15:18:27.318Z",
+  "finishedAt": "2026-12-06T15:19:04.402Z",
+  "serverErrors": [
+    {
+      "route": "/v1/admin/client-capabilities",
+      "status": 500,
+      "at": "2026-12-06T15:18:32.98Z"
+    },
+    {
+      "route": "/v1/admin/kmz-imports/9b2db96d-4dbe-4d5c-bdd8-99253e2e1444/review/map",
+      "status": 500,
+      "at": "2026-12-06T15:18:46.88Z"
+    }
+  ]
+}
