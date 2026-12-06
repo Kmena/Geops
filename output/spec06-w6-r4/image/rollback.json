@@ -1,0 +1,715 @@
+{
+  "prior": {
+    "tag": "geops-spec06-w6-r1-lab:dab87556504a",
+    "image_id": "sha256:048ecd6541f7568fd370e8a97aeb8f68ecc42472374ac20c3b6ae3ec14193afe",
+    "revision": "dab87556504ae4bb0a24f4b45067bc6aac9dc93f",
+    "build_output_digest": "sha256:048ecd6541f7568fd370e8a97aeb8f68ecc42472374ac20c3b6ae3ec14193afe",
+    "details": {
+      "version": "0.1.0",
+      "node": "v24.16.0",
+      "ledger": [
+        {
+          "version": "0001_postgis.sql",
+          "checksum": "c5a4b9f1d7549e59fbf69b161065e614e95c5ddb0cc014e4f9540f568c6c0934"
+        },
+        {
+          "version": "0002_admin.sql",
+          "checksum": "33cda143fbc20bf2b6224e902ab871b917c3429cc65bdcfbd95c5e0de8b39c6b"
+        },
+        {
+          "version": "0003_device_identity.sql",
+          "checksum": "5b9cb24605520146a8ba9e1c9bc8874368e09f9f3542ef4b84e27fab412b61fa"
+        },
+        {
+          "version": "0004_mdm.sql",
+          "checksum": "56f75813e603769e80f73241ba47dd430985cf64e03a5cb8de6c51af67b984d8"
+        },
+        {
+          "version": "0005_attestation_policy.sql",
+          "checksum": "5b09cfb63532fa283de48e15afa30b2341d3a4a68f0ac222423523d82b794138"
+        },
+        {
+          "version": "0006_lifecycle.sql",
+          "checksum": "1ece13d745eb2ca09694a87951de380992c23c88e098709edf642fc774100f7b"
+        },
+        {
+          "version": "0007_security_epoch.sql",
+          "checksum": "7c8a94a5259959d49b00ecf6eefbc8c6edc8c13fecdc9a9eb2ca79e96994a8fb"
+        },
+        {
+          "version": "0008_supervised_recovery.sql",
+          "checksum": "744c3ba5b039b50477eda0f535e9658c14cdad3a93c9c16aafb4ce75f920d74e"
+        },
+        {
+          "version": "0009_gps_policies.sql",
+          "checksum": "821c2226f4b8138a680f2a382a3bfa4c1def5ebe49986c594f6a14ce86bc52ea"
+        },
+        {
+          "version": "0010_gps_health.sql",
+          "checksum": "29ec3bddf982dbb547048062727f4f7c8a3b2e4e69724549a95e91bb4683a18c"
+        },
+        {
+          "version": "0011_gps_published_name.sql",
+          "checksum": "0f8e9a3008e85b334d6911d317470822d80b56a9b84da5a72bb2e5029353945b"
+        },
+        {
+          "version": "0012_gps_events.sql",
+          "checksum": "e649c6d96a42b7f9ebf6630f8c93dbec79f18f2bfb6e2865bb5630ef2e25f3e9"
+        },
+        {
+          "version": "0013_gps_operations.sql",
+          "checksum": "170fdec8120703ef5864b5f562aed2ee8f43e86f82b2ce437aee5283d531270d"
+        },
+        {
+          "version": "0014_gps_installation_binding.sql",
+          "checksum": "dc6aeebcabe8c0111a0c4dc40ed7d8e6410eb652c6003bc566c140b71d73ef09"
+        },
+        {
+          "version": "0015_single_tenant_admin.sql",
+          "checksum": "8ccb89274551f94e6e6f17fa85c6c869ebc88874006f08830d80bd93b3e16f8f"
+        },
+        {
+          "version": "0016_gps_continuity_alerts.sql",
+          "checksum": "7c98850921042e60723433a00d7e9c5dd45cde58b8477cad2b2b577ddba22af2"
+        },
+        {
+          "version": "0017_gps_continuity_evaluated_at.sql",
+          "checksum": "32a8c342fe5ce557fe98f28c36e3c8d10736c32f5dc892c58fb3c73602234b82"
+        },
+        {
+          "version": "0018_mdm_inventory.sql",
+          "checksum": "8f91a73a82f71074c699559980daa3102331fab13e3a602cc88b203608adca07"
+        },
+        {
+          "version": "0019_mdm_security.sql",
+          "checksum": "a0c44497328d580968bde960032ec256856bf8852531ff855497af37eada9ddc"
+        },
+        {
+          "version": "0020_gps_mixed_batch_receipt.sql",
+          "checksum": "f0df0ca28fd490ecf9c8b7dbdc9d667d13eb0f998c5fe5a19afba6b2e2cfa19e"
+        },
+        {
+          "version": "0021_gps_offline_policy_contract.sql",
+          "checksum": "fd499a8db77f30d2c89b9524c9d4b79b028af0bc07fa530f9cfd43da78c98559"
+        },
+        {
+          "version": "0022_mdm_web_oauth.sql",
+          "checksum": "935eb2ffb723a438bf292073497c0a41c23829790de5d3533645be9aa44d02ad"
+        },
+        {
+          "version": "0023_mdm_oauth_client.sql",
+          "checksum": "ec991513e907488543dc2442329a6f823a944bc6f10386318c7d8082607f88e9"
+        },
+        {
+          "version": "0024_client_geofences.sql",
+          "checksum": "5b2a1cdfc479cf63057fc1081b81d76133d4e0fbcf10308170d3514168a573be"
+        },
+        {
+          "version": "0025_route_catalog.sql",
+          "checksum": "8e53fb4beddafe36be9a192221f4c324be18b0317fce7f339730a604566b4a06"
+        },
+        {
+          "version": "0026_agents_assignments.sql",
+          "checksum": "02d793841115f23da07fc0d43a71729415b57369996dc728663b84d9b84ea115"
+        },
+        {
+          "version": "0027_visit_dwell_engine.sql",
+          "checksum": "ebc405d652b8e902e4031d49fb5ad8d1630d12a4d5b76be662840f7e9fc23898"
+        },
+        {
+          "version": "0028_agent_device_links.sql",
+          "checksum": "fec1d922f7c8e79a2cebab75153ac94467f5cfa683154ceb27b0f9a0679a5c80"
+        },
+        {
+          "version": "0029_geops_gps_identity.sql",
+          "checksum": "1f818a9362905b1ab27e8a4aab2aaa7a171335116132134c83a171a35906e5e3"
+        },
+        {
+          "version": "0030_gps_continuity_geops_owner.sql",
+          "checksum": "ee9f644c0026874fc6fac3ace7410bf44ba45b2d9672a4dc844c058fe6b614ba"
+        },
+        {
+          "version": "0031_agent_responsibility_geocoding.sql",
+          "checksum": "a0075a4e2c67dc836264373fee7da71f8c608fe1fd164b198b7b7e3a1dbde57c"
+        },
+        {
+          "version": "0032_mdm_continuous_capture.sql",
+          "checksum": "62b184b44c61a44435c30497c1dfea5d5e369c285993a1716fcc55fe6b76815c"
+        },
+        {
+          "version": "0033_visit_coverage_calibration.sql",
+          "checksum": "3f02ce80ec30f9844cf5531e23d7d7894d681a5b3713240be0cef326b5e6edd2"
+        },
+        {
+          "version": "0034_gps_device_ownership.sql",
+          "checksum": "bb4db9baab5ba79ddbb7dd08c3795a289c5f0b92af631ee2cffe525ce16d2b18"
+        },
+        {
+          "version": "0035_legacy_device_decommission.sql",
+          "checksum": "cb0e20ed7eb1062db06f6cd2a50b53d7cf0c2496388b5fd38ea3bcc786102bb2"
+        },
+        {
+          "version": "0036_kmz_staging.sql",
+          "checksum": "1dd00e28a8fd3d398237002ee8533c987b547cdc2e00a13d4cbb9be9d244c2a0"
+        },
+        {
+          "version": "0037_kmz_analysis.sql",
+          "checksum": "c394883a763e8fa5876fdb628e9caecfa2d4c3e5ee20dae64ea39484db428f97"
+        },
+        {
+          "version": "0038_kmz_review.sql",
+          "checksum": "125fb03324faf653f077bd929af1963a352a3f505efbfbc19bc66f4e809f3a45"
+        },
+        {
+          "version": "0039_kmz_confirmation.sql",
+          "checksum": "c6c32b78677612fe266883e7fc9b2e1bee48f72774c4148008da3432680c548d"
+        },
+        {
+          "version": "0040_kmz_retention.sql",
+          "checksum": "d03e2209dec4447355e575934bd91d92e77f6dd6b6ae48c6162e751c7c56cecb"
+        },
+        {
+          "version": "0041_device_diagnostics.sql",
+          "checksum": "078a74a6151b4aaca2dd937206636a7a230d0b89d22bb1520df00c7e8dcb0b22"
+        },
+        {
+          "version": "0042_mdm_policy_workflow.sql",
+          "checksum": "d97a207432645007f97aefd2e57811bd2a418229b68d4da6745fe14c64581c1a"
+        },
+        {
+          "version": "0043_spec06_commercial_workdays.sql",
+          "checksum": "395b4e963fae74c3a0584c75a933d7ec9f5134e570be95ff984fd790bdc46bd0"
+        },
+        {
+          "version": "0044_spec06_commercial_queue.sql",
+          "checksum": "d6598678eabb9b5e32f9b475d8d4599c7cbc538a5af378dd60af8bafcbd97f3a"
+        }
+      ],
+      "contract_digest": "762e6fac0699d097ee5f1e2aa2e1e408933ef376062e8509c5fda5668f180ead"
+    },
+    "registry_digests": []
+  },
+  "candidate": {
+    "tag": "geops-spec06-w6-r1-lab:d89896af25a0",
+    "image_id": "sha256:d20ae11b0f84432d0c52f220c02fe96840388f6195297cc5286069e2cb75cd95",
+    "revision": "d89896af25a0b8443658b36576501453bfccc507",
+    "build_output_digest": "sha256:d20ae11b0f84432d0c52f220c02fe96840388f6195297cc5286069e2cb75cd95",
+    "details": {
+      "version": "0.1.0",
+      "node": "v24.16.0",
+      "ledger": [
+        {
+          "version": "0001_postgis.sql",
+          "checksum": "c5a4b9f1d7549e59fbf69b161065e614e95c5ddb0cc014e4f9540f568c6c0934"
+        },
+        {
+          "version": "0002_admin.sql",
+          "checksum": "33cda143fbc20bf2b6224e902ab871b917c3429cc65bdcfbd95c5e0de8b39c6b"
+        },
+        {
+          "version": "0003_device_identity.sql",
+          "checksum": "5b9cb24605520146a8ba9e1c9bc8874368e09f9f3542ef4b84e27fab412b61fa"
+        },
+        {
+          "version": "0004_mdm.sql",
+          "checksum": "56f75813e603769e80f73241ba47dd430985cf64e03a5cb8de6c51af67b984d8"
+        },
+        {
+          "version": "0005_attestation_policy.sql",
+          "checksum": "5b09cfb63532fa283de48e15afa30b2341d3a4a68f0ac222423523d82b794138"
+        },
+        {
+          "version": "0006_lifecycle.sql",
+          "checksum": "1ece13d745eb2ca09694a87951de380992c23c88e098709edf642fc774100f7b"
+        },
+        {
+          "version": "0007_security_epoch.sql",
+          "checksum": "7c8a94a5259959d49b00ecf6eefbc8c6edc8c13fecdc9a9eb2ca79e96994a8fb"
+        },
+        {
+          "version": "0008_supervised_recovery.sql",
+          "checksum": "744c3ba5b039b50477eda0f535e9658c14cdad3a93c9c16aafb4ce75f920d74e"
+        },
+        {
+          "version": "0009_gps_policies.sql",
+          "checksum": "821c2226f4b8138a680f2a382a3bfa4c1def5ebe49986c594f6a14ce86bc52ea"
+        },
+        {
+          "version": "0010_gps_health.sql",
+          "checksum": "29ec3bddf982dbb547048062727f4f7c8a3b2e4e69724549a95e91bb4683a18c"
+        },
+        {
+          "version": "0011_gps_published_name.sql",
+          "checksum": "0f8e9a3008e85b334d6911d317470822d80b56a9b84da5a72bb2e5029353945b"
+        },
+        {
+          "version": "0012_gps_events.sql",
+          "checksum": "e649c6d96a42b7f9ebf6630f8c93dbec79f18f2bfb6e2865bb5630ef2e25f3e9"
+        },
+        {
+          "version": "0013_gps_operations.sql",
+          "checksum": "170fdec8120703ef5864b5f562aed2ee8f43e86f82b2ce437aee5283d531270d"
+        },
+        {
+          "version": "0014_gps_installation_binding.sql",
+          "checksum": "dc6aeebcabe8c0111a0c4dc40ed7d8e6410eb652c6003bc566c140b71d73ef09"
+        },
+        {
+          "version": "0015_single_tenant_admin.sql",
+          "checksum": "8ccb89274551f94e6e6f17fa85c6c869ebc88874006f08830d80bd93b3e16f8f"
+        },
+        {
+          "version": "0016_gps_continuity_alerts.sql",
+          "checksum": "7c98850921042e60723433a00d7e9c5dd45cde58b8477cad2b2b577ddba22af2"
+        },
+        {
+          "version": "0017_gps_continuity_evaluated_at.sql",
+          "checksum": "32a8c342fe5ce557fe98f28c36e3c8d10736c32f5dc892c58fb3c73602234b82"
+        },
+        {
+          "version": "0018_mdm_inventory.sql",
+          "checksum": "8f91a73a82f71074c699559980daa3102331fab13e3a602cc88b203608adca07"
+        },
+        {
+          "version": "0019_mdm_security.sql",
+          "checksum": "a0c44497328d580968bde960032ec256856bf8852531ff855497af37eada9ddc"
+        },
+        {
+          "version": "0020_gps_mixed_batch_receipt.sql",
+          "checksum": "f0df0ca28fd490ecf9c8b7dbdc9d667d13eb0f998c5fe5a19afba6b2e2cfa19e"
+        },
+        {
+          "version": "0021_gps_offline_policy_contract.sql",
+          "checksum": "fd499a8db77f30d2c89b9524c9d4b79b028af0bc07fa530f9cfd43da78c98559"
+        },
+        {
+          "version": "0022_mdm_web_oauth.sql",
+          "checksum": "935eb2ffb723a438bf292073497c0a41c23829790de5d3533645be9aa44d02ad"
+        },
+        {
+          "version": "0023_mdm_oauth_client.sql",
+          "checksum": "ec991513e907488543dc2442329a6f823a944bc6f10386318c7d8082607f88e9"
+        },
+        {
+          "version": "0024_client_geofences.sql",
+          "checksum": "5b2a1cdfc479cf63057fc1081b81d76133d4e0fbcf10308170d3514168a573be"
+        },
+        {
+          "version": "0025_route_catalog.sql",
+          "checksum": "8e53fb4beddafe36be9a192221f4c324be18b0317fce7f339730a604566b4a06"
+        },
+        {
+          "version": "0026_agents_assignments.sql",
+          "checksum": "02d793841115f23da07fc0d43a71729415b57369996dc728663b84d9b84ea115"
+        },
+        {
+          "version": "0027_visit_dwell_engine.sql",
+          "checksum": "ebc405d652b8e902e4031d49fb5ad8d1630d12a4d5b76be662840f7e9fc23898"
+        },
+        {
+          "version": "0028_agent_device_links.sql",
+          "checksum": "fec1d922f7c8e79a2cebab75153ac94467f5cfa683154ceb27b0f9a0679a5c80"
+        },
+        {
+          "version": "0029_geops_gps_identity.sql",
+          "checksum": "1f818a9362905b1ab27e8a4aab2aaa7a171335116132134c83a171a35906e5e3"
+        },
+        {
+          "version": "0030_gps_continuity_geops_owner.sql",
+          "checksum": "ee9f644c0026874fc6fac3ace7410bf44ba45b2d9672a4dc844c058fe6b614ba"
+        },
+        {
+          "version": "0031_agent_responsibility_geocoding.sql",
+          "checksum": "a0075a4e2c67dc836264373fee7da71f8c608fe1fd164b198b7b7e3a1dbde57c"
+        },
+        {
+          "version": "0032_mdm_continuous_capture.sql",
+          "checksum": "62b184b44c61a44435c30497c1dfea5d5e369c285993a1716fcc55fe6b76815c"
+        },
+        {
+          "version": "0033_visit_coverage_calibration.sql",
+          "checksum": "3f02ce80ec30f9844cf5531e23d7d7894d681a5b3713240be0cef326b5e6edd2"
+        },
+        {
+          "version": "0034_gps_device_ownership.sql",
+          "checksum": "bb4db9baab5ba79ddbb7dd08c3795a289c5f0b92af631ee2cffe525ce16d2b18"
+        },
+        {
+          "version": "0035_legacy_device_decommission.sql",
+          "checksum": "cb0e20ed7eb1062db06f6cd2a50b53d7cf0c2496388b5fd38ea3bcc786102bb2"
+        },
+        {
+          "version": "0036_kmz_staging.sql",
+          "checksum": "1dd00e28a8fd3d398237002ee8533c987b547cdc2e00a13d4cbb9be9d244c2a0"
+        },
+        {
+          "version": "0037_kmz_analysis.sql",
+          "checksum": "c394883a763e8fa5876fdb628e9caecfa2d4c3e5ee20dae64ea39484db428f97"
+        },
+        {
+          "version": "0038_kmz_review.sql",
+          "checksum": "125fb03324faf653f077bd929af1963a352a3f505efbfbc19bc66f4e809f3a45"
+        },
+        {
+          "version": "0039_kmz_confirmation.sql",
+          "checksum": "c6c32b78677612fe266883e7fc9b2e1bee48f72774c4148008da3432680c548d"
+        },
+        {
+          "version": "0040_kmz_retention.sql",
+          "checksum": "d03e2209dec4447355e575934bd91d92e77f6dd6b6ae48c6162e751c7c56cecb"
+        },
+        {
+          "version": "0041_device_diagnostics.sql",
+          "checksum": "078a74a6151b4aaca2dd937206636a7a230d0b89d22bb1520df00c7e8dcb0b22"
+        },
+        {
+          "version": "0042_mdm_policy_workflow.sql",
+          "checksum": "d97a207432645007f97aefd2e57811bd2a418229b68d4da6745fe14c64581c1a"
+        },
+        {
+          "version": "0043_spec06_commercial_workdays.sql",
+          "checksum": "395b4e963fae74c3a0584c75a933d7ec9f5134e570be95ff984fd790bdc46bd0"
+        },
+        {
+          "version": "0044_spec06_commercial_queue.sql",
+          "checksum": "d6598678eabb9b5e32f9b475d8d4599c7cbc538a5af378dd60af8bafcbd97f3a"
+        }
+      ],
+      "contract_digest": "762e6fac0699d097ee5f1e2aa2e1e408933ef376062e8509c5fda5668f180ead"
+    },
+    "registry_digests": []
+  },
+  "result": "PASS_LAB",
+  "configuration": {
+    "offline_runtime_install": true,
+    "data": "synthetic",
+    "worker_concurrency": 1,
+    "worker_scan": 100,
+    "mdm": "disabled",
+    "postgres": "postgis/postgis:18-3.6",
+    "api": "normal image CMD"
+  },
+  "prior_migrations": [
+    "0001_postgis.sql",
+    "0002_admin.sql",
+    "0003_device_identity.sql",
+    "0004_mdm.sql",
+    "0005_attestation_policy.sql",
+    "0006_lifecycle.sql",
+    "0007_security_epoch.sql",
+    "0008_supervised_recovery.sql",
+    "0009_gps_policies.sql",
+    "0010_gps_health.sql",
+    "0011_gps_published_name.sql",
+    "0012_gps_events.sql",
+    "0013_gps_operations.sql",
+    "0014_gps_installation_binding.sql",
+    "0015_single_tenant_admin.sql",
+    "0016_gps_continuity_alerts.sql",
+    "0017_gps_continuity_evaluated_at.sql",
+    "0018_mdm_inventory.sql",
+    "0019_mdm_security.sql",
+    "0020_gps_mixed_batch_receipt.sql",
+    "0021_gps_offline_policy_contract.sql",
+    "0022_mdm_web_oauth.sql",
+    "0023_mdm_oauth_client.sql",
+    "0024_client_geofences.sql",
+    "0025_route_catalog.sql",
+    "0026_agents_assignments.sql",
+    "0027_visit_dwell_engine.sql",
+    "0028_agent_device_links.sql",
+    "0029_geops_gps_identity.sql",
+    "0030_gps_continuity_geops_owner.sql",
+    "0031_agent_responsibility_geocoding.sql",
+    "0032_mdm_continuous_capture.sql",
+    "0033_visit_coverage_calibration.sql",
+    "0034_gps_device_ownership.sql",
+    "0035_legacy_device_decommission.sql",
+    "0036_kmz_staging.sql",
+    "0037_kmz_analysis.sql",
+    "0038_kmz_review.sql",
+    "0039_kmz_confirmation.sql",
+    "0040_kmz_retention.sql",
+    "0041_device_diagnostics.sql",
+    "0042_mdm_policy_workflow.sql",
+    "0043_spec06_commercial_workdays.sql",
+    "0044_spec06_commercial_queue.sql"
+  ],
+  "prior_smoke": {
+    "api_ready": true,
+    "catalog_sites": 1,
+    "admin_login": true
+  },
+  "backup": "03420ac05f4c76bedf94bb3f7b8a29c08d0df8dc689cfd05954786cae9233388  /tmp/spec06-w6-r1.dump",
+  "backup_catalog_entries": 826,
+  "candidate_migrations": [],
+  "candidate_smoke": {
+    "api_ready": true,
+    "catalog_sites": 1,
+    "admin_login": true
+  },
+  "candidate_activity": {
+    "count": 1,
+    "scenario": "paced",
+    "active": false,
+    "supervisorCount": 0,
+    "debounce": 1,
+    "requests": 4,
+    "accepted_persisted": 11,
+    "requests_per_s": 0.557127847720691,
+    "offered_paced_slot_ms": null,
+    "offered": null,
+    "accepted": 11,
+    "duplicates": 2,
+    "errors": 0,
+    "ack_ms": {
+      "n": 4,
+      "median": 1797.1159000000007,
+      "p95": null,
+      "p99": null,
+      "max": 1983.6242999999995
+    },
+    "transaction_ms": {
+      "n": 0,
+      "median": null,
+      "p95": null,
+      "p99": null,
+      "max": null
+    },
+    "capture_to_persist_ms": {
+      "n": 13,
+      "median": 10569358,
+      "p95": null,
+      "p99": null,
+      "max": 10811272
+    },
+    "positions_per_s": 1.5321015812319005,
+    "api_sql": {
+      "statements": 0,
+      "ms": 0
+    },
+    "node_cpu_ms": 187,
+    "elapsed_ms": 7179.680600000001,
+    "resource": [
+      {
+        "rss_mib": 89.921875,
+        "connections": 4,
+        "active_connections": 0,
+        "waiting_on_lock": 0,
+        "oldest_lock_wait_s": 0,
+        "oldest_active_query_s": 0,
+        "oldest_transaction_s": 0,
+        "active_pg_waits": [],
+        "queue": [],
+        "api_pool_waiting": 0,
+        "api_pool_total": 1,
+        "worker_pool_total": 0
+      },
+      {
+        "rss_mib": 89.93359375,
+        "connections": 4,
+        "active_connections": 1,
+        "waiting_on_lock": 0,
+        "oldest_lock_wait_s": 0,
+        "oldest_active_query_s": 0.668615,
+        "oldest_transaction_s": 0.668726,
+        "active_pg_waits": [
+          {
+            "wait_event": "WalSync",
+            "connections": 1,
+            "wait_event_type": "IO"
+          }
+        ],
+        "queue": [],
+        "api_pool_waiting": 0,
+        "api_pool_total": 1,
+        "worker_pool_total": 0
+      },
+      {
+        "rss_mib": 93.96484375,
+        "connections": 4,
+        "active_connections": 1,
+        "waiting_on_lock": 0,
+        "oldest_lock_wait_s": 0,
+        "oldest_active_query_s": 0.046808,
+        "oldest_transaction_s": 0.04699,
+        "active_pg_waits": [
+          {
+            "wait_event": "WalSync",
+            "connections": 1,
+            "wait_event_type": "IO"
+          }
+        ],
+        "queue": [],
+        "api_pool_waiting": 0,
+        "api_pool_total": 1,
+        "worker_pool_total": 0
+      },
+      {
+        "rss_mib": 89.6875,
+        "connections": 2,
+        "active_connections": 1,
+        "waiting_on_lock": 0,
+        "oldest_lock_wait_s": 0,
+        "oldest_active_query_s": 0.12138,
+        "oldest_transaction_s": 0.1444,
+        "active_pg_waits": [
+          {
+            "wait_event": "WalSync",
+            "connections": 1,
+            "wait_event_type": "IO"
+          }
+        ],
+        "queue": [],
+        "api_pool_waiting": 0,
+        "api_pool_total": 1,
+        "worker_pool_total": 0
+      },
+      {
+        "rss_mib": 76.1171875,
+        "connections": 2,
+        "active_connections": 1,
+        "waiting_on_lock": 0,
+        "oldest_lock_wait_s": 0,
+        "oldest_active_query_s": 0.201103,
+        "oldest_transaction_s": 0.201349,
+        "active_pg_waits": [
+          {
+            "wait_event": "WalSync",
+            "connections": 1,
+            "wait_event_type": "IO"
+          }
+        ],
+        "queue": [],
+        "api_pool_waiting": 0,
+        "api_pool_total": 1,
+        "worker_pool_total": 0
+      },
+      {
+        "rss_mib": 76.20703125,
+        "connections": 2,
+        "active_connections": 1,
+        "waiting_on_lock": 0,
+        "oldest_lock_wait_s": 0,
+        "oldest_active_query_s": 0.289624,
+        "oldest_transaction_s": 0.306117,
+        "active_pg_waits": [
+          {
+            "wait_event": "WalSync",
+            "connections": 1,
+            "wait_event_type": "IO"
+          }
+        ],
+        "queue": [],
+        "api_pool_waiting": 0,
+        "api_pool_total": 1,
+        "worker_pool_total": 0
+      },
+      {
+        "rss_mib": 76.41015625,
+        "connections": 2,
+        "active_connections": 1,
+        "waiting_on_lock": 0,
+        "oldest_lock_wait_s": 0,
+        "oldest_active_query_s": 0.293977,
+        "oldest_transaction_s": 0.294191,
+        "active_pg_waits": [
+          {
+            "wait_event": "WalSync",
+            "connections": 1,
+            "wait_event_type": "IO"
+          }
+        ],
+        "queue": [],
+        "api_pool_waiting": 0,
+        "api_pool_total": 1,
+        "worker_pool_total": 0
+      },
+      {
+        "rss_mib": 76.41015625,
+        "connections": 2,
+        "active_connections": 1,
+        "waiting_on_lock": 0,
+        "oldest_lock_wait_s": 0,
+        "oldest_active_query_s": 0.424616,
+        "oldest_transaction_s": 0.442353,
+        "active_pg_waits": [
+          {
+            "wait_event": "WalSync",
+            "connections": 1,
+            "wait_event_type": "IO"
+          }
+        ],
+        "queue": [],
+        "api_pool_waiting": 0,
+        "api_pool_total": 1,
+        "worker_pool_total": 0
+      }
+    ],
+    "ticks": [],
+    "commercial": []
+  },
+  "worker_ticks": [
+    {
+      "scanned": 11,
+      "queued_contexts": 1,
+      "processed": 0,
+      "failed": 0,
+      "pending": 1,
+      "running": 0,
+      "done": 0,
+      "failed_terminal": 0,
+      "current_job_retries": 0,
+      "oldest_pending_s": 0.471444,
+      "scan_ms": 469.97398999999996,
+      "processing_ms": 3.7996850000001814,
+      "last_evaluation_ms": null,
+      "last_update_delay_s": null,
+      "backpressure": false
+    },
+    {
+      "scanned": 0,
+      "queued_contexts": 0,
+      "processed": 1,
+      "failed": 0,
+      "pending": 0,
+      "running": 0,
+      "done": 1,
+      "failed_terminal": 0,
+      "current_job_retries": 0,
+      "oldest_pending_s": 0,
+      "scan_ms": 11.545863000000281,
+      "processing_ms": 703.6032059999998,
+      "last_evaluation_ms": 483.938,
+      "last_update_delay_s": 5.971362,
+      "backpressure": false
+    }
+  ],
+  "rollback_smoke": {
+    "api_ready": true,
+    "commercial_evaluation_read": true,
+    "catalog_sites": 1,
+    "admin_login": true,
+    "gps_event_read": true
+  },
+  "rollback_rto_s": 15.0904488,
+  "rollback_rpo_positions": 0,
+  "integrity": {
+    "gps_event_batch_receipt": "4:a010429d6960118ff88a708556c564ac",
+    "agent_device_link": "100:8a1b0e470680a44c83c683d137e57b37",
+    "client": "1:a7afdb529a9992a05adfe8798b2ea977",
+    "commercial_extra_visit_job": "1:691dafdbf0655f6d996254acd5676032",
+    "client_site": "1:0f1927a6fe58fefb64b1a5137ee65417",
+    "database_oid": "19817",
+    "geops_schema_migrations": "44:63f1f6a6cc3e12259baece22794acef9",
+    "position_event": "11:c08f96429a24d8f9772e041d210fdec3",
+    "commercial_workday_window": "100:67538a575682c13e56e21fff3bc9e0a3",
+    "commercial_extra_visit_current": "1:73a2f58f2bce8ac83dc4a3d2894c5c57",
+    "client_geofence_revision": "1:ec729627318ae206a6b3d14c9c89851b"
+  },
+  "restored_candidate_smoke": {
+    "api_ready": true,
+    "catalog_sites": 1,
+    "admin_login": true
+  }
+}
