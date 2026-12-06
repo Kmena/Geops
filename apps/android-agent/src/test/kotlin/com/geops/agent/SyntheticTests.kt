@@ -805,6 +805,52 @@ fun main() {
         check(store.read().highestAssignmentVersion == 7L)
         Files.deleteIfExists(path)
     }
+    for (quantity in listOf(100, 1_000, 10_000)) {
+        test("legacy AES-GCM queue preserves all $quantity positions across a failed write and reopen") {
+            val path = Files.createTempFile("geops-r3-legacy-", ".bin")
+            try {
+                val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+                val entries = MutableList(quantity) { index ->
+                    val captured = start + index * 60_000L
+                    val id = UUID.randomUUID().toString()
+                    PendingRecord(id, RecordKind.LOCATION,
+                        JSONObject().put("event_id", id).put("captured_at", utc(captured))
+                            .put("latitude", 14.6).put("longitude", -90.5).put("accuracy_m", 5).toString(),
+                        captured, wireVersion = 2 + index % 2)
+                }
+                val legacy = JSONObject(StateCodec.encode(AgentState(snapshot = snap(), pending = entries)))
+                val pending = legacy.getJSONArray("pending")
+                repeat(quantity) { index ->
+                    val entry = pending.getJSONObject(index)
+                    listOf("recovery_attempted", "rejection_status", "rejection_code").forEach(entry::remove)
+                }
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.ENCRYPT_MODE, key)
+                cipher.updateAAD("GEOPS-AGENT-STATE-V1".toByteArray(Charsets.US_ASCII))
+                val ciphertext = byteArrayOf(1) + cipher.iv + cipher.doFinal(legacy.toString().toByteArray())
+                Files.write(path, ciphertext)
+
+                val first = EncryptedFileAgentStore(path, key)
+                check(first.read().pending == entries)
+                check(runCatching { first.update { it.pending.clear(); error("simulated_interrupt") } }.isFailure)
+                check(Files.readAllBytes(path).contentEquals(ciphertext))
+                val reopened = EncryptedFileAgentStore(path, key)
+                check(reopened.read().pending == entries)
+                if (quantity == EncryptedFileAgentStore.MAX_RECORDS) {
+                    val overflow = PendingRecord(UUID.randomUUID().toString(), RecordKind.HEALTH, "{}", start)
+                    check(runCatching { reopened.update { it.pending.add(overflow) } }
+                        .exceptionOrNull()?.message == "queue_full")
+                    check(Files.readAllBytes(path).contentEquals(ciphertext))
+                }
+                reopened.update { it.lastHealthDueMs = start + 10 * 86_400_000L }
+                val final = EncryptedFileAgentStore(path, key).read()
+                check(final.pending == entries)
+                check(final.lastHealthDueMs - final.pending.last().createdAtMs > 2 * 86_400_000L)
+            } finally {
+                Files.deleteIfExists(path)
+            }
+        }
+    }
     test("state from another device cannot trigger a false assignment downgrade") {
         val root = Files.createTempDirectory("geops-installation-state-")
         val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }

@@ -4,7 +4,7 @@ param([ValidateRange(1,10)][int]$Rounds = 2, [ValidateRange(0,14400)][int]$SoakS
   [switch]$Resilience, [switch]$Tuned, [switch]$R1, [switch]$Mixed,
   [ValidateSet('all','smoke','nominal','growth-stress','reconnection','remaining','recheck','continuous')][string]$CapacityPlan,
   [string]$CapacityCases,
-  [ValidateSet('baseline','candidate','candidate-admission','candidate-soak','candidate-scale')][string]$CapacityRevision,
+  [ValidateSet('baseline','candidate','candidate-admission','candidate-smoke','candidate-soak','candidate-scale')][string]$CapacityRevision,
   [ValidateRange(10,5000)][int]$SlotMs = 50)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true

@@ -1,7 +1,7 @@
 # Rehearse image replacement on one disposable PostgreSQL database. No registry is used for output.
 param([string]$Candidate = 'HEAD',
   [string]$Baseline = '1fd3ff0608bdac06bfae2e64f769faf771e54f29',
-  [switch]$ReuseImages, [switch]$OfflineRuntimeInstall, [switch]$W6R3Evidence)
+  [switch]$ReuseImages, [switch]$ReusePriorImage, [switch]$OfflineRuntimeInstall, [switch]$W6R3Evidence)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
@@ -26,7 +26,7 @@ foreach ($name in $envNames) { $previous[$name] = [Environment]::GetEnvironmentV
 function Build-ApiImage([string]$Name, [string]$Revision) {
   $imageTag = "geops-spec06-w6-r1-lab:$($Revision.Substring(0,12))"
   $metadata = Join-Path $out "$Name-build.json"
-  if (-not $ReuseImages) {
+  if (-not ($ReuseImages -or ($ReusePriorImage -and $Name -eq 'prior'))) {
     $dir = New-Item -ItemType Directory -Path (Join-Path $tmp.FullName $Name)
     $archive = Join-Path $tmp.FullName "$Name.tar"
     git archive --format=tar -o $archive $Revision

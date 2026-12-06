@@ -16,9 +16,14 @@ const workerBudget = { scanLimit: 100, jobLimit: 1 };
 const revision = process.env.GEOPS_W6_R3_REVISION || undefined;
 assert.ok(
   revision === undefined ||
-    ['baseline', 'candidate', 'candidate-admission', 'candidate-soak', 'candidate-scale'].includes(
-      revision,
-    ),
+    [
+      'baseline',
+      'candidate',
+      'candidate-admission',
+      'candidate-smoke',
+      'candidate-soak',
+      'candidate-scale',
+    ].includes(revision),
 );
 const directory = revision ? 'output/spec06-w6-r3' : 'output/spec06-w6-r2';
 const script = (name) => fileURLToPath(new URL(name, import.meta.url));
@@ -383,7 +388,7 @@ function regularOffers(rows, plan, virtualStart) {
   });
 }
 
-async function reconcile(database, expected, devices) {
+async function reconcile(database, offered, acknowledged, devices) {
   const ids = devices.map((row) => row.device);
   const stored = (
     await database.query(
@@ -391,21 +396,29 @@ async function reconcile(database, expected, devices) {
       [ids],
     )
   ).rows;
-  const expectedById = new Map(expected.map((event) => [event.event_id, event]));
-  assert.equal(expectedById.size, expected.length);
-  assert.equal(stored.length, expected.length, 'exact persisted count');
+  const offeredById = new Map(offered.map((event) => [event.event_id, event]));
+  assert.equal(offeredById.size, offered.length);
+  const acknowledgedIds = new Set(acknowledged.map((event) => event.event_id));
+  assert.equal(acknowledgedIds.size, acknowledged.length);
+  let durableWithoutAck = 0;
   for (const row of stored) {
-    const event = expectedById.get(row.event_id);
+    const event = offeredById.get(row.event_id);
     assert.equal(row.device_id, event?.device, 'same device and event identity');
     assert.equal(row.captured_at.toISOString(), event.captured_at, 'capture time unchanged');
     assert.equal(
       row.time_evidence,
       event.version === 3 ? 'DEVICE_CLOCK_OFFLINE_V2' : 'SERVER_ANCHORED_V1',
     );
-    expectedById.delete(row.event_id);
+    offeredById.delete(row.event_id);
+    if (!acknowledgedIds.delete(row.event_id)) durableWithoutAck++;
   }
-  assert.equal(expectedById.size, 0);
-  return { persisted: stored.length, unscanned: stored.filter((row) => !row.scanned).length };
+  assert.equal(acknowledgedIds.size, 0, 'all acknowledged positions are durable');
+  return {
+    persisted: stored.length,
+    unscanned: stored.filter((row) => !row.scanned).length,
+    durableWithoutAck,
+    unpersistedOffered: offeredById.size,
+  };
 }
 
 async function commercialState(database, devices) {
@@ -450,6 +463,7 @@ async function runPhase(context, plan) {
   const workerTicks = [];
   const requestSamples = [];
   const previousEvent = new Map();
+  const offeredEvents = [];
   const expected = [];
   const maps = [];
   const attempts = [];
@@ -527,6 +541,8 @@ async function runPhase(context, plan) {
     const events = offer.captures.flatMap((capture) =>
       positions(offer.row, start, capture, 1, moving),
     );
+    const identities = events.map((event) => ({ ...event, device: offer.row.device, version }));
+    offeredEvents.push(...identities);
     const priorEvent = offer.overlap ? previousEvent.get(offer.row.device) : null;
     const repeated = priorEvent ? [priorEvent.event_id] : [];
     const packet = encode(offer.row, priorEvent ? [priorEvent, ...events] : events, version);
@@ -534,7 +550,7 @@ async function runPhase(context, plan) {
     const result = await sendWithRetry(offer.row, packet, version);
     const ack = assertAck(result, packet, null, repeated);
     previousEvent.set(offer.row.device, events.at(-1));
-    expected.push(...events.map((event) => ({ ...event, device: offer.row.device, version })));
+    expected.push(...identities);
     const firstAck = performance.now();
     const sample = {
       batch: packet.batchId,
@@ -592,7 +608,7 @@ async function runPhase(context, plan) {
     for (const outcome of outcomes)
       if (outcome.status === 'rejected') faults.push(outcome.reason.message);
     await sleep(Math.max(0, at + measuredUntil - performance.now()));
-    if (plan.active && expected.length > 0) {
+    if (plan.active && offeredEvents.length > 0) {
       const drainStart = performance.now();
       const affected = context.devices.slice(
         0,
@@ -600,10 +616,12 @@ async function runPhase(context, plan) {
       );
       do {
         commercial = await commercialState(database, affected);
-        const counts = await reconcile(database, expected, context.devices).catch((error) => {
-          faults.push(error.message);
-          return null;
-        });
+        const counts = await reconcile(database, offeredEvents, expected, context.devices).catch(
+          (error) => {
+            faults.push(error.message);
+            return null;
+          },
+        );
         if (!counts) break;
         drained = counts.unscanned === 0 && commercial.every((row) => row.state === 'DONE');
         if (!drained) await sleep(5000);
@@ -622,7 +640,7 @@ async function runPhase(context, plan) {
   }
   let reconciled;
   try {
-    reconciled = await reconcile(database, expected, context.devices);
+    reconciled = await reconcile(database, offeredEvents, expected, context.devices);
   } catch (error) {
     faults.push(error.message);
   }
@@ -657,6 +675,8 @@ async function runPhase(context, plan) {
     offered_positions: offers.reduce((total, offer) => total + offer.captures.length, 0),
     accepted: expected.length,
     persisted: reconciled?.persisted,
+    durable_without_ack: reconciled?.durableWithoutAck,
+    unpersisted_offered: reconciled?.unpersistedOffered,
     persist_backlog: reconciled?.unscanned,
     errors: [
       ...faults,
