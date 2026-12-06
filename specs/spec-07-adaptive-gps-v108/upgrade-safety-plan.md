@@ -1,5 +1,9 @@
 # Protocolo de actualización segura Corporate 1.0.8
 
+## Adenda W2-R2
+
+En laboratorio, preparar una cola pendiente, política Corporate firmada y pausa `OPEN`; actualizar in-place sin limpiar datos, reiniciar offline y comprobar mismo ID de incidente, identidad, KeyStore, política y digest de pendientes. Después de ACK validado, comprobar resolución <70 % y captura solo si sigue autorizada. Repetir con política revocada y copia antigua: no debe reactivarse. Verificar el Application ID, versionCode y certificado histórico antes de asignar versión final. No instalar APK en equipos operativos ni modificar ManageEngine.
+
 **W2 implementa solo la migración de almacenamiento en laboratorio.** No firmar, instalar ni distribuir APK release. Antes de una actualización in-place inspeccionar el Motorola Moto G06 administrado con autorización de laboratorio: package/versionName/versionCode efectivos, digest del certificado de firma, estado ManageEngine, permisos, política gestionada, claves AndroidKeyStore, preferencias, identidad, archivos cifrados, sesiones y pendientes. El reporte histórico de v1.0.7.8/versionCode 15 no sustituye esta lectura. `versionName=1.0.8` es objetivo futuro; versionCode definitivo debe superar instalado y respetar historial de publicación. La fuente actual Corporate sigue 1.0.7.7/versionCode 14.
 
 ## Ensayo in-place (W6/W7)

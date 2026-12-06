@@ -186,3 +186,30 @@ test('ownership and explicit minimum version expose configuration drift', () => 
     ),
   );
 });
+
+test('storage incident is bounded, retained by ID and visible as a distinct finding', () => {
+  const incident = {
+    incident_id: randomUUID(),
+    state: 'OPEN',
+    opened_at: new Date(now.getTime() - 48 * 3_600_000).toISOString(),
+    updated_at: now.toISOString(),
+    reason: 'QUEUE_BYTES_FULL',
+    pending_at_open: 54_000,
+  };
+  const parsed = parse({ ...fixture(), storage_incident: incident });
+  assert.deepEqual(parsed.storage_incident, incident);
+  assert.ok(evaluateDiagnostic(parsed, now, now).some(
+    (finding) => finding.code === 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL' &&
+      finding.classification === 'CONFIRMED'));
+  assert.ok(evaluateDiagnostic(parsed, new Date(now.getTime() - 20 * 60_000), now).some(
+    (finding) => finding.code === 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL'));
+  assert.ok(!evaluateDiagnostic(parse({ ...fixture(), storage_incident: {
+    ...incident, state: 'RESOLVED',
+  } }), now, now).some((finding) => finding.code === 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL'));
+  assert.throws(() => parse({ ...fixture(), storage_incident: {
+    ...incident, coordinates: [1, 2],
+  } }), DiagnosticValidationError);
+  assert.throws(() => parse({ ...fixture(), storage_incident: {
+    ...incident, pending_at_open: 100_001,
+  } }), DiagnosticValidationError);
+});

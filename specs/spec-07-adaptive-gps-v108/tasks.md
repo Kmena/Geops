@@ -1,5 +1,18 @@
 # Plan por waves
 
+## W2-R2 autorizado — estado de ejecución
+
+| Bloque | Estado verificado / restante |
+|---|---|
+| A | Pausa cifrada, listener retirado y recuperación por ACK/<70 % implementados; prueba JVM pasó. Falta física/Android e interrupciones. |
+| B | Incidente local y snapshot/finding backend implementados; alerta crítica de primera clase, ACK de cierre y superficies pendientes. |
+| C | Piso AndroidKeyStore para políticas no revocatorias implementado; ventana de commit y doble falla pendientes. |
+| D–E | ACK de aplicación y cuarentena restringida documentados; implementación pendiente. |
+| F | Eliminada copia completa de checkpoint en verificación y mapas/listas de actualización; benchmarks repetidos pendientes. |
+| G–K | Build debug y regresión JVM parcial; PostGIS, matriz completa, Moto G06 y MDM pendientes. |
+
+No iniciar W3 ni promoción operativa a partir de esta tabla.
+
 ## W2-R1 autorizado (sin promoción operativa)
 
 | Bloque | Entrega y verificación | Estado |

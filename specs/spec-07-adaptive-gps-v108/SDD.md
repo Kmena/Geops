@@ -1,5 +1,11 @@
 # Diseño de arquitectura (propuesto)
 
+## Adenda W2-R2: pausa y recuperación
+
+`TrackingController` detecta rechazo de persistencia, escribe un incidente cifrado de control y retira el listener. `StoragePauseJournal` usa dos ranuras preasignadas AES-GCM de 4 KiB, ligadas a dispositivo/instalación, con secuencia y sincronización física. `tick()` no registra GPS si `OPEN/RECOVERING`; el worker de subida continúa. Tras ACK, compactación y ocupación <70 % por bytes/registros con reserva física, se persiste `RESOLVED` y el scheduler puede conciliar una nueva ventana. La autorización y permisos se evalúan nuevamente antes de capturar. El snapshot diagnóstico transporta el incidente; su semántica de alerta crítica remota sigue pendiente.
+
+La marca de política Corporate en AndroidKeyStore incluye versiones y digest de la decisión firmada estable. Se consulta al evaluar la autoridad local; el respaldo de checkpoint no puede reactivar una política anterior a la marca. La marca se escribe tras el commit del diario, dejando una ventana de caída explícita. El ACK de aplicación de revocación y cuarentena restringida se definen en documentos W2-R2, sin endpoint operativo todavía.
+
 ## Adenda W2-R1: dominios y recuperación
 
 La identidad de dispositivo/instalación y tenant se verifica antes de usar una autorización. La autoridad de captura Corporate es una política firmada por el backend y persistida con su contenido original y firma; no deriva del token API, conexión, estado del GPS ni una bandera local de flavor. El vínculo MDM se constata al emitir la política. La sesión API y TLS solo habilitan transmisión. Personal aplica la política offline/jornada existente. `/v3/device/config` agrega prueba RS256 a la respuesta de esquema 2; `/v2/device/config` conserva la forma estricta previa. La clave privada se configura fuera del repositorio y la clave pública se fija en el build Corporate. Sin ambas no se habilita continuidad persistente.

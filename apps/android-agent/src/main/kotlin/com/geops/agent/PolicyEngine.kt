@@ -8,6 +8,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.min
+import java.security.MessageDigest
 
 data class Identity(val deviceId: String, val installationId: String)
 data class Window(val scheduledSessionId: String, val startMs: Long, val endMs: Long)
@@ -82,10 +83,33 @@ class PolicyEngine(
 
     private fun persistentCorporate(s: Snapshot): Boolean = s.active &&
         s.corporateDecision == "AUTHORIZE" && signedCorporate(s) &&
+        runCatching { verifyAppliedFloor(s) }.isSuccess &&
         s.authorizationVersion?.let { version ->
             corporateRevocationFloor != null &&
                 version > corporateRevocationFloor.highestRevoked(identity)
         } == true
+    private fun appliedMarker(s: Snapshot): AppliedCorporatePolicy {
+        // A refreshed anchor changes signed transport bytes without changing the
+        // applied policy. Hash only the signed, durable authorization semantics.
+        val bytes = listOf(s.identity.deviceId, s.identity.installationId,
+            s.corporateTenantId, s.assignmentVersion, s.authorizationVersion,
+            s.active, s.ownership, s.trackingMode, s.policy, s.display,
+            s.corporateDecision).joinToString("\u001f").toByteArray(Charsets.UTF_8)
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        return AppliedCorporatePolicy(s.assignmentVersion,
+            requireNotNull(s.authorizationVersion), digest)
+    }
+
+    private fun verifyAppliedFloor(s: Snapshot) {
+        val floor = corporateRevocationFloor?.highestApplied(identity) ?: return
+        val marker = appliedMarker(s)
+        require(marker.assignmentVersion >= floor.assignmentVersion &&
+            marker.authorizationVersion >= floor.authorizationVersion &&
+            (marker.assignmentVersion != floor.assignmentVersion ||
+                marker.authorizationVersion != floor.authorizationVersion ||
+                marker.proofSha256 == floor.proofSha256)) { "corporate_policy_rollback" }
+    }
     private data class FixAnchor(val id: String, val bootId: String,
                                  val wallBaseMs: Long, val elapsedBaseMs: Long)
     // Only callbacks still in flight can need this; they do not survive process death.
@@ -106,6 +130,8 @@ class PolicyEngine(
         validate(incoming)
         val old = store.readMetadata()
         if (incoming.corporateContinuity) require(signedCorporate(incoming)) { "corporate_proof_invalid" }
+        if (incoming.corporateContinuity && incoming.corporateDecision != "NO_CHANGE")
+            verifyAppliedFloor(incoming)
         if (incoming.corporateContinuity && old.lastEvaluatedMs >= 0)
             require(incoming.serverTimeMs >= old.lastEvaluatedMs - 30_000L) {
                 "corporate_policy_replay" }
@@ -189,6 +215,8 @@ class PolicyEngine(
                 state.lastEvaluatedMs = incoming.serverTimeMs
             }
         }
+        if (incoming.corporateContinuity)
+            corporateRevocationFloor?.recordApplied(identity, appliedMarker(incoming))
         previousFixAnchor = precedingAnchor
         return incoming
     }
@@ -243,6 +271,8 @@ class PolicyEngine(
         if (!s.active) return denied(DiagnosticReason.NO_ACTIVE_POLICY)
         if (s.corporateContinuity && !signedCorporate(s))
             return denied(DiagnosticReason.NO_ACTIVE_POLICY)
+        if (s.corporateContinuity && runCatching { verifyAppliedFloor(s) }.isFailure)
+            return denied(DiagnosticReason.ASSIGNMENT_DOWNGRADE)
         if (s.identity != identity) return denied(DiagnosticReason.IDENTITY_MISMATCH)
         if (s.assignmentVersion < state.highestAssignmentVersion) return denied(DiagnosticReason.ASSIGNMENT_DOWNGRADE)
         if (s.schemaVersion == 2) return assessLocal(state, s, p, reading, persistClock)
@@ -308,7 +338,7 @@ class PolicyEngine(
             (s.corporateContinuity && !persistent) || s.schemaVersion != 2 || !s.active ||
             s.identity != identity || s.assignmentVersion < state.highestAssignmentVersion ||
             s.policy == null) return false
-        val now = localTime(state, clock.read()) ?: return false
+        val now = localTime(state, clock.read(), persistClock = false) ?: return false
         return now >= s.serverTimeMs - 30_000L &&
             (persistent || now < s.offlineNotAfterMs) &&
             (persistent || (now < s.authorizedUntilMs!! && now < s.policy.validUntilMs)) &&

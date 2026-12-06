@@ -1,5 +1,9 @@
 # Protocolo físico de 48 horas — Motorola Moto G06
 
+## Adenda W2-R2 — exclusivamente laboratorio autorizado
+
+Medir en Moto G06 o equipo exclusivo autorizado: agotamiento por registros, bytes y reserva física; apertura única de incidente; listener retirado sin reinicios repetidos; reboot offline; proceso terminado; actualización in-place; ACK parcial/lost; compactación y reanudación <70 % con foreground permitido por Android; ausencia de reanudación tras revocación. Registrar heap/RSS, I/O, CPU, espacio temporal, batería, horas originales y conteos/digests. Las simulaciones JVM no sustituyen estas pruebas físicas. No tocar dispositivos operativos.
+
 Ejecución futura en piloto autorizado por ManageEngine; W0 solo prepara protocolo. Registrar modelo/build Android, versión APK, package, versionCode, firma, política MDM, permisos, batería y hora fiable antes del inicio. Conservar identidad y datos; no desinstalar. Definir observador y cadena de custodia de exportes diagnósticos sin credenciales/coordenadas innecesarias.
 
 ## Matriz temporal

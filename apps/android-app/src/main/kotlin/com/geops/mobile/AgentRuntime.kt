@@ -201,6 +201,11 @@ object AgentRuntime {
             }
             val stateFile = AgentStateFiles.resolve(stateRoot, identity, stateKey)
             val store = JournalAgentStore(stateFile, stateKey)
+            val storagePause = com.geops.agent.StoragePauseJournal(
+                stateFile.resolveSibling("${stateFile.fileName}.storage-pause"), stateKey, identity)
+            store.storageCapacity().exhaustionReason()?.let { reason ->
+                storagePause.pause(reason, store.pendingCount(), clock.read().wallMs)
+            }
             synchronized(this) { activeStore = store }
             val diagnostics = EncryptedDiagnosticJournal(DiagnosticFiles.scoped(context.noBackupFilesDir.toPath(), identity), stateKey)
             locationService.attachDiagnostics(diagnostics)
@@ -223,7 +228,8 @@ object AgentRuntime {
                 require(v1Recovery || policy.autonomousEligible()) { "recovery_not_authorized" }
             }
             // Process death is not evidence of an observed STOPPED event.
-            store.update { if (it.session != null) it.session?.state = "UNKNOWN_END" }
+            if (storagePause.read()?.state !in setOf("OPEN", "RECOVERING"))
+                store.update { if (it.session != null) it.session?.state = "UNKNOWN_END" }
             lateinit var controller: TrackingController
             val uploadAfterCapture = AtomicReference<(() -> Unit)?>(null)
             val capture = Executors.newSingleThreadExecutor()
@@ -251,7 +257,7 @@ object AgentRuntime {
                 } catch (_: RejectedExecutionException) { /* Service is stopping. */ }
             }
             controller = TrackingController(identity, clock, policy, store, runtime,
-                AndroidHealthProbe(context), diagnostics) {
+                AndroidHealthProbe(context), diagnostics, storagePause) {
                 val queued = store.read()
                 if (!queued.uploadAuthBlocked) {
                     try { SyncJobs.enqueuePending(context,

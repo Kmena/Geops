@@ -92,6 +92,14 @@ export interface DiagnosticSnapshot {
   errors: { code: string; observed_at: string }[];
   lifecycle_events?: LifecycleEvent[];
   lifecycle?: LifecycleStatus;
+  storage_incident?: {
+    incident_id: string;
+    state: 'OPEN' | 'RECOVERING' | 'RESOLVED';
+    opened_at: string;
+    updated_at: string;
+    reason: 'QUEUE_FULL' | 'QUEUE_BYTES_FULL' | 'QUEUE_DEVICE_SPACE_FULL';
+    pending_at_open: number;
+  };
 }
 
 export class DiagnosticValidationError extends Error {}
@@ -162,6 +170,7 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
     ...baseFields,
     ...('lifecycle_events' in root ? ['lifecycle_events'] : []),
     ...('lifecycle' in root ? ['lifecycle'] : []),
+    ...('storage_incident' in root ? ['storage_incident'] : []),
   ]);
   if (root.schema_version !== 1) fail();
   const permissions = record(root.permissions);
@@ -280,6 +289,21 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
       pending_events: integer(row.pending_events, 0, 10_000),
     };
   }
+  let storageIncident: DiagnosticSnapshot['storage_incident'];
+  if (root.storage_incident !== undefined) {
+    const row = record(root.storage_incident);
+    fields(row, ['incident_id', 'state', 'opened_at', 'updated_at', 'reason', 'pending_at_open']);
+    storageIncident = {
+      incident_id: uuid(row.incident_id),
+      state: oneOf(row.state, ['OPEN', 'RECOVERING', 'RESOLVED'] as const),
+      opened_at: time(row.opened_at),
+      updated_at: time(row.updated_at),
+      reason: oneOf(row.reason,
+        ['QUEUE_FULL', 'QUEUE_BYTES_FULL', 'QUEUE_DEVICE_SPACE_FULL'] as const),
+      pending_at_open: integer(row.pending_at_open, 0, 100_000),
+    };
+    if (Date.parse(storageIncident.updated_at) < Date.parse(storageIncident.opened_at)) fail();
+  }
   return {
     schema_version: 1,
     installation_id: uuid(root.installation_id),
@@ -321,6 +345,7 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
     errors,
     ...(lifecycleEvents !== undefined ? { lifecycle_events: lifecycleEvents } : {}),
     ...(lifecycle !== undefined ? { lifecycle } : {}),
+    ...(storageIncident !== undefined ? { storage_incident: storageIncident } : {}),
   };
 }
 

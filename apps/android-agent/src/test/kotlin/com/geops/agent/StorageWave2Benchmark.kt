@@ -133,16 +133,18 @@ fun main(args: Array<String>) {
                 index = end
             }
             val seedMs = (System.nanoTime() - seedStart) / 1_000_000.0
-            val original = store.read().pending
-            check(original.size == size)
-            val expected = digest(original)
+            val seedHeapPeak = heapPeakBytes.getAndSet(0)
+            val expected = store.read().pending.let {
+                check(it.size == size)
+                digest(it)
+            }
             val totalBytes = bytes(path.resolveSibling("${path.fileName}.w2"))
             val reopenStart = System.nanoTime()
             JournalAgentStore.forgetForTest(path)
             val reopened = JournalAgentStore(path, key)
-            val recovered = reopened.read().pending
             val reopenMs = (System.nanoTime() - reopenStart) / 1_000_000.0
-            check(recovered.size == size && digest(recovered) == expected)
+            check(reopened.read().pending.let { it.size == size && digest(it) == expected })
+            val reopenHeapPeak = heapPeakBytes.getAndSet(0)
             val diskSampling = AtomicBoolean(true)
             val diskPeakBytes = AtomicLong(totalBytes)
             val diskRoot = path.resolveSibling("${path.fileName}.w2")
@@ -157,6 +159,7 @@ fun main(args: Array<String>) {
             val compactStart = System.nanoTime()
             reopened.compact()
             val compactMs = (System.nanoTime() - compactStart) / 1_000_000.0
+            val compactHeapPeak = heapPeakBytes.getAndSet(0)
             diskSampling.set(false)
             diskSampler.join()
             val compactBytes = bytes(path.resolveSibling("${path.fileName}.w2"))
@@ -182,6 +185,9 @@ fun main(args: Array<String>) {
             val batchReadMs = (System.nanoTime() - batchStart) / 1_000_000.0
             sampleHeap.set(false)
             heapSampler.join()
+            val writeHeapPeak = heapPeakBytes.get()
+            val overallHeapPeak = maxOf(seedHeapPeak, reopenHeapPeak,
+                compactHeapPeak, writeHeapPeak)
             val processCpuMs = ProcessHandle.current().info().totalCpuDuration().orElse(
                 java.time.Duration.ZERO).toMillis() - processCpuStart
             val usedHeapMiB = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) /
@@ -195,7 +201,11 @@ fun main(args: Array<String>) {
                 .put("seed_ms", seedMs).put("reopen_ms", reopenMs)
                 .put("compact_ms", compactMs).put("batch_read_ms", batchReadMs)
                 .put("heap_used_mib", usedHeapMiB)
-                .put("heap_peak_sampled_mib", heapPeakBytes.get() / 1024.0 / 1024.0)
+                .put("heap_peak_sampled_mib", overallHeapPeak / 1024.0 / 1024.0)
+                .put("heap_seed_peak_mib", seedHeapPeak / 1024.0 / 1024.0)
+                .put("heap_reopen_peak_mib", reopenHeapPeak / 1024.0 / 1024.0)
+                .put("heap_compact_peak_mib", compactHeapPeak / 1024.0 / 1024.0)
+                .put("heap_write_peak_mib", writeHeapPeak / 1024.0 / 1024.0)
                 .put("process_cpu_ms", processCpuMs)
                 .put("heap_pool_peak_sum_mib", peakHeapMiB).put("sample_thread_cpu_ms", cpuMs)
                 .put("process_rss_kib", procValue("/proc/self/status", "VmRSS:"))

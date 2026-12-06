@@ -1,5 +1,20 @@
 # Matriz de trazabilidad SPEC-07
 
+## Adenda W2-R2
+
+| Bloque | Invariante aprobado | Evidencia de salida |
+|---|---|---|
+| A/B/H | Suspender captura al primer límite seguro, conservar pendientes, incidente crítico durable y único, reanudar solo con capacidad/autorización | Límite de registros/bytes/reserva, reinicio, ACK parcial/perdido, histéresis, alerta OPEN/RECOVERING/RESOLVED |
+| C/D | Última política Corporate auténtica, secuencia anti-rollback y recuperación ante principal/diario dañados, sin reactivar revocados | v1→v2, respaldo antiguo, revocación, reloj, tenant/dispositivo cruzados, interrupciones |
+| E/F | ACK idempotente de revocación aplicada; cuarentena y conciliación restringida de evidencia ambigua | ACK perdido/duplicado/desordenado, RBAC, tenant, tiempos originales, rechazo sin borrado |
+| G/I | Reducir heap 25 % sin aumentar cuota/heap ni perder registros | Tres repeticiones 54 000/256 MiB y 100 000/512 MiB, matriz mixta, CPU/RSS/IO/espacio temporal, digests |
+| J/K | Corporate/Personal aislados y SPEC-05/06 sin inferencias comerciales por tiempo muerto | Suites Kotlin, API/PostGIS, Web, worker sintético, contratos y builds debug |
+
+Las verificaciones físicas Moto G06, APK/ManageEngine in-place y CI remoto se registran aparte. Ninguna evidencia sintética habilita W3 o release.
+
+Resultado observado: A pausa/ACK/histéresis JVM parcial, B snapshot/finding sin alerta remota de primera clase, C piso no revocatorio parcial, D/E/F pendientes de cierre, G/I **FAIL de margen de heap**, J/K regresión local parcial. Los conteos, digests y límites se detallan en [w2-r2-final-report.md](w2-r2-final-report.md), [w2-r2-capacity-benchmark.md](w2-r2-capacity-benchmark.md) y [w2-r2-regression-report.md](w2-r2-regression-report.md).
+
+
 ## Adenda W2-R1
 
 | ID | Decisión aprobada | Evidencia exigida |

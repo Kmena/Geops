@@ -1,5 +1,11 @@
 # Alcance funcional y técnico
 
+## Adenda W2-R2: capacidad segura y puertas de seguridad
+
+Al primer rechazo seguro de la cola por registros, bytes o reserva física, se persiste una pausa y se desregistra GPS sin borrar pendientes; la subida y la actualización de política continúan. La reanudación exige autorización vigente, condiciones Android, espacio físico y ocupación estrictamente inferior al 70 % por bytes y registros. El incidente `GPS_EXTENDED_DEAD_TIME_STORAGE_FULL` conserva ID, inicio y ciclo `OPEN/RECOVERING/RESOLVED`; su integración remota crítica y cierre confirmado aún son puertas de W2-R2. La cuota sigue en 128 MiB/100.000 registros y reserva de 64 MiB.
+
+Una marca independiente en AndroidKeyStore impide aplicar una política Corporate no revocatoria anterior después de un commit exitoso. La doble falla de checkpoint/diario, la ventana entre commit y marca, el ACK de revocación aplicada y la conciliación restringida de evidencia ambigua siguen pendientes; no constituyen criterios aprobados para release. Personal conserva 12 h y jornada. W3, 50 m, transmisión 600 s, Alive Signal y worker comercial operativo permanecen fuera de esta wave.
+
 ## Adenda W2-R1: continuidad Corporate y límites de esta wave
 
 La autorización aprobada para Corporate MDM previamente autorizado persiste hasta una nueva política válida o revocación explícita verificable. La captura continúa sin red, con token API vencido o servidor/ManageEngine inaccesibles, incluso después de 12 h, 48 h, 7 días o 30 días, sujeta a Android, GPS, permisos, batería y capacidad física. Ninguna de esas fallas de comunicación revoca la captura. Personal conserva su límite offline de 12 h, jornadas y restricciones fuera de jornada. Toda transmisión sigue requiriendo autenticación válida y TLS.

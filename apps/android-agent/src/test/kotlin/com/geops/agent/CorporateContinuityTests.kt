@@ -27,9 +27,14 @@ private class TestClock(var now: Long = epoch, var elapsed: Long = 1_000L,
 
 private class TestFloor : CorporateRevocationFloor {
     var floor = -1L
+    var applied: AppliedCorporatePolicy? = null
     override fun highestRevoked(identity: Identity) = floor
     override fun record(identity: Identity, authorizationVersion: Long) {
         floor = maxOf(floor, authorizationVersion)
+    }
+    override fun highestApplied(identity: Identity) = applied
+    override fun recordApplied(identity: Identity, marker: AppliedCorporatePolicy) {
+        applied = marker
     }
 }
 
@@ -118,7 +123,15 @@ fun main() {
     val renewed = signed(body(version = 3, at = clock.now))
     engine.acceptFetched(renewed, clock.read(), clock.read())
     check(engine.assess().window != null)
-    println("PASS Corporate signed continuity, tamper, revocation floor and reauthorization")
+    val revised = signed(body(version = 3, at = clock.now)
+        .put("assignment_version", 2).put("policy_revision", 2))
+    engine.acceptFetched(revised, clock.read(), clock.read())
+    store.updateMetadata { it.snapshot = renewed; it.highestAssignmentVersion = 1 }
+    check(engine.assess().window == null)
+    check(runCatching { engine.acceptFetched(renewed, clock.read(), clock.read()) }.isFailure)
+    store.updateMetadata { it.snapshot = revised; it.highestAssignmentVersion = 2 }
+    check(engine.assess().window != null)
+    println("PASS Corporate signed continuity, revocation, nonrevoking rollback and reauthorization")
 
     val personalClock = TestClock()
     val personal = PolicyEngine(Identity(DEVICE, INSTALLATION), personalClock,

@@ -61,8 +61,13 @@ internal object DiagnosticOutbox {
         val queue = read(file, key)
         val sync = context.getSharedPreferences("geops_diagnostic_sync", Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        if (!stopped() && queue.length() < MAX_PENDING) {
-            val report = LocalDiagnostics.collect(context)
+        val report = if (!stopped()) LocalDiagnostics.collect(context) else null
+        val incident = report?.telemetry?.optJSONObject("storage_incident")
+        val storageMarker = incident?.let { it.optString("incident_id") + ":" +
+            it.optString("state") + ":" + it.optString("updated_at") }
+        val storageChanged = storageMarker != sync.getString("last_storage_incident", null)
+        val deferredStorage = queue.length() >= MAX_PENDING && storageChanged
+        if (report != null && queue.length() < MAX_PENDING) {
             if (AppVariant.corporate) LifecycleDiagnostics.heartbeat(context, report)
             val alreadyQueued = mutableSetOf<String>()
             for (index in 0 until queue.length()) {
@@ -84,7 +89,7 @@ internal object DiagnosticOutbox {
                 .joinToString("") { "%02x".format(it.toInt() and 0xff) }
             val lastAt = sync.getLong("last_queued_at", 0L)
             val installationChanged = sync.getString("installation_id", null) != installationId
-            if (installationChanged || freshEvents.length() > 0 || (now - lastAt >= MIN_CHANGE_MS &&
+            if (installationChanged || storageChanged || freshEvents.length() > 0 || (now - lastAt >= MIN_CHANGE_MS &&
                 (fingerprint != sync.getString("last_fingerprint", null) || now - lastAt >= REFRESH_MS))) {
                 val sequence = sync.getLong("sequence", 0L) + 1
                 check(sync.edit().putLong("sequence", sequence).commit())
@@ -99,6 +104,7 @@ internal object DiagnosticOutbox {
                 write(file, key, queue)
                 check(sync.edit().putLong("last_queued_at", now)
                     .putString("last_fingerprint", fingerprint)
+                    .putString("last_storage_incident", storageMarker)
                     .putString("installation_id", installationId).commit())
             }
         }
@@ -127,6 +133,6 @@ internal object DiagnosticOutbox {
             for (index in queue.length() - 1 downTo 0) queue.remove(index)
             for (index in 0 until remaining.length()) queue.put(remaining.getString(index))
         }
-        return queue.length() > 0
+        return queue.length() > 0 || deferredStorage
     }
 }

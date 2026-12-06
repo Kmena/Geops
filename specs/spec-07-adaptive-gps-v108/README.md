@@ -1,5 +1,7 @@
 # SPEC-07 — Captura GPS adaptativa y sincronización resiliente
 
+**W2-R2 en laboratorio:** pausa de captura por almacenamiento agotado, incidente local cifrado, contrato de diagnóstico aditivo, marca de política Corporate y optimización de verificación de checkpoint. El estado sigue parcial hasta cerrar antirollback transaccional, ACK de revocación aplicada, evidencia ambigua restringida, alerta crítica remota y márgenes de memoria. Véanse [w2-r2-release-gates.md](w2-r2-release-gates.md) y [w2-r2-final-report.md](w2-r2-final-report.md). No hay autorización para W3, instalación ni despliegue.
+
 **Estado:** W1 `SPEC07_W1_PASS_LAB`; W2 de persistencia/capacidad/migración autorizado y en validación de laboratorio. Base SPEC-06 `18ebe13bda2c0af489cf0f76e0ea0a6cc16c60d2`, GPS v16 `9fbc315a27ce6fa3dedba1768d81885c37342581`. Objetivo futuro: GEOPS Corporate 1.0.8. W3, APK candidata, instalación y despliegue no autorizados.
 
 ## Índice

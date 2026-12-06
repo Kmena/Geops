@@ -1,5 +1,11 @@
 # Contratos y compatibilidad
 
+## Adenda W2-R2
+
+El snapshot autenticado `/v1/device/diagnostics/snapshots` admite `storage_incident` opcional: UUID del incidente, estado `OPEN|RECOVERING|RESOLVED`, timestamps originales, causa cerrada y pendientes al abrir. El backend valida el objeto, lo guarda en el snapshot inmutable y genera el hallazgo `GPS_EXTENDED_DEAD_TIME_STORAGE_FULL` mientras esté abierto. El ACK actual confirma el snapshot, no una transición crítica individual; un contrato de alerta de primera clase sigue pendiente.
+
+No se cambió el wire GPS ni su semántica de ACK. El ACK de revocación aplicada y el recibo separado de cuarentena ambigua son diseños pendientes en [w2-r2-revocation-ack-contract.md](w2-r2-revocation-ack-contract.md) y [w2-r2-ambiguous-evidence-reconciliation.md](w2-r2-ambiguous-evidence-reconciliation.md).
+
 ## Extensión W2-R1 Corporate
 
 `GET /v3/device/config` conserva `schema_version: 2` y añade, solo para Corporate MDM, `tenant_id`, `corporate_decision` (`AUTHORIZE`, `REVOKE`, `NO_CHANGE`), `corporate_continuity: true` y `corporate_proof` con `algorithm: RS256`, payload JSON original en base64url y firma sobre `GEOPS-CORPORATE-POLICY-V1\n` seguida de los bytes originales. La verificación móvil usa una clave pública fijada en el APK y compara todos los campos interpretados con el payload firmado. La respuesta `/v2/device/config` anterior no añade esos campos y conserva el límite de 12 h. Una política sin prueba válida no autoriza continuidad persistente.

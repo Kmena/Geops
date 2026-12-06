@@ -1,0 +1,7 @@
+# W2-R2 — Piso de política Corporate
+
+La política Corporate se autentica con la firma RS256 y sigue ligada a dispositivo, instalación y tenant. W2-R2 añade en AndroidKeyStore una marca monotónica para toda política aplicada, no solo revocaciones. La marca incluye versión de asignación, versión de autorización y SHA-256 de la semántica firmada estable (identidad, tenant, modo, decisión, política y calendario). El ancla y hora de una descarga nueva no cambian esa semántica. Una política o copia local por debajo de la marca, o con el mismo par de versiones y distinto hash, no habilita captura. Personal conserva sus reglas de 12 h.
+
+La marca se escribe después del commit del diario, para que una actualización que no llegó a persistirse no destruya la última política válida. Existe una ventana de caída entre commit del diario y escritura de AndroidKeyStore; todavía no hay protocolo transaccional que cierre esa ventana sin sacrificar la última autoridad válida. La restauración de archivos anterior a W2-R2 tampoco puede reconstruir una marca que nunca existió. El borrado de datos de aplicación/Keystore, sustitución física del hardware y clonación de una identidad requieren controles externos de MDM/servidor. **Antirollback completo sigue pendiente**; no declarar PASS de seguridad ni release.
+
+La revocación firmada conserva su piso separado en AndroidKeyStore. Una autorización posterior debe superar el piso revocado. Un HTTP genérico, token vencido o falta de red no revoca captura. Ninguna marca local crea autorización nueva.

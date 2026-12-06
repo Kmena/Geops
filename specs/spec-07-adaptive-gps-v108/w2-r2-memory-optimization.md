@@ -1,0 +1,7 @@
+# W2-R2 — Auditoría y cambio de memoria
+
+Base W2-R1 mixta: 54.000 registros con `-Xmx256m`, pico muestreado 251,5 MiB; 100.000 con `-Xmx512m`, 501,6 MiB. Ambos dejan menos del 25 % de margen exigido.
+
+En `JournalAgentStore.updateInternal` se encontró una copia completa del estado, dos mapas completos de IDs, listas temporales de orden y cambios. Se eliminó un mapa completo y las listas intermedias de orden; la comprobación de inmutabilidad y el permiso de eliminación por ACK permanecen. Durante compactación, `writeCheckpoint` creaba un segundo `AgentState` con todos los registros solo para verificar el checkpoint cifrado. Ahora la verificación descifra y autentica en flujo, valida cada registro/ID y calcula el digest sin retener otra cola; el digest esperado se calcula al escribir sin volver a serializar todo. El arnés dejó de mantener referencias de las dos copias de lectura al medir compactación.
+
+La primera corrida con inserción genérica de 5.000 registró 251,85 MiB/54.000/256; una repetición por fase marcó 249,93 MiB. Se probó temporalmente una ruta de lotes acotados con digest en escritura: 251,76 MiB, sin mejora de margen; la ruta de lotes se retiró por no aportar valor a producción. En 100.000/512 el pico fue 504,22 MiB. La cola principal continúa cargada íntegramente y `updateInternal` aún copia sus registros. Los objetivos ≤192 MiB/54.000 y ≤384 MiB/100.000 no se cumplieron. Ningún resultado JVM equivale a Moto G06.

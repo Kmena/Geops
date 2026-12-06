@@ -1,5 +1,16 @@
 # Decisiones y aprobaciones
 
+## W2-R2 — autorización expresa del propietario
+
+- Corporate MDM conserva la última autorización corporativa auténtica sin vencimiento offline automático. Personal mantiene sus 12 horas y jornadas. Ningún fallo de red, API o MDM equivale a revocación.
+- El primer límite seguro de registros, bytes, espacio físico o espacio temporal suspende nuevas solicitudes GPS. La cola pendiente permanece intacta; la suspensión no revoca la política. Tras ACK válidos y capacidad verificada, la captura se reanuda automáticamente con histéresis inicial al 70 % y autorización vigente.
+- Una suspensión por espacio crea un incidente durable e idempotente `GPS_EXTENDED_DEAD_TIME_STORAGE_FULL`, severidad `CRITICAL`, con comienzo y finalización reales. El estado de almacenamiento, conectividad, transmisión y autorización permanece separado; no se interpolan posiciones ni se acredita permanencia comercial durante el hueco.
+- Completar anti-rollback, recuperación de última política válida, ACK de revocación y conciliación restringida sin aceptar ni borrar evidencia ambigua tácitamente. Los objetivos de heap son ≤192 MiB para 54 000 a 256 MiB y ≤384 MiB para 100 000 a 512 MiB; cualquier incumplimiento queda explícito.
+- Se mantienen 128 MiB, 100 000 registros y reserva física de 64 MiB. W2-R2 no autoriza W3, despliegue, instalación, ManageEngine, worker comercial operativo, filtro 50 m, sync 600 s, Alive Signal nuevo ni cambio de la regla comercial de 600 s.
+
+**Resultado de laboratorio:** la decisión de pausa quedó implementada parcialmente; el margen de heap de 25 % falló en 54.000/256 y 100.000/512. Antirollback transaccional, doble falla de política, ACK de revocación y conciliación restringida siguen como puertas abiertas. Véase [w2-r2-final-report.md](w2-r2-final-report.md). Esta ejecución no constituye aprobación de release ni W3.
+
+
 ## W2-R1 — autorización expresa del propietario
 
 Esta adenda sustituye, solo para Corporate MDM con prueba válida, la decisión histórica de W2 que mantenía el límite offline de 12 horas. Las secciones W1/W2 siguientes documentan el estado anterior; Personal conserva ese límite.

@@ -27,6 +27,11 @@ export function evaluateDiagnostic(
 ): DiagnosticFinding[] {
   const noCommunication =
     lastCommunicationAt !== null && now.getTime() - lastCommunicationAt.getTime() > FIFTEEN_MIN;
+  const storageFinding: DiagnosticFinding[] = snapshot?.storage_incident &&
+    snapshot.storage_incident.state !== 'RESOLVED'
+    ? [{ code: 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL', classification: 'CONFIRMED',
+      source: 'GPS_V2_LOCAL' }]
+    : [];
   if (!snapshot || !receivedAt)
     return [
       ...(noCommunication
@@ -41,16 +46,19 @@ export function evaluateDiagnostic(
   const observed = Date.parse(snapshot.observed_at);
   if (now.getTime() - receivedAt.getTime() > FIFTEEN_MIN)
     return [
+      ...storageFinding,
       ...(noCommunication
         ? [{ code: 'DEVICE_OFFLINE', classification: 'OFFLINE', source: 'SERVER' } as const]
         : []),
       { code: 'DIAGNOSTIC_STALE', classification: 'STALE', source: 'SERVER' },
     ];
   if (now.getTime() - observed > FIFTEEN_MIN || observed - now.getTime() > 5 * 60_000)
-    return [{ code: 'DIAGNOSTIC_STALE', classification: 'STALE', source: 'SERVER' }];
+    return [...storageFinding,
+      { code: 'DIAGNOSTIC_STALE', classification: 'STALE', source: 'SERVER' }];
   const out: DiagnosticFinding[] = [];
   const add = (code: string, classification: FindingClass, source: DiagnosticFinding['source']) =>
     out.push({ code, classification, source });
+  out.push(...storageFinding);
   const p = snapshot.permissions;
   if (
     (expected.ownership === 'CORPORATE_MANAGED' && snapshot.gps.tracking_mode === 'WORK_WINDOW') ||

@@ -25,9 +25,20 @@ class TrackingController(
     private val identity: Identity, private val clock: AgentClock, private val policy: PolicyEngine,
     private val store: AgentStore, private val runtime: TrackingRuntime, private val health: HealthProbe,
     private val diagnostics: DiagnosticRecorder = NoopDiagnostics,
+    private val storagePause: StoragePauseJournal? = null,
     private val onPendingQueued: () -> Unit = {}
 ) {
     private var lastWindowObservation: Triple<Long?, Long?, DiagnosticReason>? = null
+
+    private fun pauseForStorageFailure(failure: Exception): Boolean {
+        val reason = failure.message?.takeIf { it in setOf("queue_full",
+            "queue_bytes_full", "queue_device_space_full") }
+            ?: if (failure is java.io.IOException) "queue_device_space_full" else return false
+        val control = storagePause ?: return false
+        try { control.pause(reason, store.pendingCount(), clock.read().wallMs) }
+        finally { runtime.pauseCapture() }
+        return true
+    }
 
     fun refreshConfig(transport: AuthenticatedConfigTransport): Snapshot {
         try {
@@ -61,6 +72,7 @@ class TrackingController(
             snapshot
             }
         } catch (failure: Exception) {
+            pauseForStorageFailure(failure)
             diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.POLICY_REFRESH_FAILED, clock.read().wallMs,
                 DiagnosticReason.CONFIG_REQUEST_FAILED))
             throw failure
@@ -68,6 +80,25 @@ class TrackingController(
     }
 
     @Synchronized fun tick() {
+        try { tickInternal() }
+        catch (failure: Exception) {
+            if (!pauseForStorageFailure(failure)) throw failure
+        }
+    }
+
+    private fun tickInternal() {
+        val journal = store as? JournalAgentStore
+        if (storagePause != null && journal != null &&
+            storagePause.read()?.state !in setOf("OPEN", "RECOVERING")) {
+            journal.storageCapacity().exhaustionReason()?.let { reason ->
+                storagePause.pause(reason, journal.pendingCount(), clock.read().wallMs)
+            }
+        }
+        if (storagePause != null && journal != null &&
+            !storagePause.tryResume(journal, clock.read().wallMs)) {
+            if (runtime.isRegistered()) runtime.pauseCapture()
+            return
+        }
         val assessment = policy.assess()
         val allowed = assessment.window
         val observation = Triple(allowed?.snapshot?.assignmentVersion,
@@ -170,6 +201,10 @@ class TrackingController(
     }
 
     @Synchronized fun onLocationDecision(fix: LocationFix): DiagnosticReason {
+        if (storagePause?.read()?.state in setOf("OPEN", "RECOVERING")) {
+            if (runtime.isRegistered()) runtime.pauseCapture()
+            return DiagnosticReason.BUFFER_UNAVAILABLE
+        }
         val receivedAt = fix.receivedAtMs ?: clock.read().wallMs
         val snapshot = policy.snapshot()
         val base = DiagnosticEvent(DiagnosticKind.CALLBACK_RECEIVED, receivedAt,
@@ -225,6 +260,7 @@ class TrackingController(
             if (failure.message == "queue_full" || failure.message == "queue_bytes_full" ||
                 failure.message == "queue_device_space_full" ||
                 failure is java.io.IOException) {
+                pauseForStorageFailure(failure)
                 diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.BUFFER_ALERT, receivedAt,
                     DiagnosticReason.BUFFER_UNAVAILABLE, recordKind = RecordKind.LOCATION, count = 100))
                 return reject(DiagnosticReason.BUFFER_UNAVAILABLE)

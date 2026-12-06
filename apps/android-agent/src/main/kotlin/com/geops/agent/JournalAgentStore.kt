@@ -113,6 +113,12 @@ class JournalAgentStore(
         load().let { CaptureStoreStatus(it.lastLocationDueMs, it.bufferAlertLevel) }
     }
 
+    fun storageCapacity(): StorageCapacity = synchronized(context) {
+        val state = load()
+        StorageCapacity(context.diskBytes, state.pending.size, capacityBytes, capacityRecords,
+            Files.getFileStore(root).usableSpace, minimumFreeBytes)
+    }
+
     override fun appendLocation(record: PendingRecord): Unit = synchronized(context) {
         require(record.kind == RecordKind.LOCATION) { "location_kind" }
         val before = load()
@@ -140,21 +146,33 @@ class JournalAgentStore(
         block(next)
         require(next.pending.size <= capacityRecords) { "queue_full" }
         val old = before.pending.associateBy { it.id }
-        val current = next.pending.associateBy { it.id }
-        require(old.size == before.pending.size && current.size == next.pending.size) { "queue_duplicate_id" }
-        val removed = old.keys - current.keys
-        require(removed.all { it in ackIds }) { "pending_without_ack" }
-        next.pending.forEach { record -> old[record.id]?.let { previous ->
-            require(previous.kind == record.kind && previous.payload == record.payload &&
-                previous.createdAtMs == record.createdAtMs && previous.wireVersion == record.wireVersion) {
-                "pending_original_changed"
+        require(old.size == before.pending.size) { "queue_duplicate_id" }
+        val seen = HashSet<String>(next.pending.size)
+        val upserts = ArrayList<PendingRecord>()
+        var oldIndex = 0
+        var newRecordsStarted = false
+        next.pending.forEach { record ->
+            require(seen.add(record.id)) { "queue_duplicate_id" }
+            val previous = old[record.id]
+            if (previous == null) {
+                newRecordsStarted = true
+                upserts.add(record)
+            } else {
+                require(!newRecordsStarted) { "queue_reordered" }
+                require(previous.kind == record.kind && previous.payload == record.payload &&
+                    previous.createdAtMs == record.createdAtMs &&
+                    previous.wireVersion == record.wireVersion) { "pending_original_changed" }
+                while (oldIndex < before.pending.size && before.pending[oldIndex].id != record.id) {
+                    require(before.pending[oldIndex].id in ackIds) { "pending_without_ack" }
+                    oldIndex++
+                }
+                require(oldIndex < before.pending.size) { "queue_reordered" }
+                oldIndex++
+                if (previous != record) upserts.add(record)
             }
-        } }
-        val retainedOrder = next.pending.map { it.id }.filter { it in old }
-        require(retainedOrder == before.pending.map { it.id }.filter { it !in removed }) { "queue_reordered" }
-        val firstNew = next.pending.indexOfFirst { it.id !in old }
-        require(firstNew < 0 || next.pending.drop(firstNew).all { it.id !in old }) { "queue_reordered" }
-        val upserts = next.pending.filter { old[it.id] != it }
+        }
+        val removed = old.keys - seen
+        require(removed.all { it in ackIds }) { "pending_without_ack" }
         val entry = JSONObject().put("seq", context.sequence + 1)
             .put("metadata", JSONObject(StateCodec.encode(next, includePending = false)))
             .put("remove", JSONArray().also { a -> removed.forEach(a::put) })
@@ -363,6 +381,7 @@ class JournalAgentStore(
         }
         val tmp = Files.createTempFile(path.parent, ".checkpoint-", ".tmp")
         try {
+            val expectedDigest = MessageDigest.getInstance("SHA-256")
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, key)
             val nonce = requireNotNull(cipher.iv)
@@ -372,11 +391,15 @@ class JournalAgentStore(
                 output.write(3)
                 output.write(nonce)
                 BufferedWriter(OutputStreamWriter(CipherOutputStream(output, cipher), Charsets.UTF_8)).use { writer ->
-                    writer.write(StateCodec.encode(state, includePending = false))
+                    val metadata = StateCodec.encode(state, includePending = false)
+                    expectedDigest.update(metadata.toByteArray(Charsets.UTF_8))
+                    writer.write(metadata)
                     writer.newLine()
                     state.pending.forEachIndexed { index, record ->
                         val line = StateCodec.encodeRecord(record).toString()
                         require(line.length <= MAX_FRAME_BYTES) { "checkpoint_record_too_large" }
+                        expectedDigest.update(0)
+                        expectedDigest.update(line.toByteArray(Charsets.UTF_8))
                         writer.write(line)
                         writer.newLine()
                         if (index % 128 == 0) {
@@ -395,8 +418,8 @@ class JournalAgentStore(
                 "queue_device_space_full"
             }
             // Authenticate and parse the entire stream before changing the authority.
-            val verified = readCheckpoint(tmp)
-            require(stateDigest(verified).contentEquals(stateDigest(state))) { "checkpoint_mismatch" }
+            require(verifyCheckpointDigest(tmp).contentEquals(expectedDigest.digest())) {
+                "checkpoint_mismatch" }
             Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         } finally { Files.deleteIfExists(tmp) }
     }
@@ -440,6 +463,42 @@ class JournalAgentStore(
         }
     }
 
+    /** Authenticates and validates a checkpoint without retaining a second 100k-record state. */
+    private fun verifyCheckpointDigest(path: Path): ByteArray {
+        BufferedInputStream(Files.newInputStream(path), 64 * 1024).use { input ->
+            require(input.read() == 3) { "checkpoint_format" }
+            val nonce = ByteArray(12)
+            var filled = 0
+            while (filled < nonce.size) {
+                val n = input.read(nonce, filled, nonce.size - filled)
+                require(n > 0) { "checkpoint_truncated" }
+                filled += n
+            }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, nonce))
+            cipher.updateAAD(checkpointAad(path))
+            BufferedReader(InputStreamReader(CipherInputStream(input, cipher), Charsets.UTF_8),
+                64 * 1024).use { reader ->
+                val metadata = reader.readLine() ?: error("checkpoint_truncated")
+                require(metadata.length <= MAX_FRAME_BYTES) { "checkpoint_metadata_too_large" }
+                StateCodec.decode(metadata)
+                val digest = MessageDigest.getInstance("SHA-256")
+                digest.update(metadata.toByteArray(Charsets.UTF_8))
+                val ids = HashSet<String>()
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    require(line.length <= MAX_FRAME_BYTES && ids.size < capacityRecords) {
+                        "checkpoint_record_limit" }
+                    val record = StateCodec.decodeRecord(JSONObject(line))
+                    require(ids.add(record.id)) { "queue_duplicate_id" }
+                    digest.update(0)
+                    digest.update(line.toByteArray(Charsets.UTF_8))
+                }
+                return digest.digest()
+            }
+        }
+    }
+
     private fun checkpointAad(path: Path): ByteArray =
         "GEOPS-AGENT-CHECKPOINT-V3:${path.parent.fileName}".toByteArray(Charsets.US_ASCII)
 
@@ -477,16 +536,6 @@ class JournalAgentStore(
                 "queue_device_space_full" }
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         } finally { Files.deleteIfExists(tmp) }
-    }
-
-    private fun stateDigest(state: AgentState): ByteArray {
-        val digest = MessageDigest.getInstance("SHA-256")
-        digest.update(StateCodec.encode(state, includePending = false).toByteArray(Charsets.UTF_8))
-        state.pending.forEach {
-            digest.update(0)
-            digest.update(StateCodec.encodeRecord(it).toString().toByteArray(Charsets.UTF_8))
-        }
-        return digest.digest()
     }
 
     private fun seal(raw: ByteArray, aad: String): ByteArray {

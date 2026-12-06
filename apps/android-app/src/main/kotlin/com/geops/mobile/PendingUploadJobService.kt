@@ -64,6 +64,8 @@ class PendingUploadJobService : JobService() {
                     val key = AndroidKeys.existingStateKey(AgentRuntime.STATE_ALIAS)
                     val stateFile = AgentStateFiles.resolve(context.filesDir.toPath(), identity, key)
                     val store = JournalAgentStore(stateFile, key)
+                    val storagePause = com.geops.agent.StoragePauseJournal(
+                        stateFile.resolveSibling("${stateFile.fileName}.storage-pause"), key, identity)
                     if (store.read().hasUploadWork(identity) && !store.read().uploadAuthBlocked) {
                         val clock = AndroidAgentClock(applicationContext) { "upload-only" }
                         val diagnostics = EncryptedDiagnosticJournal(
@@ -89,6 +91,9 @@ class PendingUploadJobService : JobService() {
                     }
                     UploadDrainGate.release()
                     claimed = false
+                    if (!stopped.get() && storagePause.read()?.state in setOf("OPEN", "RECOVERING") &&
+                        storagePause.tryResume(store, System.currentTimeMillis()))
+                        WindowWakeScheduler.reconcile(context)
                     if (!stopped.get() && !AgentRuntime.isRunning())
                         refreshDormantPolicy(context, identity, keyId, store, key)
                     if (!stopped.get()) {
