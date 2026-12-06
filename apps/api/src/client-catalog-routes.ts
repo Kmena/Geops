@@ -48,10 +48,12 @@ export function registerClientCatalogRoutes(
       ...(ifMatch ? { ifMatch } : {}),
     };
   };
-  app.get('/v1/admin/client-capabilities', async (request) => {
-    const admin = await requireAdmin(request, auth);
-    return service.capabilities(admin.id);
-  });
+  app.get('/v1/admin/client-capabilities', (request, reply) =>
+    retryMapRead(reply, async () => {
+      const admin = await requireAdmin(request, auth);
+      return service.capabilities(admin.id);
+    }),
+  );
   app.get<{ Querystring: Query }>('/v1/admin/clients', async (request) => {
     const admin = await requireAdmin(request, auth);
     if (Object.keys(request.query).some((key) => !['q', 'state', 'cursor', 'limit'].includes(key)))

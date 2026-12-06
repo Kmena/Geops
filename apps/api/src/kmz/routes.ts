@@ -2,6 +2,7 @@ import type { Readable } from 'node:stream';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { requireAdmin } from '../admin-auth/routes.js';
 import type { AdminAuthService } from '../admin-auth/service.js';
+import { retryMapRead } from '../db/map-read-retry.js';
 import { ApiError } from '../errors.js';
 import { HARD_LIMITS } from './parser.js';
 import type { KmzService } from './service.js';
@@ -62,11 +63,13 @@ export function registerKmzRoutes(
       return response.body;
     },
   });
-  app.get<{ Querystring: Query }>(base, async (request, reply) => {
-    const actorId = await read(request);
-    reply.header('cache-control', 'no-store');
-    return service.list(actorId, request.query);
-  });
+  app.get<{ Querystring: Query }>(base, (request, reply) =>
+    retryMapRead(reply, async () => {
+      const actorId = await read(request);
+      reply.header('cache-control', 'no-store');
+      return service.list(actorId, request.query);
+    }),
+  );
   app.get<{ Params: Params }>(`${base}/:id`, async (request, reply) => {
     const actorId = await read(request);
     reply.header('cache-control', 'no-store');

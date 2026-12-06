@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { requireAdmin } from '../admin-auth/routes.js';
 import type { AdminAuthService } from '../admin-auth/service.js';
+import { retryMapRead } from '../db/map-read-retry.js';
 import { ApiError } from '../errors.js';
 import type { KmzService } from './service.js';
 import type { KmzReviewService } from './review.js';
@@ -31,11 +32,13 @@ export function registerKmzReviewRoutes(
     if (!value) throw new ApiError(401, 'unauthorized', 'Unauthorized');
     return value;
   };
-  app.get(`${base}/capabilities`, async (request, reply) => {
-    const admin = await requireAdmin(request, auth);
-    reply.header('cache-control', 'no-store');
-    return review.capabilities(admin.id);
-  });
+  app.get(`${base}/capabilities`, (request, reply) =>
+    retryMapRead(reply, async () => {
+      const admin = await requireAdmin(request, auth);
+      reply.header('cache-control', 'no-store');
+      return review.capabilities(admin.id);
+    }),
+  );
   app.get<{ Params: Params }>(`${base}/:id/review/summary`, async (request, reply) => {
     reply.header('cache-control', 'no-store');
     return review.summary(await read(request), request.params.id);
@@ -60,14 +63,15 @@ export function registerKmzReviewRoutes(
   );
   app.get<{ Params: Params; Querystring: Query }>(
     `${base}/:id/review/map`,
-    async (request, reply) => {
-      reply.header('cache-control', 'no-store');
-      const actorId = await read(request);
-      const { scope } = request.query;
-      if (scope !== undefined && scope !== 'client-candidates')
-        throw new ApiError(422, 'invalid_request', 'Invalid request');
-      return review.map(actorId, request.params.id, scope === 'client-candidates');
-    },
+    (request, reply) =>
+      retryMapRead(reply, async () => {
+        reply.header('cache-control', 'no-store');
+        const actorId = await read(request);
+        const { scope } = request.query;
+        if (scope !== undefined && scope !== 'client-candidates')
+          throw new ApiError(422, 'invalid_request', 'Invalid request');
+        return review.map(actorId, request.params.id, scope === 'client-candidates');
+      }),
   );
   app.get<{ Params: Params }>(`${base}/:id/review/records/:recordId`, async (request, reply) => {
     reply.header('cache-control', 'no-store');

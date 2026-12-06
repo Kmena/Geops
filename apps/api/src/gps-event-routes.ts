@@ -130,23 +130,24 @@ export function registerGpsEventRoutes(
   );
   app.get<{ Params: { device_id: string }; Querystring: Query }>(
     '/v1/admin/devices/:device_id/locations',
-    async (request) => {
-      const admin = await requireAdmin(request, adminAuth);
-      const args = page(request.query, ['cursor', 'limit', 'from', 'to', 'session_id']);
-      const reason = single(request.headers['x-geops-access-reason']);
-      if (!reason) throw new ApiError(422, 'access_reason_required', 'Invalid request');
-      return events.readPositions(
-        admin.id,
-        request.id,
-        request.params.device_id,
-        reason,
-        request.query.from ?? '',
-        request.query.to ?? '',
-        args.cursor,
-        args.limit,
-        request.query.session_id,
-      );
-    },
+    (request, reply) =>
+      retryMapRead(reply, async () => {
+        const admin = await requireAdmin(request, adminAuth);
+        const args = page(request.query, ['cursor', 'limit', 'from', 'to', 'session_id']);
+        const reason = single(request.headers['x-geops-access-reason']);
+        if (!reason) throw new ApiError(422, 'access_reason_required', 'Invalid request');
+        return events.readPositions(
+          admin.id,
+          request.id,
+          request.params.device_id,
+          reason,
+          request.query.from ?? '',
+          request.query.to ?? '',
+          args.cursor,
+          args.limit,
+          request.query.session_id,
+        );
+      }),
   );
   app.get<{ Params: { device_id: string }; Querystring: Query }>(
     '/v1/admin/devices/:device_id/locations/preview',
@@ -169,9 +170,10 @@ export function registerGpsEventRoutes(
   );
   app.get<{ Params: { device_id: string } }>(
     '/v1/admin/devices/:device_id/locations/latest',
-    async (request) => {
-      const admin = await requireAdmin(request, adminAuth);
-      return events.readLatestPosition(admin.id, request.id, request.params.device_id);
-    },
+    (request, reply) =>
+      retryMapRead(reply, async () => {
+        const admin = await requireAdmin(request, adminAuth);
+        return events.readLatestPosition(admin.id, request.id, request.params.device_id);
+      }),
   );
 }

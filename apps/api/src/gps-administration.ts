@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from 'pg';
 import { requireAdmin } from './admin-auth/routes.js';
 import type { AdminAuthService } from './admin-auth/service.js';
 import { appendAudit } from './audit/index.js';
+import { retryMapRead } from './db/map-read-retry.js';
 import { ApiError } from './errors.js';
 import { requireInstallationAccess } from './device-identity/admin-scope.js';
 import type { GpsPolicyService } from './gps-policy-service.js';
@@ -624,14 +625,18 @@ export function registerGpsAdministrationRoutes(
   auth: AdminAuthService,
   service: GpsAdministrationService,
 ): void {
-  app.get('/v1/admin/gps-capabilities', async (request) => {
-    const admin = await requireAdmin(request, auth);
-    return service.capabilities(admin.id, request.id);
-  });
-  app.get('/v1/admin/gps-devices', async (request) => {
-    const admin = await requireAdmin(request, auth);
-    return service.devices(admin.id, request.id);
-  });
+  app.get('/v1/admin/gps-capabilities', (request, reply) =>
+    retryMapRead(reply, async () => {
+      const admin = await requireAdmin(request, auth);
+      return service.capabilities(admin.id, request.id);
+    }),
+  );
+  app.get('/v1/admin/gps-devices', (request, reply) =>
+    retryMapRead(reply, async () => {
+      const admin = await requireAdmin(request, auth);
+      return service.devices(admin.id, request.id);
+    }),
+  );
   app.put<{ Params: { id: string } }>(
     '/v1/admin/gps-devices/:id/tracking-authorization',
     async (request) => {

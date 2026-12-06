@@ -539,6 +539,19 @@ try {
     check(attempts === 2 && recoveredMap.json().items.length === 0, 'one retry preserves the page');
 
     attempts = 0;
+    held = await connect();
+    const capabilities = await busyApp.inject({
+      method: 'GET',
+      url: '/v1/admin/client-capabilities',
+      headers: { cookie: ownerSession.cookie },
+    });
+    status(capabilities, 200, 'map capabilities recover after an actual pg-pool timeout');
+    check(
+      attempts === 2 && capabilities.json().capabilities.includes('visit.catalog.read'),
+      'capability retry returns the authorized grants',
+    );
+
+    attempts = 0;
     releaseAfterFirstTimeout = false;
     held = await connect();
     const busyMap = await readMap();
