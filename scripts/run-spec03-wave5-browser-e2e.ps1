@@ -1,7 +1,7 @@
 # SPEC-03 Waves 1-3 and 5 browser verification on synthetic PostGIS.
 # Everything runs on loopback and uses a temporary, synthetic database inside a volume-free container.
 param([switch]$OnlyR1, [switch]$OnlyR2, [switch]$WithW5, [switch]$WithW6, [switch]$WithW6R1,
-  [switch]$W6R3Evidence)
+  [switch]$W6R3Evidence, [switch]$W6R4Evidence)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec03-e2e-$PID"
@@ -24,6 +24,12 @@ $webProcess = $null
 $containerStarted = $false
 $browserStarted = $false
 $cliLocationPushed = $false
+$loadProcess = $null
+$r4Evidence = Join-Path $root 'output/playwright/spec06-w6-r4'
+$r4Environment = @{}
+foreach ($name in @('GEOPS_W6_R4_RUN','GEOPS_W6_R4_VISUAL_DIR','GEOPS_W6_R2','GEOPS_COMMERCIAL_AUTO_EVALUATION')) {
+  $r4Environment[$name] = [Environment]::GetEnvironmentVariable($name,'Process')
+}
 
 function Assert-PortFree([int]$port) {
   $socket = [System.Net.Sockets.TcpClient]::new()
@@ -55,10 +61,12 @@ try {
   if ($WithW6 -and (-not $OnlyR2 -or $WithW5)) { throw 'Use -OnlyR2 -WithW6 for the W6 browser matrix.' }
   if ($WithW6R1 -and (-not $OnlyR2 -or $WithW5 -or $WithW6 -or $OnlyR1)) { throw 'Use -OnlyR2 -WithW6R1 for the W6-R1 map checks.' }
   if ($W6R3Evidence -and -not $WithW6R1) { throw 'W6R3Evidence requires WithW6R1.' }
+  if ($W6R4Evidence -and (-not $WithW6R1 -or $W6R3Evidence)) { throw 'W6R4Evidence requires WithW6R1.' }
   foreach ($port in @(3500, 3501)) { Assert-PortFree $port }
   & docker image inspect 'postgis/postgis:18-3.6' *> $null
   if ($LASTEXITCODE -ne 0) { throw 'The PostGIS image is not cached locally.' }
   $startup = if ($WithW6 -or $WithW6R1) { @('-e', 'PGCTLTIMEOUT=300') } else { @() }
+  if ($W6R4Evidence) { $startup += @('--cpus', '1', '--memory', '1g') }
   & docker run --rm --name $container -e POSTGRES_PASSWORD=synthetic-only @startup -p '127.0.0.1::5432' -d 'postgis/postgis:18-3.6' | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Could not start disposable PostGIS.' }
   $containerStarted = $true
@@ -110,6 +118,12 @@ try {
   }
 
   $node = (Get-Command node).Source
+  if ($W6R4Evidence) {
+    $env:GEOPS_W6_R4_RUN = 'visual'
+    $env:GEOPS_W6_R4_VISUAL_DIR = $cliDirectory
+    $env:GEOPS_W6_R2 = '1'
+    $env:GEOPS_COMMERCIAL_AUTO_EVALUATION = 'lab'
+  }
   $apiProcess = Start-Process -FilePath $node -ArgumentList @('--import', 'tsx', 'apps/api/test/client-catalog-browser-server.mjs') -WorkingDirectory $root -WindowStyle Hidden -PassThru
   Wait-Endpoint 'http://127.0.0.1:3500/health/live' $apiProcess
   $vite = Join-Path $root 'node_modules/vite/bin/vite.js'
@@ -173,17 +187,36 @@ try {
         Write-Output "W6 Chromium: $($result.sites_in_W6_catalog) sites / $($result.positions) positions PASS"
       }
     } elseif ($WithW6R1) {
-      $evidence = Join-Path $root $(if ($W6R3Evidence) { 'output/playwright/spec06-w6-r3' } else { 'output/spec06-w6-r1/browser' })
+      $evidence = if ($W6R4Evidence) { $r4Evidence } else { Join-Path $root $(if ($W6R3Evidence) { 'output/playwright/spec06-w6-r3' } else { 'output/spec06-w6-r1/browser' }) }
       New-Item -ItemType Directory -Force -Path $evidence | Out-Null
       $code = (Get-Content -Raw -LiteralPath $spec06W6R1TestFile).Replace('__W6_R1_OUTPUT__', (ConvertTo-Json -Compress $evidence))
       $runFile = Join-Path $cliDirectory 'spec06-w6-r1-map.js'
       Set-Content -LiteralPath $runFile -Value $code
+      if ($W6R4Evidence) {
+        $loadProcess = Start-Process -FilePath $node -ArgumentList @('--import', 'tsx', 'apps/api/test/spec06-w6-gps-load.mjs') -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardError (Join-Path $r4Evidence 'gps-load.log')
+        $readyPath = Join-Path $cliDirectory 'load.ready'
+        for ($attempt = 0; $attempt -lt 480 -and -not (Test-Path -LiteralPath $readyPath); $attempt++) {
+          if ($loadProcess.HasExited) { throw 'Chromium GPS workload exited before its first burst.' }
+          Start-Sleep -Milliseconds 250
+        }
+        if (-not (Test-Path -LiteralPath $readyPath)) { throw 'Chromium GPS workload seed timed out.' }
+        Write-Output "W6-R4 synchronized GPS burst scheduled at $(Get-Content -LiteralPath $readyPath)"
+      }
       $output = & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" --raw run-code --filename $runFile
       if ($LASTEXITCODE -ne 0) { throw "W6-R1 browser scenario failed: $output" }
       $result = ($output | Out-String).Trim() | ConvertFrom-Json
-      if ($result.result -ne 'PASS') { throw "Unexpected W6-R1 browser result: $output" }
       ConvertTo-Json -Depth 10 -InputObject $result | Set-Content -LiteralPath (Join-Path $evidence 'results.json')
+      if ($result.result -ne 'PASS') { throw "Unexpected W6-R1 browser result: $output" }
       Write-Output "W6-R1 Chromium: $($result.checks.Count) checks passed."
+      if ($W6R4Evidence) {
+        $longRun = Join-Path $cliDirectory 'spec06-w5-map.js'
+        (Get-Content -Raw -LiteralPath $spec06W5TestFile).Replace('output/playwright/spec06-w5', 'output/playwright/spec06-w6-r4') | Set-Content -LiteralPath $longRun
+        $longOutput = & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" --raw run-code --filename $longRun
+        if ($LASTEXITCODE -ne 0) { throw "W6-R4 long-track browser scenario failed: $longOutput" }
+        $long = ($longOutput | Out-String).Trim() | ConvertFrom-Json
+        if ($long.result -ne 'PASS') { throw "Unexpected W6-R4 long-track browser result: $longOutput" }
+        $long | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $evidence 'long-track.json')
+      }
     } elseif (-not $WithW5) {
     New-Item -ItemType Directory -Force -Path (Join-Path $root 'output/playwright/spec06-r2') | Out-Null
     $r2Output = & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" --raw run-code --filename $spec06R2TestFile
@@ -224,6 +257,13 @@ try {
   }
   }
 } finally {
+  if ($loadProcess) {
+    New-Item -ItemType File -Force -Path (Join-Path $cliDirectory 'load.stop') | Out-Null
+    if (-not $loadProcess.WaitForExit(90000)) { Stop-Process -Id $loadProcess.Id }
+    $loadReport = Join-Path $cliDirectory 'load.json'
+    if (Test-Path -LiteralPath $loadReport) { Copy-Item -LiteralPath $loadReport -Destination $r4Evidence }
+  }
+  foreach ($name in $r4Environment.Keys) { [Environment]::SetEnvironmentVariable($name,$r4Environment[$name],'Process') }
   if ($browserStarted) {
     & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" close *> $null
   }

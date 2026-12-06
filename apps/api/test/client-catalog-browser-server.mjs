@@ -19,6 +19,7 @@ import { GpsAdministrationService } from '../src/gps-administration.ts';
 import { KmzService } from '../src/kmz/service.ts';
 import { KmzAnalysisService } from '../src/kmz/analysis.ts';
 import { KmzReviewService } from '../src/kmz/review.ts';
+import { createApiPool } from '../src/db/pool.ts';
 
 const url = process.env.DATABASE_URL;
 if (
@@ -27,7 +28,10 @@ if (
   process.env.GEOPS_DATA_MODE !== 'synthetic'
 )
   throw new Error('Disposable synthetic DB required');
-const pool = new pg.Pool({ connectionString: url, max: 5 });
+const pool =
+  process.env.GEOPS_W6_R4_RUN === 'visual'
+    ? createApiPool(url)
+    : new pg.Pool({ connectionString: url, max: 5 });
 const owner = (
   await pool.query("SELECT id FROM admin_user WHERE email_normalized='owner@example.invalid'")
 ).rows[0].id;

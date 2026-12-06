@@ -1,11 +1,13 @@
 # Rehearse image replacement on one disposable PostgreSQL database. No registry is used for output.
 param([string]$Candidate = 'HEAD',
   [string]$Baseline = '1fd3ff0608bdac06bfae2e64f769faf771e54f29',
-  [switch]$ReuseImages, [switch]$ReusePriorImage, [switch]$OfflineRuntimeInstall, [switch]$W6R3Evidence)
+  [switch]$ReuseImages, [switch]$ReusePriorImage, [switch]$OfflineRuntimeInstall, [switch]$W6R3Evidence,
+  [switch]$W6R4Evidence)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-$out = Join-Path $root $(if ($W6R3Evidence) { 'output/spec06-w6-r3/image' } else { 'output/spec06-w6-r1/image' })
+if ($W6R3Evidence -and $W6R4Evidence) { throw 'Choose one rollback evidence directory.' }
+$out = Join-Path $root $(if ($W6R4Evidence) { 'output/spec06-w6-r4/image' } elseif ($W6R3Evidence) { 'output/spec06-w6-r3/image' } else { 'output/spec06-w6-r1/image' })
 $tmp = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) "geops-w6-r1-image-$PID")
 $tag = "geops-spec06-w6-r1-image-$PID"
 $pg = "$tag-db"

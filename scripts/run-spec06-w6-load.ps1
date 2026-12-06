@@ -1,7 +1,7 @@
 # Run the signed GPS comparison, or the timed mixed soak, in isolated PostGIS.
 param([ValidateRange(1,10)][int]$Rounds = 2, [ValidateRange(0,14400)][int]$SoakSeconds = 0,
   [ValidatePattern('^(1|10|25|50|100)(,(1|10|25|50|100))*$')][string]$Targets = '1,10,25,50,100',
-  [switch]$Resilience, [switch]$Tuned, [switch]$R1, [switch]$Mixed,
+  [switch]$Resilience, [switch]$Tuned, [switch]$R1, [switch]$Mixed, [switch]$R4Regressions,
   [ValidateSet('all','smoke','nominal','growth-stress','reconnection','remaining','recheck','continuous')][string]$CapacityPlan,
   [string]$CapacityCases,
   [ValidateSet('baseline','candidate','candidate-admission','candidate-smoke','candidate-soak','candidate-scale')][string]$CapacityRevision,
@@ -12,6 +12,7 @@ if (($CapacityPlan -eq 'recheck') -ne [bool]$CapacityCases) {
   throw 'CapacityCases is required for recheck and applies only to that plan.'
 }
 if ($CapacityRevision -and -not $CapacityPlan) { throw 'CapacityRevision requires CapacityPlan.' }
+if ($R4Regressions -and ($CapacityPlan -or $Resilience -or $SoakSeconds)) { throw 'Select the R4 regression run alone.' }
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec06-w6-load-$PID"
 $db = "geops_verify_$(Get-Date -Format 'yyyyMMddHHmmss')"
@@ -67,7 +68,33 @@ try {
   Remove-Item Env:GEOPS_W6_R2_ROLE -ErrorAction SilentlyContinue
   node --import tsx apps/api/test/client-catalog.integration.mjs
   node --import tsx apps/api/test/spec06-r2-extra-visits.integration.mjs
-  if ($Resilience) {
+  if ($R4Regressions) {
+    $tests = @(
+      'spec06-w5-worker.integration.mjs',
+      'route-catalog.integration.mjs',
+      'visit-schedule.integration.mjs',
+      'visit-evaluation.integration.mjs',
+      'agent-device-links.integration.mjs',
+      'compliance-dashboard.integration.mjs',
+      'gps-policy.integration.mjs',
+      'gps-health.integration.mjs',
+      'gps-mixed.integration.mjs',
+      'gps-operations.integration.mjs',
+      'mdm-managed-enrollment.integration.mjs',
+      'device-diagnostics.integration.mjs'
+    )
+    $results = @()
+    foreach ($test in $tests) {
+      $PSNativeCommandUseErrorActionPreference = $false
+      $output = & node --import tsx "apps/api/test/$test" 2>&1
+      $exit = $LASTEXITCODE
+      $PSNativeCommandUseErrorActionPreference = $true
+      $output | Out-Host
+      $results += @{ test=$test; exit=$exit; summary=@($output | Select-Object -Last 10 | ForEach-Object { "$_" }) }
+      ConvertTo-Json -InputObject $results -Depth 4 | Set-Content -LiteralPath 'output/spec06-w6-r4/postgis-regressions.json'
+    }
+    if (@($results | Where-Object exit -NE 0).Count) { throw 'One or more W6-R4 PostGIS regressions failed.' }
+  } elseif ($Resilience) {
     node --import tsx apps/api/test/spec06-w6-worker-crash.mjs controller
     docker restart $container | Out-Null
     Wait-Postgis
