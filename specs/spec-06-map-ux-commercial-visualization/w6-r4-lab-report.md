@@ -69,6 +69,19 @@ Se observó una ventana con 25 dispositivos distribuidos, tres supervisores y wo
 
 Se verificaron duración, persistencia y drenaje. Los errores GPS y cartográficos y el ACK p95 impiden aprobar el criterio integral de estabilidad. [Ensayo continuo y muestras](../../output/spec06-w6-r4/candidate-soak.json) · [Continuidad de Windows](../../output/spec06-w6-r4/candidate-soak-windows.json).
 
+## Recuperación de reconexiones
+
+La matriz con worker apagado priorizó W7-A. Incluyó 12 escenarios de 5, 10 y 25 dispositivos reconectados, tres supervisores y 650 sedes. Las filas muestran el tiempo hasta la última entrega del grupo reconectado, incluido el replay intencional, y las posiciones acumuladas recuperadas. Los controles nominales adicionales quedan registrados por separado.
+
+| Tiempo desconectado | 5 dispositivos | 10 dispositivos | 25 dispositivos |
+| --- | ---: | ---: | ---: |
+| 5 min | 25 posiciones en 55,40 s | 50 en 57,85 s | 125 en 21,44 s |
+| 15 min | 75 en 13,51 s | 150 en 24,82 s | 375 en 30,39 s |
+| 30 min | 150 en 22,34 s | 300 en 15,43 s | 750 en 52,26 s |
+| 60 min | 300 en 45,89 s | 600 en 37,13 s | 1.500 en 107,67 s |
+
+Se conciliaron **5.160/5.160** posiciones, incluidas 4.400 de backlog y 760 de control. En el caso de 25 dispositivos con 60 min acumulados se recuperaron las 60 posiciones aún ausentes en una secuencia posterior de 5,21 s. Se verificaron IDs, fechas originales, recibos y ausencia de duplicación indebida. Se registraron 597 intentos GPS HTTP 500 y 27 HTTP 503 del mapa en 177 lecturas. El p95 de ACK de los lotes de reconexión de 25 dispositivos fue de 9,13 a 16,72 s según la ventana. Los grupos de 5 y 10 se informan por tiempos de confirmación y recuperación porque tienen menos de 20 muestras por celda. [Matriz y reconciliación](../../output/spec06-w6-r4/candidate-reconnection.json) · [Continuidad de Windows](../../output/spec06-w6-r4/candidate-reconnection-windows.json).
+
 ## Rollback de imagen y recuperación
 
 El ciclo anterior → candidata → anterior → candidata pasó en el contenedor desechable. Las imágenes de `dab87556504a` y `d89896af25a0` registraron el mismo contrato compilado y las mismas 44 migraciones con sus sumas de verificación. La candidata aplicó cero migraciones. El respaldo lógico incluyó 826 entradas. Se confirmaron 11 posiciones v1 de laboratorio, dos reenvíos y un trabajo comercial procesado. La imagen anterior pudo volver a leer GPS, catálogo y evaluación, y se conservaron las huellas al restaurar la candidata. El RTO medido fue **15,09 s** y el RPO fue **cero posiciones** de ese ensayo. La evidencia previa de recuperación supervisada 0044, respaldo y restauración y resiliencia del worker se conserva en su revisión original. [Rollback R4](../../output/spec06-w6-r4/image/rollback.json) · [Recuperación 0044](../../output/spec06-w6/recovery-44.json) · [Backup y restauración](../../output/spec06-w6/backup-restore.json) · [Resiliencia del worker](../../output/spec06-w6/worker-resilience.json).
