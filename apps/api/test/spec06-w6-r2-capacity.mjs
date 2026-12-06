@@ -699,6 +699,11 @@ async function samplePostgis() {
 }
 
 function plansFor(mode, selection) {
+  const nominalSeconds = process.env.GEOPS_W1_SAMPLE_SECONDS === undefined
+    ? 900
+    : Number(process.env.GEOPS_W1_SAMPLE_SECONDS);
+  assert.ok(Number.isInteger(nominalSeconds) && nominalSeconds >= 300 && nominalSeconds <= 900,
+    'W1 nominal sample must retain at least one 300 s transmission cycle');
   const all = [];
   for (const order of [
     ['distributed', false],
@@ -711,7 +716,7 @@ function plansFor(mode, selection) {
       count: 25,
       supervisors: 3,
       sites: 650,
-      seconds: 900,
+      seconds: nominalSeconds,
       mode: order[0],
       active: order[1],
     });
