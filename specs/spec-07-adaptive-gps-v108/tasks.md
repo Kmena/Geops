@@ -3,7 +3,7 @@
 | Wave | Entrega | Gate de salida |
 |---|---|---|
 | W0 | auditoría, arquitectura, contratos, trazabilidad, actualización/campo | commit documental y decisiones abiertas visibles |
-| W1 | motores de captura/persistencia/transmisión separados; integrar fixes GPS divergentes | cola intacta y captura sin red |
+| W1 | consolidar SPEC-06 y GPS v16 con baselines independientes, integración trazable y regresión de laboratorio | cero regresiones nuevas, cola intacta, datos/migraciones compatibles y muestra de 25 dispositivos |
 | W2 | movimiento >50 m, referencia persistente, calidad y permanencia original | equivalencia de evidencia SPEC-06 |
 | W3 | sync 600 s, recuperación red/GPS, lotes, fase/jitter/backoff | ACK parcial y backlog sin duplicar |
 | W4 | heartbeat 600 s, API/estados/Web y compatibilidad comercial | estados/frescura separados y contratos aprobados |
@@ -12,4 +12,4 @@
 | W7 | candidata v1.0.8 firmada, piloto ManageEngine, 48 h física | evidencia integral y autorización específica |
 | W8 | revisión, aprobación explícita, promoción/monitoreo y recuperación | gate operativo firmado |
 
-W1 comienza solo con nueva autorización. Ningún cambio en main ni promoción SPEC-06 desde esta rama.
+W1 fue autorizado expresamente para la rama `codex/spec07-adaptive-gps-v108`. Su auditoría y los tres cherry-picks funcionales están hechos; la regresión Android/comercial/navegador y el rendimiento integrado están en curso. W2 requiere autorización separada. Ningún cambio en main ni promoción SPEC-06 desde esta rama.

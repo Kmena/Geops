@@ -17,7 +17,7 @@ Estos valores no prueban que la política instalada ya los use. Se conserva la r
 
 ## Diseño provisional sujeto a validación
 
-1. **Base W1:** reconciliar SPEC-06 con línea GPS v16/rollover en integración auditada; mantener esta base SPEC-06 para W0. Aprobación del merge técnico pendiente.
+1. **Base W1:** la autorización del propietario permitió reconciliar SPEC-06 y GPS v16 mediante tres cherry-picks funcionales auditados. La aceptación depende de la regresión y muestra de rendimiento W1; no autoriza W2.
 2. **Permanencia:** primera implementación con fix original e identificación/clasificación aditiva, sin compactación destructiva; demostrar equivalencia antes de cualquier compresión.
 3. **Calidad/histéresis:** usar timestamp, reloj monotónico y precisión del fix; definir umbrales numéricos mediante Moto G06 y fixtures de campo. No acreditar saltos inciertos.
 4. **Recuperación:** 120/180/300/600 s de laboratorio; cooldown, backoff, proveedor alterno y retorno a Fused por calibrar.
@@ -29,3 +29,10 @@ Estos valores no prueban que la política instalada ya los use. Se conserva la r
 10. **Comercial:** activar solo tras calibración física y gates SPEC-06; preservar revisión y evaluación tardía.
 
 No se ha aprobado decisión destructiva ni promoción operativa.
+
+## Decisiones de consolidación W1
+
+- Se eligió cherry-pick selectivo `d94d1fb` → `59244a2` → `97e1b26` sobre SPEC-06. Los workflows CI de publicación de la fuente GPS v16 no se copiaron.
+- Se conservan límites actuales de 10 000 registros/32 MiB, autorización offline de 12 h y borrado de cola solo tras ACK reconocido. Un incremento de capacidad o plazo de autorización requiere decisión de negocio y seguridad posterior; no se infiere de la retención de posiciones ya capturadas.
+- La versión Corporate fuente GPS v16 es v1.0.7.7/versionCode 14. La versión instalada, firma y versionCode final v1.0.8 quedan pendientes para una wave de actualización autorizada. W1 solo genera debug de laboratorio.
+- La muestra W1 usa cuatro casos de 25 dispositivos de 300 s y recuperación acumulada; el arnés histórico mantiene por defecto 900 s. Los resultados cortos no cierran SPEC06 W6-R3 ni certifican capacidad operativa.

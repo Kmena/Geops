@@ -1,6 +1,6 @@
 # SPEC-07 — Captura GPS adaptativa y sincronización resiliente
 
-**Estado:** W0 documental. Base: SPEC-06 `18ebe13bda2c0af489cf0f76e0ea0a6cc16c60d2`. Objetivo futuro: GEOPS Corporate 1.0.8. W1, APK candidata, instalación y despliegue no autorizados.
+**Estado:** W0 documental aprobado; W1 de consolidación autorizado y en validación de laboratorio. Base SPEC-06 `18ebe13bda2c0af489cf0f76e0ea0a6cc16c60d2`, GPS v16 `9fbc315a27ce6fa3dedba1768d81885c37342581`. Objetivo futuro: GEOPS Corporate 1.0.8. W2, APK candidata, instalación y despliegue no autorizados.
 
 ## Índice
 
@@ -18,5 +18,12 @@
 - [tasks.md](tasks.md): waves.
 - [traceability.md](traceability.md): GPS-001–020.
 - [rollout-rollback.md](rollout-rollback.md): promoción futura.
+
+## W1 — consolidación y evidencia
+
+- [w1-branch-divergence-audit.md](w1-branch-divergence-audit.md), [w1-integration-matrix.md](w1-integration-matrix.md) y [w1-integration-strategy.md](w1-integration-strategy.md): divergencia y estrategia.
+- [w1-baseline-before.md](w1-baseline-before.md) y [w1-baseline-after.md](w1-baseline-after.md): pruebas independientes y consolidadas.
+- [w1-integration-report.md](w1-integration-report.md) y [w1-regression-report.md](w1-regression-report.md): commits, cobertura e incidencias.
+- [w1-migration-report.md](w1-migration-report.md), [w1-offline-storage-review.md](w1-offline-storage-review.md), [w1-security-review.md](w1-security-review.md) y [w1-performance-baseline.md](w1-performance-baseline.md): datos, seguridad y capacidad.
 
 Los problemas medidos en SPEC-06 W6-R2 y los huecos de captura reportados permanecen abiertos.

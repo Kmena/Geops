@@ -1,6 +1,6 @@
 # Matriz de trazabilidad SPEC-07
 
-La evidencia de W0 es diseño o auditoría, no implementación. Las rutas se refieren a esta base salvo indicación de rama GPS v16.
+La evidencia de W0 es diseño o auditoría. W1 integra los tres commits funcionales GPS v16 sobre SPEC-06; véanse [w1-integration-report.md](w1-integration-report.md), [w1-baseline-after.md](w1-baseline-after.md) y [w1-regression-report.md](w1-regression-report.md). Los cambios W2–W8 siguen sin autorización ni implementación en esta rama.
 
 | ID | Requisito / componente actual | Diseño / wave | Verificación futura |
 |---|---|---|---|
@@ -25,4 +25,4 @@ La evidencia de W0 es diseño o auditoría, no implementación. Las rutas se ref
 | GPS-019 | `Diagnostics` + `DiagnosticOutbox` | eventos/contadores acotados W4/W5 | huecos 7–10 min rastreables |
 | GPS-020 | W6-R2 pool/ACK/500 abiertos | medición comparada W6 | batería, API, SQL/WAL, HTTP |
 
-Véanse [decisions.md](decisions.md) para la separación entre parámetros aprobados y decisiones técnicas abiertas, [test-plan.md](test-plan.md) para gates y [tasks.md](tasks.md) para orden de implementación.
+En W1: GPS-001/002/007/012/014/018 se cotejan mediante Android/JVM y GPS API; GPS-005/015/020 mediante PostGIS, Web, browser y muestra de 25; GPS-006/016/017 mediante almacenamiento cifrado, flavors y MDM sintéticos. Esta evidencia es de laboratorio, sin instalación in-place real. Véanse [decisions.md](decisions.md) para la separación entre parámetros aprobados y decisiones técnicas abiertas, [test-plan.md](test-plan.md) para gates y [tasks.md](tasks.md) para el orden.
