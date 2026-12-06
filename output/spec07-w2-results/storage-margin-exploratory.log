@@ -1,0 +1,46 @@
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :processResources NO-SOURCE
+> Task :processTestResources UP-TO-DATE
+> Task :compileKotlin
+> Task :compileJava NO-SOURCE
+> Task :classes UP-TO-DATE
+> Task :jar
+> Task :compileTestKotlin
+> Task :compileTestJava NO-SOURCE
+> Task :testClasses UP-TO-DATE
+> Task :storageWave2Benchmark
+W2_BENCH {"persist_p99_ms":1063.928587,"records":54000,"sample_thread_cpu_ms":546.6217,"persist_p95_ms":917.464657,"batch_read_ms":1.603585,"encrypted_bytes_before_compaction":28872376,"heap_used_mib":406.12879943847656,"reopen_ms":1495.088319,"persist_p50_ms":399.539437,"seed_ms":16528.180121,"encrypted_bytes_after_sample":28973602,"sample_writes":100,"heap_peak_mib":564.90576171875,"digest":"118bce3c87486bc8bcf59299b913d7e1a3caa404d3f4071a3275aa3fd26961b3","encrypted_bytes_after_compaction":28871918,"compact_ms":6367.370376}
+Exception in thread "main" java.lang.OutOfMemoryError: Java heap space
+	at java.base/java.util.Arrays.copyOf(Arrays.java:3537)
+	at java.base/java.lang.AbstractStringBuilder.ensureCapacityInternal(AbstractStringBuilder.java:228)
+	at java.base/java.lang.AbstractStringBuilder.append(AbstractStringBuilder.java:582)
+	at java.base/java.lang.StringBuffer.append(StringBuffer.java:313)
+	at java.base/java.io.StringWriter.write(StringWriter.java:106)
+	at org.json.JSONObject.write(JSONObject.java:2873)
+	at org.json.JSONObject.writeValue(JSONObject.java:2791)
+	at org.json.JSONArray.write(JSONArray.java:1771)
+	at org.json.JSONObject.writeValue(JSONObject.java:2793)
+	at org.json.JSONObject.write(JSONObject.java:2879)
+	at org.json.JSONObject.toString(JSONObject.java:2627)
+	at org.json.JSONObject.toString(JSONObject.java:2592)
+	at com.geops.agent.StateCodec.encode(AgentStore.kt:245)
+	at com.geops.agent.StateCodec.encode$default(AgentStore.kt:196)
+	at com.geops.agent.JournalAgentStore.compact(JournalAgentStore.kt:214)
+	at com.geops.agent.StorageWave2BenchmarkKt.main(StorageWave2Benchmark.kt:105)
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':storageWave2Benchmark'.
+> Process 'command '/opt/java/openjdk17/bin/java'' finished with non-zero exit value 1
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+
+> Task :storageWave2Benchmark FAILED
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 2m 32s
+5 actionable tasks: 4 executed, 1 up-to-date

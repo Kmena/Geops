@@ -65,8 +65,23 @@ fun AgentState.hasUploadWork(identity: Identity): Boolean =
     pending.any { !it.quarantined } || hasRecoverableSessionStart(identity)
 interface AgentStore {
     fun read(): AgentState
+    fun readMetadata(): AgentState = read().also { it.pending.clear() }
     fun update(block: (AgentState) -> Unit)
+    fun updateMetadata(block: (AgentState) -> Unit) = update(block)
+    /** Only a validated, ID-specific durable server ACK may remove pending records. */
+    fun updateWithAck(acknowledgedIds: Set<String>, block: (AgentState) -> Unit) = update(block)
+    fun captureStatus(): CaptureStoreStatus = read().let {
+        CaptureStoreStatus(it.lastLocationDueMs, it.bufferAlertLevel)
+    }
+    fun appendLocation(record: PendingRecord) = update {
+        it.pending.add(record)
+        it.lastLocationDueMs = record.createdAtMs
+        it.lastLocationCapturedMs = record.createdAtMs
+        it.locationsCaptured++
+    }
 }
+
+data class CaptureStoreStatus(val lastLocationDueMs: Long, val bufferAlertLevel: Int)
 
 /** Keep the replay floor per device and never mix queues from different installations. */
 object AgentStateFiles {
@@ -85,17 +100,25 @@ object AgentStateFiles {
 
     fun resolve(root: Path, identity: Identity, key: SecretKey): Path {
         val scoped = scoped(root, identity)
-        if (Files.exists(scoped)) {
-            val state = EncryptedFileAgentStore(scoped, key).read()
+        require(!JournalAgentStore.required(scoped) || JournalAgentStore.exists(scoped)) {
+            "journal_missing_after_migration"
+        }
+        if (Files.exists(scoped) || JournalAgentStore.exists(scoped)) {
+            val state = if (JournalAgentStore.exists(scoped)) JournalAgentStore(scoped, key).read()
+                else EncryptedFileAgentStore(scoped, key).read()
             require(state.snapshot?.identity == identity ||
                 (state.snapshot == null && state.highestAssignmentVersion < 0 &&
                     state.session == null && state.pending.isEmpty())) { "state_identity_mismatch" }
             return scoped
         }
         val legacy = root.resolve("agent-state.bin")
-        if (!Files.exists(legacy)) return scoped
+        require(!JournalAgentStore.required(legacy) || JournalAgentStore.exists(legacy)) {
+            "journal_missing_after_migration"
+        }
+        if (!Files.exists(legacy) && !JournalAgentStore.exists(legacy)) return scoped
         // Never reset or reuse a legacy replay floor for an unrelated installation.
-        val old = EncryptedFileAgentStore(legacy, key).read()
+        val old = if (JournalAgentStore.exists(legacy)) JournalAgentStore(legacy, key).read()
+            else EncryptedFileAgentStore(legacy, key).read()
         if (old.snapshot?.identity == identity) return legacy
         require(old.snapshot?.identity?.deviceId != identity.deviceId) { "state_identity_mismatch" }
         require(old.snapshot != null ||
@@ -170,7 +193,7 @@ class EncryptedFileAgentStore(private val file: Path, private val key: SecretKey
 }
 
 internal object StateCodec {
-    fun encode(s: AgentState): String {
+    fun encode(s: AgentState, includePending: Boolean = true): String {
         val o = JSONObject().put("schema", 1).put("highest", s.highestAssignmentVersion)
             .put("anchor_elapsed", s.anchorElapsedMs).put("anchor_boot", s.anchorBootId)
             .put("last_location_due", s.lastLocationDueMs).put("last_health_due", s.lastHealthDueMs)
@@ -217,11 +240,7 @@ internal object StateCodec {
             .put("installation", it.installationId).put("instance", encodeInstance(it.instance))
             .put("requested", it.requestedAtMs).put("boot", it.bootId)) }
         val pending = JSONArray()
-        s.pending.forEach { pending.put(JSONObject().put("id", it.id).put("kind", it.kind.name)
-            .put("payload", it.payload).put("created", it.createdAtMs).put("attempts", it.attempts)
-            .put("retry", it.retryAfterMs).put("quarantined", it.quarantined)
-            .put("wire_version", it.wireVersion).put("recovery_attempted", it.recoveryAttempted)
-            .put("rejection_status", it.rejectionStatus).put("rejection_code", it.rejectionCode)) }
+        if (includePending) s.pending.forEach { pending.put(encodeRecord(it)) }
         o.put("pending", pending)
         return o.toString()
     }
@@ -282,8 +301,19 @@ internal object StateCodec {
             TrackingIntent(it.getString("installation"), decodeInstance(it.getJSONObject("instance")),
                 it.getLong("requested"), it.getString("boot")) }
         val pending = o.getJSONArray("pending")
-        require(pending.length() <= EncryptedFileAgentStore.MAX_RECORDS) { "queue_corrupt" }
-        for (i in 0 until pending.length()) pending.getJSONObject(i).let { s.pending.add(PendingRecord(
+        require(pending.length() <= 100_000) { "queue_corrupt" }
+        for (i in 0 until pending.length()) s.pending.add(decodeRecord(pending.getJSONObject(i)))
+        return s
+    }
+
+    fun encodeRecord(record: PendingRecord): JSONObject = JSONObject()
+        .put("id", record.id).put("kind", record.kind.name).put("payload", record.payload)
+        .put("created", record.createdAtMs).put("attempts", record.attempts)
+        .put("retry", record.retryAfterMs).put("quarantined", record.quarantined)
+        .put("wire_version", record.wireVersion).put("recovery_attempted", record.recoveryAttempted)
+        .put("rejection_status", record.rejectionStatus).put("rejection_code", record.rejectionCode)
+
+    fun decodeRecord(it: JSONObject): PendingRecord = PendingRecord(
             it.getString("id"), RecordKind.valueOf(it.getString("kind")), it.getString("payload"),
             it.getLong("created"), it.getInt("attempts"), it.getLong("retry"), it.getBoolean("quarantined"),
             it.optInt("wire_version", 2).also { version -> require(version in 2..3) { "queue_protocol" } },
@@ -293,9 +323,7 @@ internal object StateCodec {
             },
             it.optString("rejection_code", "").also { code ->
                 require(code.matches(Regex("[a-z0-9_]{0,64}"))) { "queue_rejection_code" }
-            })) }
-        return s
-    }
+            })
 
     private fun encodeInstance(v: ValidatedInstance) = JSONObject().put("scheduled", v.scheduledId)
         .put("start", v.startMs).put("end", v.endMs).put("version", v.assignmentVersion)

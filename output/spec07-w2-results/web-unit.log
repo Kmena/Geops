@@ -1,0 +1,381 @@
+
+> @geops/web@0.1.0 test
+> node --import tsx --test src/activation.test.ts src/api/base.test.ts src/api/client.test.ts src/gps/gps.test.tsx src/gps/remote.test.ts src/gps/load.test.ts src/gps/tracking-model.test.ts src/gps/track-projection.test.ts src/gps/track-direction.test.ts src/gps/map-preferences.test.ts src/gps/commercial-model.test.ts src/gps/commercial-catalog.test.ts src/gps/commercial-visit.test.ts src/gps/continuity-model.test.ts src/AdminUsers.test.tsx src/DeviceManagement.test.ts src/MdmAvailability.test.tsx src/MdmInventoryAvailability.test.ts src/imports/api.test.ts src/imports/review-guidance.test.ts
+
+✖ src\AdminUsers.test.tsx (49.192ms)
+✖ src\DeviceManagement.test.ts (45.4275ms)
+✖ src\MdmAvailability.test.tsx (45.6879ms)
+✖ src\MdmInventoryAvailability.test.ts (44.346ms)
+✖ src\activation.test.ts (43.6579ms)
+✖ src\api\base.test.ts (42.7322ms)
+✖ src\api\client.test.ts (37.8338ms)
+✖ src\gps\commercial-catalog.test.ts (35.2248ms)
+✖ src\gps\commercial-model.test.ts (33.3327ms)
+✖ src\gps\commercial-visit.test.ts (33.405ms)
+✖ src\gps\continuity-model.test.ts (33.5461ms)
+✖ src\gps\gps.test.tsx (33.1232ms)
+✖ src\gps\load.test.ts (32.9413ms)
+✖ src\gps\map-preferences.test.ts (33.2516ms)
+✖ src\gps\remote.test.ts (28.3339ms)
+✖ src\gps\track-direction.test.ts (24.177ms)
+✖ src\gps\track-projection.test.ts (19.1458ms)
+✖ src\gps\tracking-model.test.ts (14.6413ms)
+✖ src\imports\api.test.ts (9.5052ms)
+✖ src\imports\review-guidance.test.ts (5.5058ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 0
+ℹ fail 20
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 175.9832
+
+✖ failing tests:
+
+test at src\AdminUsers.test.tsx:1:1
+✖ src\AdminUsers.test.tsx (49.192ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at FileTest.start (node:internal/test_runner/test:1177:17)
+      at runTestFile (node:internal/test_runner/runner:536:32)
+      at node:internal/test_runner/runner:925:25
+      at node:internal/per_context/primordials:561:37
+      at new Promise (<anonymous>) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\DeviceManagement.test.ts:1:1
+✖ src\DeviceManagement.test.ts (45.4275ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at FileTest.start (node:internal/test_runner/test:1177:17)
+      at runTestFile (node:internal/test_runner/runner:536:32)
+      at node:internal/test_runner/runner:925:25
+      at node:internal/per_context/primordials:561:37
+      at new Promise (<anonymous>) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\MdmAvailability.test.tsx:1:1
+✖ src\MdmAvailability.test.tsx (45.6879ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at FileTest.start (node:internal/test_runner/test:1177:17)
+      at runTestFile (node:internal/test_runner/runner:536:32)
+      at node:internal/test_runner/runner:925:25
+      at node:internal/per_context/primordials:561:37
+      at new Promise (<anonymous>) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\MdmInventoryAvailability.test.ts:1:1
+✖ src\MdmInventoryAvailability.test.ts (44.346ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at FileTest.start (node:internal/test_runner/test:1177:17)
+      at runTestFile (node:internal/test_runner/runner:536:32)
+      at node:internal/test_runner/runner:925:25
+      at node:internal/per_context/primordials:561:37
+      at new Promise (<anonymous>) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\activation.test.ts:1:1
+✖ src\activation.test.ts (43.6579ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at FileTest.start (node:internal/test_runner/test:1177:17)
+      at runTestFile (node:internal/test_runner/runner:536:32)
+      at node:internal/test_runner/runner:925:25
+      at node:internal/per_context/primordials:561:37
+      at new Promise (<anonymous>) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\api\base.test.ts:1:1
+✖ src\api\base.test.ts (42.7322ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at FileTest.start (node:internal/test_runner/test:1177:17)
+      at runTestFile (node:internal/test_runner/runner:536:32)
+      at node:internal/test_runner/runner:925:25
+      at node:internal/per_context/primordials:561:37
+      at new Promise (<anonymous>) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\api\client.test.ts:1:1
+✖ src\api\client.test.ts (37.8338ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at FileTest.start (node:internal/test_runner/test:1177:17)
+      at runTestFile (node:internal/test_runner/runner:536:32)
+      at node:internal/test_runner/runner:925:25
+      at node:internal/per_context/primordials:561:37
+      at new Promise (<anonymous>) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\gps\commercial-catalog.test.ts:1:1
+✖ src\gps\commercial-catalog.test.ts (35.2248ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at FileTest.postRun (node:internal/test_runner/test:1447:19)
+      at FileTest.run (node:internal/test_runner/test:1372:12) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\gps\commercial-model.test.ts:1:1
+✖ src\gps\commercial-model.test.ts (33.3327ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at FileTest.postRun (node:internal/test_runner/test:1447:19)
+      at FileTest.run (node:internal/test_runner/test:1372:12) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\gps\commercial-visit.test.ts:1:1
+✖ src\gps\commercial-visit.test.ts (33.405ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at FileTest.postRun (node:internal/test_runner/test:1447:19)
+      at FileTest.run (node:internal/test_runner/test:1372:12) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\gps\continuity-model.test.ts:1:1
+✖ src\gps\continuity-model.test.ts (33.5461ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at FileTest.postRun (node:internal/test_runner/test:1447:19)
+      at FileTest.run (node:internal/test_runner/test:1372:12) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\gps\gps.test.tsx:1:1
+✖ src\gps\gps.test.tsx (33.1232ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at FileTest.postRun (node:internal/test_runner/test:1447:19)
+      at FileTest.run (node:internal/test_runner/test:1372:12) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\gps\load.test.ts:1:1
+✖ src\gps\load.test.ts (32.9413ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at FileTest.postRun (node:internal/test_runner/test:1447:19)
+      at FileTest.run (node:internal/test_runner/test:1372:12) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\gps\map-preferences.test.ts:1:1
+✖ src\gps\map-preferences.test.ts (33.2516ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at FileTest.postRun (node:internal/test_runner/test:1447:19)
+      at FileTest.run (node:internal/test_runner/test:1372:12) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\gps\remote.test.ts:1:1
+✖ src\gps\remote.test.ts (28.3339ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at FileTest.postRun (node:internal/test_runner/test:1447:19)
+      at FileTest.run (node:internal/test_runner/test:1372:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:897:7) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\gps\track-direction.test.ts:1:1
+✖ src\gps\track-direction.test.ts (24.177ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at FileTest.postRun (node:internal/test_runner/test:1447:19)
+      at FileTest.run (node:internal/test_runner/test:1372:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:897:7) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\gps\track-projection.test.ts:1:1
+✖ src\gps\track-projection.test.ts (19.1458ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at FileTest.postRun (node:internal/test_runner/test:1447:19)
+      at FileTest.run (node:internal/test_runner/test:1372:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:897:7) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\gps\tracking-model.test.ts:1:1
+✖ src\gps\tracking-model.test.ts (14.6413ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at FileTest.postRun (node:internal/test_runner/test:1447:19)
+      at FileTest.run (node:internal/test_runner/test:1372:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:897:7) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\imports\api.test.ts:1:1
+✖ src\imports\api.test.ts (9.5052ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at FileTest.postRun (node:internal/test_runner/test:1447:19)
+      at FileTest.run (node:internal/test_runner/test:1372:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:897:7) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at src\imports\review-guidance.test.ts:1:1
+✖ src\imports\review-guidance.test.ts (5.5058ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at FileTest.postRun (node:internal/test_runner/test:1447:19)
+      at FileTest.run (node:internal/test_runner/test:1372:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:897:7) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path C:\Users\kmena\.codex\worktrees\spec07-adaptive-gps-v108\Geops\apps\web
+npm error workspace @geops/web@0.1.0
+npm error location C:\Users\kmena\.codex\worktrees\spec07-adaptive-gps-v108\Geops\apps\web
+npm error command failed
+npm error command C:\Windows\system32\cmd.exe /d /s /c node --import tsx --test src/activation.test.ts src/api/base.test.ts src/api/client.test.ts src/gps/gps.test.tsx src/gps/remote.test.ts src/gps/load.test.ts src/gps/tracking-model.test.ts src/gps/track-projection.test.ts src/gps/track-direction.test.ts src/gps/map-preferences.test.ts src/gps/commercial-model.test.ts src/gps/commercial-catalog.test.ts src/gps/commercial-visit.test.ts src/gps/continuity-model.test.ts src/AdminUsers.test.tsx src/DeviceManagement.test.ts src/MdmAvailability.test.tsx src/MdmInventoryAvailability.test.ts src/imports/api.test.ts src/imports/review-guidance.test.ts

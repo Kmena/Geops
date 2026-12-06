@@ -1,0 +1,101 @@
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :processResources NO-SOURCE
+> Task :processTestResources UP-TO-DATE
+> Task :compileKotlin
+> Task :compileJava NO-SOURCE
+> Task :classes UP-TO-DATE
+> Task :jar
+> Task :compileTestKotlin
+> Task :compileTestJava NO-SOURCE
+> Task :testClasses UP-TO-DATE
+
+> Task :storageWave2MigrationMatrix
+W2_MIGRATION {"legacy_bytes":405,"reopened":true,"records":0,"digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","migration_ms":454.632533}
+W2_MIGRATION {"legacy_bytes":32986,"reopened":true,"records":100,"digest":"8584576877886f9349d73efb2726537a1f8ef668f58b538dc03a72127fc980fe","migration_ms":285.035194}
+W2_MIGRATION {"legacy_bytes":328187,"reopened":true,"records":1000,"digest":"500450d85861f97797a987aec6663e3011c9878d3fc8aac2450d570ffd6a49a5","migration_ms":525.699583}
+W2_MIGRATION {"legacy_bytes":948587,"reopened":true,"records":2880,"digest":"95a780378ee7912003badd973f66ff9545ef819b1e8ce89cd97969b26bdd361d","migration_ms":605.190913}
+W2_MIGRATION {"legacy_bytes":3298189,"reopened":true,"records":10000,"digest":"5204ea8157dedec6208774d1fe55f18ad17a799180b1a6a7bb99a564bc4f5cb3","migration_ms":1402.639918}
+W2_MIGRATION interruption_before_manifest=RECOVERED source_records=100
+W2_MIGRATION interruption_after_manifest=RECOVERED source_records=100
+W2_MIGRATION interruption_before_compaction_manifest=RECOVERED source_records=100
+W2_MIGRATION interruption_after_frame_fsync=RECOVERED source_records=101
+
+> Task :syntheticTest
+PASS GPS UI summary distinguishes stopped, offline, stale, pending and ACK
+PASS local permissions distinguish declaration, applicability and effective grant
+PASS offline or missing telemetry never proves the GPS service stopped
+PASS MDM continuous authorization rolls over midnight without unregistering GPS
+PASS V1 recovery intent still requires the online-validated instance
+PASS R1 encrypted bounded diagnostics retain only closed metadata
+PASS R1 callback, capture, rejection, queue and policy diagnostics
+PASS ADR-017 R2: only the instance validated online may continue offline
+PASS R2 recovery intent is encrypted-state compatible and bound to the same instance and boot
+PASS R2 policy transition pauses the old listener and resumes only after online validation
+PASS R1 synchronization records attempt, ACK and quarantine without payload
+PASS V01 UTC half-open and V02 expiration
+PASS V03 tombstone and V05 downgrade
+PASS SPEC-04 authenticated v2 ownership revocation stops same-version capture immediately
+PASS SPEC-04 APK policy gate rejects exchanged ownership and continuous BYOD
+PASS V06 changed window, V07 offline end, V08 drift and reboot
+PASS ADR-020 v2 authorizes later offline journeys and survives restart within explicit validity
+PASS v2 accepts a recent delayed fix after the clock watermark advances
+PASS v2 delayed callbacks at 90 and 120 seconds retain capture time; 121 is stale
+PASS v2 retains the signed anchor of a fix delivered after refresh
+PASS P0 diagnostic evaluates a live v2 window without writing the encrypted state
+PASS P0 policy replacement moves the next wake and user stop cancels eligibility
+PASS Wave B STARTED cooldown does not survive a physical reboot
+PASS ADR-020 DST gap and fold boundaries match backend UTC fixtures
+PASS Wave B discards batched fixes older than two minutes
+PASS ADR-020 v2 exception OFF and replacement are enforced offline
+PASS policy diagnostic distinguishes no assignment, scheduled window and clock drift
+PASS foreign identity and excessive RTT fail closed
+PASS W1-A config parser rejects foreign and unknown fields
+PASS SPEC-00 Kotlin PoP bytes and ECDSA signature
+PASS DuckDNS Staging URL and PoP use the canonical device path
+PASS FGS failure is MISSED_START, not STARTED; health survives no GPS
+PASS running session, GPS and independent health cadence
+PASS health diagnosis separates GPS, network and uncertain battery cause
+PASS corporate GPS listener loss retries within an authorized window and retains pending events
+PASS policy replacement closes old session before applying new anchor
+PASS process restart and boot change never fabricate effective start
+PASS AES-GCM persistence, original timestamp and tamper rejection
+PASS Wave C encrypted queue retains 4320 locations and reports 70/90 percent capacity
+PASS existing version-one ciphertext remains readable
+PASS state from another device cannot trigger a false assignment downgrade
+PASS 202 has no ACK; 200 accepts duplicates; 422 isolates only invalid IDs
+PASS position counters change only on persisted capture and validated ACK
+PASS v2 quarantines one local session without blocking another session's positions
+PASS Wave D v3 retries one offline session without downgrade or premature deletion
+PASS corporate legacy STARTED quarantine replays original events once and waits for ACK
+PASS recoverable corporate session conflict backs off without losing the queue
+PASS definitive STARTED rejection stays quarantined without a hot upload loop
+PASS Wave D v3 STARTED backoff does not block another offline session
+PASS upload loop sends STARTED and first position together before v1 session transport
+PASS v2 rate limit keeps STARTED and position in backoff without a v1 bypass
+PASS lost or malformed ACK retains original event and backs off
+PASS R3 uploads multiple encrypted backlog batches after the work window without a tracking runtime
+PASS R3 lost HTTP response retries identical event and accepts duplicate ACK
+PASS R3 network return during the shift drains ciphertext after a new store instance
+PASS R3 safety sweep does not send a new event before policy sync interval
+PASS R3 401 and 403 block further uploads; foreign identity is never posted
+PASS R3 revoked PoP session challenge fails closed without discarding the queue
+PASS R3 policy replacement cannot reattribute pending events to a new installation
+PASS R3 policy revision during upload leaves the historical event version unchanged
+PASS R3 429 and 5xx preserve ciphertext queue and retry after backoff
+PASS R3 separate encrypted store handles serialize capture and ACK updates
+PASS R3 scheduling failure is diagnosable without losing a persisted event
+PASS web invitation QR is accepted only for staging and before expiry
+PASS activation QR accepts only staging and canonical device identifiers
+PASS an activation QR cannot create a session for an inactive device
+PASS claim conflict keeps only an allowlisted code and never echoes the response
+PASS enrollment ticket rejects foreign origin and proof signs canonical bytes
+PASS managed enrollment accepts only an active server response bound to the same key
+PASS session bootstrap signs SPEC-01 challenge and keeps bearer in memory
+PASS W2 journal migrates legacy ciphertext, preserves ACK boundary and recovers partial tail
+PASS W2 journal rejects overflow without losing prior IDs and recovers after ACK
+PASS W2 journal retains a partial ACK and applies only a complete durable ACK
+PASS W2 capture reports full storage without stopping GPS and resumes after space returns
+PASS W2 physical free-space reserve rejects a new position without touching pending data
+
+BUILD SUCCESSFUL in 1m 21s
+6 actionable tasks: 5 executed, 1 up-to-date

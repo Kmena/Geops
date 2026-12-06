@@ -18,7 +18,7 @@ import com.geops.agent.DiagnosticFiles
 import com.geops.agent.DiagnosticKind
 import com.geops.agent.DiagnosticReason
 import com.geops.agent.EncryptedDiagnosticJournal
-import com.geops.agent.EncryptedFileAgentStore
+import com.geops.agent.JournalAgentStore
 import com.geops.agent.GeopsLocationService
 import com.geops.agent.Identity
 import com.geops.agent.PolicyEngine
@@ -42,7 +42,7 @@ internal object WindowWakeScheduler {
         val identity = Identity(preferences.getString("device_id", null) ?: return null,
             preferences.getString("installation_id", null) ?: return null)
         val key = AndroidKeys.existingStateKey(AgentRuntime.STATE_ALIAS)
-        val store = EncryptedFileAgentStore(
+        val store = JournalAgentStore(
             AgentStateFiles.resolve(context.filesDir.toPath(), identity, key), key)
         store.read().snapshot?.let(AppVariant::requireSnapshot)
         LocalState(PolicyEngine(identity, AndroidAgentClock(context) { AgentRuntime.currentBootId(context) },

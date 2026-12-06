@@ -15,7 +15,7 @@ import com.geops.agent.DiagnosticEvent
 import com.geops.agent.DiagnosticKind
 import com.geops.agent.DiagnosticReason
 import com.geops.agent.EncryptedDiagnosticJournal
-import com.geops.agent.EncryptedFileAgentStore
+import com.geops.agent.JournalAgentStore
 import com.geops.agent.HttpsEnrollmentTransport
 import com.geops.agent.Identity
 import com.geops.agent.PendingUpload
@@ -63,7 +63,7 @@ class PendingUploadJobService : JobService() {
                     val identity = Identity(deviceId, installationId)
                     val key = AndroidKeys.existingStateKey(AgentRuntime.STATE_ALIAS)
                     val stateFile = AgentStateFiles.resolve(context.filesDir.toPath(), identity, key)
-                    val store = EncryptedFileAgentStore(stateFile, key)
+                    val store = JournalAgentStore(stateFile, key)
                     if (store.read().hasUploadWork(identity) && !store.read().uploadAuthBlocked) {
                         val clock = AndroidAgentClock(applicationContext) { "upload-only" }
                         val diagnostics = EncryptedDiagnosticJournal(
@@ -128,7 +128,7 @@ class PendingUploadJobService : JobService() {
     }
 
     private fun refreshDormantPolicy(context: Context, identity: Identity, keyId: String,
-                                     store: EncryptedFileAgentStore, key: javax.crypto.SecretKey) {
+                                     store: JournalAgentStore, key: javax.crypto.SecretKey) {
         val state = store.read()
         // A user stop or authentication rejection must never be undone by a background poll.
         if (state.uploadAuthBlocked || state.snapshot == null ||

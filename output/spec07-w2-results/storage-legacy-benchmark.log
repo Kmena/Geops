@@ -1,0 +1,30 @@
+
+Welcome to Gradle 8.14.6!
+
+Here are the highlights of this release:
+ - Java 24 support
+ - GraalVM Native Image toolchain selection
+ - Enhancements to test reporting
+ - Build Authoring improvements
+
+For more details see https://docs.gradle.org/8.14.6/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.6/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :processResources NO-SOURCE
+> Task :processTestResources UP-TO-DATE
+> Task :compileKotlin
+> Task :compileJava NO-SOURCE
+> Task :classes UP-TO-DATE
+> Task :jar
+> Task :compileTestKotlin
+> Task :compileTestJava NO-SOURCE
+> Task :testClasses UP-TO-DATE
+
+> Task :storageWave2Benchmark
+W2_LEGACY_BENCH {"sample_writes":25,"persist_p99_ms":972.883955,"records":1000,"encrypted_bytes_after":546545,"persist_p95_ms":877.870361,"encrypted_bytes_before":533220,"persist_p50_ms":238.259459}
+W2_LEGACY_BENCH {"sample_writes":25,"persist_p99_ms":3483.341757,"records":9000,"encrypted_bytes_after":4817905,"persist_p95_ms":3062.200029,"encrypted_bytes_before":4804555,"persist_p50_ms":1955.522262}
+
+BUILD SUCCESSFUL in 4m
+5 actionable tasks: 4 executed, 1 up-to-date

@@ -1,0 +1,2 @@
+SPEC-03 Wave 5 performance: 1d: 63 visits, p95 955ms; 7d: 372 visits, p95 835ms; 31d: 1574 visits, p95 1118ms
+SPEC-03 Wave 5 dashboard integration: 76 checks passed

@@ -1,6 +1,6 @@
 # SPEC-07 — Captura GPS adaptativa y sincronización resiliente
 
-**Estado:** W0 documental aprobado; W1 de consolidación `SPEC07_W1_PASS_LAB` con límites de rendimiento y campo documentados. Base SPEC-06 `18ebe13bda2c0af489cf0f76e0ea0a6cc16c60d2`, GPS v16 `9fbc315a27ce6fa3dedba1768d81885c37342581`. Objetivo futuro: GEOPS Corporate 1.0.8. W2, APK candidata, instalación y despliegue no autorizados.
+**Estado:** W1 `SPEC07_W1_PASS_LAB`; W2 de persistencia/capacidad/migración autorizado y en validación de laboratorio. Base SPEC-06 `18ebe13bda2c0af489cf0f76e0ea0a6cc16c60d2`, GPS v16 `9fbc315a27ce6fa3dedba1768d81885c37342581`. Objetivo futuro: GEOPS Corporate 1.0.8. W3, APK candidata, instalación y despliegue no autorizados.
 
 ## Índice
 
@@ -27,3 +27,10 @@
 - [w1-migration-report.md](w1-migration-report.md), [w1-offline-storage-review.md](w1-offline-storage-review.md), [w1-security-review.md](w1-security-review.md) y [w1-performance-baseline.md](w1-performance-baseline.md): datos, seguridad y capacidad.
 
 Los problemas medidos en SPEC-06 W6-R2 y los huecos de captura reportados permanecen abiertos.
+
+## W2 — persistencia y migración
+
+- [w2-storage-audit.md](w2-storage-audit.md), [w2-storage-architecture.md](w2-storage-architecture.md), [w2-storage-sizing.md](w2-storage-sizing.md) y [w2-capacity-benchmark.md](w2-capacity-benchmark.md): estado anterior, diseño y capacidad.
+- [w2-migration-design.md](w2-migration-design.md), [w2-migration-test-report.md](w2-migration-test-report.md), [w2-data-integrity-report.md](w2-data-integrity-report.md), [w2-recovery-test-report.md](w2-recovery-test-report.md): migración y conservación.
+- [w2-storage-full-policy.md](w2-storage-full-policy.md), [w2-offline-authorization-review.md](w2-offline-authorization-review.md), [w2-security-threat-model.md](w2-security-threat-model.md), [w2-mdm-upgrade-compatibility.md](w2-mdm-upgrade-compatibility.md): límites y seguridad.
+- [w2-performance-report.md](w2-performance-report.md), [w2-regression-report.md](w2-regression-report.md), [w2-final-report.md](w2-final-report.md): resultados y estados.

@@ -16,7 +16,7 @@ import com.geops.agent.AndroidAgentClock
 import com.geops.agent.AndroidHealthProbe
 import com.geops.agent.AndroidKeys
 import com.geops.agent.BatchSync
-import com.geops.agent.EncryptedFileAgentStore
+import com.geops.agent.JournalAgentStore
 import com.geops.agent.AgentState
 import com.geops.agent.AgentStateFiles
 import com.geops.agent.LocationDecision
@@ -195,11 +195,12 @@ object AgentRuntime {
             val legacyStateFile = stateRoot.resolve("agent-state.bin")
             val scopedStateFile = AgentStateFiles.scoped(stateRoot, identity)
             val stateKey = try { AndroidKeys.existingStateKey(STATE_ALIAS) } catch (missing: IllegalStateException) {
-                if (Files.exists(legacyStateFile) || Files.exists(scopedStateFile)) throw missing
+                if (Files.exists(legacyStateFile) || Files.exists(scopedStateFile) ||
+                    JournalAgentStore.exists(legacyStateFile) || JournalAgentStore.exists(scopedStateFile)) throw missing
                 AndroidKeys.createStateKey(STATE_ALIAS)
             }
             val stateFile = AgentStateFiles.resolve(stateRoot, identity, stateKey)
-            val store = EncryptedFileAgentStore(stateFile, stateKey)
+            val store = JournalAgentStore(stateFile, stateKey)
             synchronized(this) { activeStore = store }
             val diagnostics = EncryptedDiagnosticJournal(DiagnosticFiles.scoped(context.noBackupFilesDir.toPath(), identity), stateKey)
             locationService.attachDiagnostics(diagnostics)
@@ -532,12 +533,13 @@ object AgentRuntime {
         val identity = Identity(device, installation)
         val legacyStateFile = stateRoot.resolve("agent-state.bin")
         val scopedStateFile = AgentStateFiles.scoped(stateRoot, identity)
-        if (!Files.exists(legacyStateFile) && !Files.exists(scopedStateFile))
+        if (!Files.exists(legacyStateFile) && !Files.exists(scopedStateFile) &&
+            !JournalAgentStore.exists(legacyStateFile) && !JournalAgentStore.exists(scopedStateFile))
             return "Política: aún no descargada.\nEnvío: detenido. Pulsa Iniciar seguimiento para consultar la política."
         val state = try {
             val key = AndroidKeys.existingStateKey(STATE_ALIAS)
             val stateFile = AgentStateFiles.resolve(stateRoot, identity, key)
-            EncryptedFileAgentStore(stateFile, key).read()
+            JournalAgentStore(stateFile, key).read()
         } catch (_: Exception) {
             return "Política: no disponible.\nEnvío: detenido; no se pudo leer el estado cifrado. Revisa la activación."
         }
@@ -641,7 +643,7 @@ object AgentRuntime {
             if (lastGpsDecision != null) append(" · ").append(locationReason(lastGpsDecision!!))
             append("\nPendientes de confirmación: ").append(pending)
             append("\nBuffer cifrado: ").append(state.bufferUsageBytes).append(" / ")
-                .append(EncryptedFileAgentStore.MAX_BYTES).append(" bytes")
+                .append(JournalAgentStore.MAX_BYTES).append(" bytes")
             if (state.bufferAlertLevel > 0)
                 append(" · alerta ").append(state.bufferAlertLevel).append(" %")
             append("\nConfirmadas por servidor desde esta versión: ").append(state.locationsAcked)
@@ -685,6 +687,7 @@ object AgentRuntime {
         LocationDecision.INVALID_TIME -> "hora de lectura fuera de la ventana válida"
         LocationDecision.INVALID_FIX -> "lectura GPS inválida"
         LocationDecision.WAITING_INTERVAL -> "aún no se cumple el intervalo de captura"
+        LocationDecision.BUFFER_UNAVAILABLE -> "lectura no guardada: almacenamiento lleno o no disponible"
     }
 
     fun stopByUser(context: Context) {
@@ -702,7 +705,7 @@ object AgentRuntime {
             val identity = Identity(preferences.getString("device_id", null) ?: error("device_missing"),
                 preferences.getString("installation_id", null) ?: error("installation_missing"))
             val file = AgentStateFiles.resolve(context.filesDir.toPath(), identity, key)
-            EncryptedFileAgentStore(file, key)
+            JournalAgentStore(file, key)
                 .update { it.trackingIntent = null; it.autonomousEnabled = false }
         }
         runningService?.stopSelf()
@@ -757,7 +760,7 @@ object AgentRuntime {
         val events = EncryptedDiagnosticJournal(
             DiagnosticFiles.scoped(context.noBackupFilesDir.toPath(), identity), key).recent()
         val stateFile = AgentStateFiles.resolve(root, identity, key)
-        val pending = EncryptedFileAgentStore(stateFile, key).read().pending
+        val pending = JournalAgentStore(stateFile, key).read().pending
         val summary = summarizeDiagnostics(events, pending)
         val stall = events.lastOrNull { it.kind == DiagnosticKind.SYNC_STALLED }
         val resume = events.lastOrNull { it.kind == DiagnosticKind.SYNC_RESUMED }
@@ -788,7 +791,7 @@ object AgentRuntime {
             preferences.getString("installation_id", null) ?: return null
         )
         val key = AndroidKeys.existingStateKey(STATE_ALIAS)
-        val state = EncryptedFileAgentStore(
+        val state = JournalAgentStore(
             AgentStateFiles.resolve(context.filesDir.toPath(), identity, key), key
         ).read()
         val events = EncryptedDiagnosticJournal(
@@ -900,7 +903,7 @@ object AgentRuntime {
             val key = AndroidKeys.existingStateKey(STATE_ALIAS)
             val file = AgentStateFiles.resolve(context.filesDir.toPath(), identity, key)
             PolicyEngine(identity, AndroidAgentClock(context) { bootId(context) },
-                EncryptedFileAgentStore(file, key),
+                JournalAgentStore(file, key),
                 { android.icu.util.TimeZone.getTZDataVersion() }).autonomousEligible()
         }
     } catch (_: Exception) { false }

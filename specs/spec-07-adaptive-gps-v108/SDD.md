@@ -24,6 +24,10 @@ flowchart LR
 
 Captura y transmisión tienen ejecutores y ciclo de vida separados. La escritura de un fix requiere una transacción local breve; el envío toma snapshot de IDs y payloads, libera el bloqueo de cola, hace I/O de red y aplica ACK en otra transacción. Un fallo de red no pausa el listener. La política de autorización y la identidad siguen siendo entradas comunes, pero no un bloqueo de red común. El JobScheduler existente conserva el drenaje y sweep; cambios de red crean disparos idempotentes.
 
+## Persistencia W2
+
+El runtime Android usa `JournalAgentStore`: el ciphertext v1 se migra con la clave AndroidKeyStore existente a un checkpoint AES-GCM v2 verificado; un manifiesto atómico selecciona la generación. Captura agrega un frame cifrado por posición y actualiza metadatos sin reescribir todos los payloads. Segmentos y checkpoints permiten replay tras proceso muerto, tail parcial y compactación verificada. Los IDs confirmados se retiran solo mediante `updateWithAck` después de validar respuesta durable del servidor. El legado se conserva durante W2; una vuelta a APK antigua requiere migración inversa/conciliación. Capacidad y autorización son separadas: almacenar 30 días de pendientes no habilita 30 días de nueva captura.
+
 ## Estados independientes
 
 ```mermaid

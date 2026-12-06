@@ -1,0 +1,9 @@
+# W2-C — integridad de pendientes
+
+La cola v2 conserva ID, payload, timestamp original, tipo, wire version y orden. `update` rechaza cualquier remoción sin conjunto de IDs con ACK y cualquier modificación de un registro existente. `BatchSync` entrega al almacenamiento únicamente los IDs después de validar el contrato de ACK. Las pruebas sintéticas pasaron para ACK parcial, perdido y duplicado, y confirmaron que un HTTP sin prueba de persistencia no elimina pendientes. El ACK completo autoriza la remoción y la compactación posterior; los IDs no reconocidos permanecen.
+
+La matriz de migración verificó igualdad exacta de la lista anterior y posterior para 0/100/1 000/2 880/10 000. El benchmark v2 verificó digest SHA-256 después de reapertura en 43 200 y 54 000. Las pruebas de cola llena conservaron el conteo y los IDs previos, rechazaron la nueva lectura y reanudaron después de un ACK válido. Los cortes de frame y checkpoint recuperaron el último estado íntegro. La corrupción de ciphertext o una clave distinta fallan cerradas; **no** se afirma recuperación de datos criptográficamente irreparables.
+
+La persistencia en servidor y ausencia de duplicados corresponden al contrato idempotente y a las pruebas API/PostGIS de regresión, no a una garantía basada solamente en el diario local. La discrepancia de autorización offline v2 documentada en [w2-offline-authorization-review.md](w2-offline-authorization-review.md) puede producir registros que el servidor rechace; no se eliminan para ocultarla. Fuentes: `storage-migration-synthetic-final.log`, `agent-capacity-final.log`, `SyntheticTests.kt`, `BatchSync.kt`.
+
+Si una política de privacidad o retención exige borrar pendientes antes de un ACK durable, existe un conflicto con el invariante W2. No se introdujo una excepción silenciosa: requiere una decisión explícita de seguridad, criterio de evidencia y procedimiento auditable antes de cambiar el comportamiento.

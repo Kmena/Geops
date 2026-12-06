@@ -225,7 +225,7 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
                     observe(DiagnosticKind.SYNC_RETRY, kind, ids.size, DiagnosticReason.INVALID_ACK)
                     retry(ids, now, null); return SyncOutcome.RETRY
                 }
-                store.update { s ->
+                store.updateWithAck(ids) { s ->
                     s.pending.removeAll { it.id in ids }
                     if (kind == RecordKind.LOCATION) {
                         s.locationsAcked += ids.size
@@ -380,7 +380,7 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
                     return SyncOutcome.RETRY
                 }
                 val locations = selected.count { it.kind == RecordKind.LOCATION }
-                store.update { state ->
+                store.updateWithAck(ids) { state ->
                     state.pending.removeAll { it.id in ids }
                     state.locationsAcked += locations
                     state.lastLocationAckedMs = persistedAt

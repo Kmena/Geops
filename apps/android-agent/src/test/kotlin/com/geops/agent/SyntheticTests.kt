@@ -1807,4 +1807,225 @@ fun main() {
         check(provider.currentToken() == token)
         check(provider.currentToken() == token && calls == 2)
     }
+    test("W2 journal migrates legacy ciphertext, preserves ACK boundary and recovers partial tail") {
+        val root = Files.createTempDirectory("geops-w2-journal-")
+        val path = root.resolve("agent-state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        val ids = (0 until 100).map { "w2-${it.toString().padStart(5, '0')}" }
+        EncryptedFileAgentStore(path, key).update { state ->
+            state.snapshot = snap()
+            ids.forEachIndexed { index, id -> state.pending.add(PendingRecord(id, RecordKind.LOCATION,
+                JSONObject().put("event_id", id).put("captured_at", utc(start + index * 60_000L))
+                    .put("latitude", 14.6).put("longitude", -90.5).toString(),
+                start + index * 60_000L, wireVersion = 3)) }
+        }
+        val legacy = Files.readAllBytes(path)
+        val expected = EncryptedFileAgentStore(path, key).read()
+        val journal = JournalAgentStore(path, key)
+        check(journal.read().pending == expected.pending && journal.read().snapshot == expected.snapshot)
+        check(Files.readAllBytes(path).contentEquals(legacy))
+        check(JournalAgentStore.exists(path))
+        check(runCatching { journal.update { it.pending.removeAt(0) } }.exceptionOrNull()
+            ?.message == "pending_without_ack")
+        check(runCatching { journal.update { it.pending[0] = it.pending[0].copy(payload = "{}") } }
+            .exceptionOrNull()?.message == "pending_original_changed")
+        journal.updateWithAck(setOf(ids[0])) { it.pending.removeAt(0) }
+        journal.update { it.pending[0].attempts++ }
+        val wrongKey = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        check(runCatching { JournalAgentStore(path, wrongKey).read() }.isFailure)
+        val directory = path.resolveSibling("${path.fileName}.w2")
+        val segment = Files.walk(directory).use { paths -> paths.filter {
+            it.fileName.toString().startsWith("segment-") }.findFirst().orElseThrow() }
+        Files.write(segment, byteArrayOf(0, 0), java.nio.file.StandardOpenOption.APPEND)
+        JournalAgentStore.forgetForTest(path)
+        val resumed = JournalAgentStore(path, key)
+        check(resumed.read().pending.map { it.id } == ids.drop(1))
+        check(resumed.read().pending.first().attempts == 1)
+        resumed.compact()
+        resumed.appendLocation(PendingRecord("after-checkpoint", RecordKind.LOCATION,
+            "{\"event_id\":\"after-checkpoint\"}", start + 100 * 60_000L))
+        JournalAgentStore.forgetForTest(path)
+        check(JournalAgentStore(path, key).read().pending.map { it.id } == ids.drop(1) + "after-checkpoint")
+        check(Files.readAllBytes(path).contentEquals(legacy))
+        val manifest = directory.resolve("manifest")
+        val held = directory.resolve("manifest.held")
+        Files.move(manifest, held)
+        check(runCatching { AgentStateFiles.resolve(root, Identity(device, installation), key) }
+            .exceptionOrNull()?.message == "journal_missing_after_migration")
+        Files.move(held, manifest)
+        val checkpoint = directory.resolve("gen-00000001/checkpoint.bin")
+        val damaged = Files.readAllBytes(checkpoint)
+        damaged[damaged.lastIndex] = (damaged.last().toInt() xor 1).toByte()
+        Files.write(checkpoint, damaged)
+        JournalAgentStore.forgetForTest(path)
+        check(runCatching { JournalAgentStore(path, key).read() }.isFailure)
+        check(Files.readAllBytes(path).contentEquals(legacy))
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
+    }
+    test("W2 journal rejects overflow without losing prior IDs and recovers after ACK") {
+        val root = Files.createTempDirectory("geops-w2-full-")
+        val path = root.resolve("state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        val store = JournalAgentStore(path, key, capacityRecords = 10_000)
+        store.update { state -> repeat(10_000) { index -> state.pending.add(PendingRecord(
+            "full-$index", RecordKind.LOCATION, "{\"event_id\":\"full-$index\"}", start + index)) } }
+        check(runCatching { store.update { it.pending.add(PendingRecord("excess", RecordKind.LOCATION,
+            "{}", start)) } }.exceptionOrNull()?.message == "queue_full")
+        check(store.read().pending.size == 10_000 && store.read().pending.first().id == "full-0")
+        store.updateWithAck(setOf("full-0")) { it.pending.removeAt(0) }
+        store.update { it.pending.add(PendingRecord("recovered", RecordKind.LOCATION, "{}", start)) }
+        JournalAgentStore.forgetForTest(path)
+        val recovered = JournalAgentStore(path, key).read().pending
+        check(recovered.size == 10_000 && recovered.first().id == "full-1" &&
+            recovered.last().id == "recovered")
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
+    }
+    test("W2 journal retains a partial ACK and applies only a complete durable ACK") {
+        val root = Files.createTempDirectory("geops-w2-ack-")
+        val path = root.resolve("state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        val store = JournalAgentStore(path, key)
+        val ids = listOf(UUID.randomUUID().toString(), UUID.randomUUID().toString())
+        store.update { state -> ids.forEach { id -> state.pending.add(PendingRecord(id,
+            RecordKind.HEALTH, JSONObject().put("event_id", id).toString(), start)) } }
+        val clock = FakeClock()
+        var calls = 0
+        val transport = object : BatchTransport {
+            override fun post(kind: RecordKind, body: String): HttpResult {
+                calls++
+                val batch = JSONObject(body)
+                return HttpResult(200, JSONObject().put("batch_id", batch.getString("batch_id"))
+                    .put("persisted_at", utc(clock.wall))
+                    .put("accepted_event_ids", JSONArray().put(ids[0]).also { if (calls > 1) it.put(ids[1]) })
+                    .put("duplicate_event_ids", JSONArray()).toString(), null)
+            }
+        }
+        val sync = BatchSync(Identity(device, installation), store, clock, transport)
+        check(sync.once(RecordKind.HEALTH) == SyncOutcome.RETRY)
+        check(store.read().pending.map { it.id } == ids)
+        clock.advance(30_000)
+        check(sync.once(RecordKind.HEALTH) == SyncOutcome.ACKED)
+        JournalAgentStore.forgetForTest(path)
+        check(JournalAgentStore(path, key).read().pending.isEmpty())
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
+    }
+    test("W2 capture reports full storage without stopping GPS and resumes after space returns") {
+        val root = Files.createTempDirectory("geops-w2-capture-full-")
+        val path = root.resolve("state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        val store = JournalAgentStore(path, key, capacityRecords = 10_000)
+        val clock = FakeClock()
+        val policy = PolicyEngine(Identity(device, installation), clock, store)
+        policy.load(snap())
+        val runtime = FakeRuntime()
+        val controller = TrackingController(Identity(device, installation), clock, policy, store,
+            runtime, FakeHealth())
+        controller.tick()
+        val fill = 10_000 - store.read().pending.size
+        store.update { state -> repeat(fill) { index -> state.pending.add(PendingRecord(
+            "filler-$index", RecordKind.HEALTH, "{}", start)) } }
+        clock.advance(60_000)
+        val fix = LocationFix(14.6, -90.5, 8.0, clock.read())
+        check(controller.onLocationResult(fix) == LocationDecision.BUFFER_UNAVAILABLE)
+        check(runtime.isRegistered() && store.read().locationsCaptured == 0L &&
+            store.read().pending.size == 10_000)
+        store.updateWithAck(setOf("filler-0")) { state -> state.pending.removeAll {
+            it.id == "filler-0" } }
+        check(controller.onLocationResult(fix) == LocationDecision.SAVED)
+        JournalAgentStore.forgetForTest(path)
+        val reopened = JournalAgentStore(path, key)
+        val resumed = reopened.read()
+        check(resumed.locationsCaptured == 1L && resumed.pending.size == 10_000 &&
+            resumed.pending.any { it.kind == RecordKind.LOCATION &&
+                JSONObject(it.payload).getString("captured_at") == utc(clock.wall) })
+        clock.bootId = UUID.randomUUID().toString()
+        check(PolicyEngine(Identity(device, installation), clock, reopened).current() == null)
+        check(reopened.read().pending.size == 10_000)
+        clock.wall = start - 60_000
+        check(PolicyEngine(Identity(device, installation), clock, reopened).current() == null)
+        check(reopened.read().pending.size == 10_000)
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
+    }
+    test("W2 physical free-space reserve rejects a new position without touching pending data") {
+        val root = Files.createTempDirectory("geops-w2-reserve-")
+        val path = root.resolve("state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        val store = JournalAgentStore(path, key, minimumFreeBytes = Long.MAX_VALUE)
+        check(store.read().pending.isEmpty())
+        check(runCatching { store.appendLocation(PendingRecord("reserved", RecordKind.LOCATION,
+            "{}", start)) }.exceptionOrNull()?.message == "queue_device_space_full")
+        JournalAgentStore.forgetForTest(path)
+        check(JournalAgentStore(path, key).read().pending.isEmpty())
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
+    }
+    test("W2 migration refuses insufficient reserve and keeps legacy ciphertext") {
+        val root = Files.createTempDirectory("geops-w2-migration-reserve-")
+        val path = root.resolve("state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        EncryptedFileAgentStore(path, key).update { it.pending.add(PendingRecord("held",
+            RecordKind.LOCATION, "{}", start)) }
+        val original = Files.readAllBytes(path)
+        val constrained = JournalAgentStore(path, key, minimumFreeBytes = Long.MAX_VALUE)
+        check(runCatching { constrained.read() }.exceptionOrNull()?.message == "queue_device_space_full")
+        check(Files.readAllBytes(path).contentEquals(original) && !JournalAgentStore.exists(path))
+        JournalAgentStore.forgetForTest(path)
+        check(JournalAgentStore(path, key).read().pending.single().id == "held")
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
+    }
+    test("W2 byte quota compacts an ACKed frame and restarts journal sequence") {
+        val root = Files.createTempDirectory("geops-w2-byte-compaction-")
+        val path = root.resolve("state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        val store = JournalAgentStore(path, key, capacityBytes = 32L * 1024 * 1024)
+        val payload = "x".repeat(17 * 1024 * 1024)
+        store.appendLocation(PendingRecord("first-large", RecordKind.LOCATION, payload, start))
+        store.updateWithAck(setOf("first-large")) { it.pending.clear() }
+        store.appendLocation(PendingRecord("second-large", RecordKind.LOCATION, payload, start + 60_000))
+        JournalAgentStore.forgetForTest(path)
+        val reopened = JournalAgentStore(path, key).read().pending
+        check(reopened.size == 1 && reopened[0].id == "second-large" && reopened[0].payload == payload)
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
+    }
+    test("W2 separate journal handles serialize concurrent capture and ACK") {
+        val root = Files.createTempDirectory("geops-w2-concurrent-")
+        val path = root.resolve("state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        val capture = JournalAgentStore(path, key)
+        val ack = JournalAgentStore(path, key)
+        repeat(20) { index -> capture.appendLocation(PendingRecord("seed-$index",
+            RecordKind.LOCATION, "{}", start + index * 60_000L)) }
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val error = java.util.concurrent.atomic.AtomicReference<Throwable?>()
+        val writer = Thread {
+            try {
+                gate.await()
+                repeat(20) { index -> capture.appendLocation(PendingRecord("new-$index",
+                    RecordKind.LOCATION, "{}", start + (20 + index) * 60_000L)) }
+            } catch (failure: Throwable) { error.compareAndSet(null, failure) }
+        }
+        val remover = Thread {
+            try {
+                gate.await()
+                ack.updateWithAck((0 until 10).map { "seed-$it" }.toSet()) { state ->
+                    state.pending.removeAll { it.id.startsWith("seed-") &&
+                        it.id.removePrefix("seed-").toInt() < 10 }
+                }
+            } catch (failure: Throwable) { error.compareAndSet(null, failure) }
+        }
+        writer.start(); remover.start(); gate.countDown()
+        writer.join(); remover.join()
+        error.get()?.let { throw it }
+        JournalAgentStore.forgetForTest(path)
+        val ids = JournalAgentStore(path, key).read().pending.map { it.id }
+        check(ids == (10 until 20).map { "seed-$it" } + (0 until 20).map { "new-$it" })
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
+    }
 }

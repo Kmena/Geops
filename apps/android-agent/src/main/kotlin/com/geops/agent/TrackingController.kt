@@ -12,7 +12,7 @@ interface TrackingRuntime {
     fun isRegistered(): Boolean
 }
 enum class LocationDecision { SAVED, NO_WINDOW, NO_SESSION, SERVICE_STOPPED, SESSION_CHANGED,
-    INVALID_TIME, INVALID_FIX, WAITING_INTERVAL }
+    INVALID_TIME, INVALID_FIX, WAITING_INTERVAL, BUFFER_UNAVAILABLE }
 data class LocationFix(val latitude: Double, val longitude: Double, val accuracyM: Double,
                        val reading: ClockReading, val receivedAtMs: Long? = null)
 data class HealthObservation(
@@ -36,7 +36,7 @@ class TrackingController(
             val afterFetch = clock.read()
             return synchronized(this) {
             val snapshot = policy.acceptFetched(incomingSnapshot, beforeFetch, afterFetch) { incoming ->
-                val before = store.read()
+                val before = store.readMetadata()
                 val current = before.session
                 val old = before.snapshot
                 val changed = old == null || old.assignmentVersion != incoming.assignmentVersion ||
@@ -76,7 +76,7 @@ class TrackingController(
                 policyRevision = allowed?.snapshot?.policy?.revision,
                 windowStartMs = allowed?.window?.startMs, windowEndMs = allowed?.window?.endMs))
         }
-        val existing = store.read().session
+        val existing = store.readMetadata().session
         val seamlessMdmRollover = existing?.state == "RUNNING" && allowed != null &&
             allowed.snapshot.policy?.mdmContinuous == true && runtime.isRegistered() &&
             existing.assignmentVersion == allowed.snapshot.assignmentVersion &&
@@ -89,14 +89,14 @@ class TrackingController(
                 keepCapture = seamlessMdmRollover)
         }
         if (allowed == null) return
-        val current = store.read().session
+        val current = store.readMetadata().session
         if (current == null || current.state == "UNKNOWN_END") start(allowed, seamlessMdmRollover)
         sampleHealth(allowed)
     }
 
     private fun start(allowed: AuthorizedWindow, reuseListener: Boolean = false) {
         val reading = clock.read()
-        val state = store.read()
+        val state = store.readMetadata()
         // elapsedRealtime is reset on physical reboot. A cooldown from another boot
         // cannot defer the first authorized STARTED on this boot.
         if (!reuseListener && state.lastStartAttemptBootId == reading.bootId && state.lastStartAttemptAtMs >= 0 &&
@@ -141,7 +141,7 @@ class TrackingController(
     /** Re-register a stale provider without inventing a new fix or session. */
     @Synchronized fun recoverListener(): Boolean {
         val allowed = policy.current() ?: return false
-        val session = store.read().session ?: return false
+        val session = store.readMetadata().session ?: return false
         if (session.state != "RUNNING" || session.scheduledId != allowed.window.scheduledSessionId)
             return false
         runtime.pauseCapture()
@@ -156,6 +156,7 @@ class TrackingController(
         DiagnosticReason.SESSION_CHANGED -> LocationDecision.SESSION_CHANGED
         DiagnosticReason.INVALID_FIX -> LocationDecision.INVALID_FIX
         DiagnosticReason.WAITING_INTERVAL -> LocationDecision.WAITING_INTERVAL
+        DiagnosticReason.BUFFER_UNAVAILABLE -> LocationDecision.BUFFER_UNAVAILABLE
         DiagnosticReason.TIME_ANCHOR_INVALID, DiagnosticReason.TIME_BOOT_CHANGED,
         DiagnosticReason.TIME_BEFORE_SESSION, DiagnosticReason.TIME_BEFORE_WINDOW,
         DiagnosticReason.TIME_AFTER_WINDOW, DiagnosticReason.TIME_IN_FUTURE, DiagnosticReason.STALE_FIX,
@@ -176,7 +177,7 @@ class TrackingController(
         }
         val assessment = policy.assess()
         val allowed = assessment.window ?: return reject(assessment.reason)
-        val session = store.read().session ?: return reject(DiagnosticReason.NO_SESSION)
+        val session = store.readMetadata().session ?: return reject(DiagnosticReason.NO_SESSION)
         if (session.state != "RUNNING" || !runtime.isRegistered()) return reject(DiagnosticReason.SERVICE_STOPPED)
         if (session.assignmentVersion != allowed.snapshot.assignmentVersion ||
             session.scheduledId != allowed.window.scheduledSessionId) return reject(DiagnosticReason.SESSION_CHANGED)
@@ -200,10 +201,11 @@ class TrackingController(
             fix.latitude !in -90.0..90.0 || fix.longitude !in -180.0..180.0 ||
             fix.accuracyM <= 0 || fix.accuracyM > 10_000) return reject(DiagnosticReason.INVALID_FIX)
         val minGap = allowed.snapshot.policy.captureIntervalS * 1000L
-        if (store.read().lastLocationDueMs >= 0 && captured - store.read().lastLocationDueMs < minGap)
+        val queuedState = store.captureStatus()
+        if (queuedState.lastLocationDueMs >= 0 && captured - queuedState.lastLocationDueMs < minGap)
             return reject(DiagnosticReason.WAITING_INTERVAL)
         val id = UUID.randomUUID().toString()
-        val priorBufferAlert = store.read().bufferAlertLevel
+        val priorBufferAlert = queuedState.bufferAlertLevel
         val payload = JSONObject().put("event_id", id).put("client_session_id", session.clientId)
             .put("assignment_version", session.assignmentVersion).put("captured_at", utc(captured))
             .put("latitude", fix.latitude).put("longitude", fix.longitude).put("accuracy_m", fix.accuracyM)
@@ -212,14 +214,16 @@ class TrackingController(
             .put("elapsed_realtime_ms", fix.reading.elapsedMs)
             .put("capture_anchor_id", v2Time?.anchorId ?: allowed.snapshot.anchorId)
         try {
-            store.update {
-                it.pending.add(PendingRecord(id, RecordKind.LOCATION, payload.toString(), captured,
-                    wireVersion = if (allowed.snapshot.schemaVersion == 2) 3 else 2))
-                it.lastLocationDueMs = captured
-                it.lastLocationCapturedMs = captured
-                it.locationsCaptured++
-            }
+            store.appendLocation(PendingRecord(id, RecordKind.LOCATION, payload.toString(), captured,
+                wireVersion = if (allowed.snapshot.schemaVersion == 2) 3 else 2))
         } catch (failure: Exception) {
+            if (failure.message == "queue_full" || failure.message == "queue_bytes_full" ||
+                failure.message == "queue_device_space_full" ||
+                failure is java.io.IOException) {
+                diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.BUFFER_ALERT, receivedAt,
+                    DiagnosticReason.BUFFER_UNAVAILABLE, recordKind = RecordKind.LOCATION, count = 100))
+                return reject(DiagnosticReason.BUFFER_UNAVAILABLE)
+            }
             reject(DiagnosticReason.BUFFER_UNAVAILABLE)
             throw failure
         }
@@ -229,7 +233,7 @@ class TrackingController(
         diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.QUEUE_INSERTED, receivedAt,
             assignmentVersion = session.assignmentVersion, policyRevision = session.policyRevision,
             recordKind = RecordKind.LOCATION, count = 1))
-        val bufferAlert = store.read().bufferAlertLevel
+        val bufferAlert = store.captureStatus().bufferAlertLevel
         if (bufferAlert > priorBufferAlert)
             diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.BUFFER_ALERT, receivedAt,
                 recordKind = RecordKind.LOCATION, count = bufferAlert))
@@ -242,7 +246,7 @@ class TrackingController(
         // Keep v2 capture independent until the health contract is versioned.
         if (allowed.snapshot.schemaVersion == 2) return
         val interval = allowed.snapshot.policy!!.healthIntervalS * 1000L
-        val previous = store.read().lastHealthDueMs
+        val previous = store.readMetadata().lastHealthDueMs
         if (previous >= 0 && allowed.nowMs - previous < interval) return
         val due = if (previous < allowed.window.startMs || previous < 0) allowed.window.startMs else previous + interval
         val reading = clock.read()
@@ -272,14 +276,14 @@ class TrackingController(
     }
 
     @Synchronized fun interrupt(reason: String) {
-        val s = store.read().session ?: return
+        val s = store.readMetadata().session ?: return
         if (s.state != "RUNNING") return
         runtime.stopAndUnregister()
         eventAndState("INTERRUPTED", reason, "INTERRUPTED", s)
     }
 
     @Synchronized fun resume(): Boolean {
-        val s = store.read().session ?: return false
+        val s = store.readMetadata().session ?: return false
         val allowed = policy.current() ?: return false
         if (s.state != "INTERRUPTED" || s.assignmentVersion != allowed.snapshot.assignmentVersion ||
             s.scheduledId != allowed.window.scheduledSessionId) return false
@@ -290,7 +294,7 @@ class TrackingController(
 
     @Synchronized fun stop(reason: String, keepService: Boolean = false,
                            keepCapture: Boolean = false) {
-        val s = store.read().session ?: return
+        val s = store.readMetadata().session ?: return
         if (!keepCapture) {
             if (keepService) runtime.pauseCapture() else runtime.stopAndUnregister()
         }

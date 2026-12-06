@@ -23,12 +23,19 @@ Estos valores no prueban que la política instalada ya los use. Se conserva la r
 4. **Recuperación:** 120/180/300/600 s de laboratorio; cooldown, backoff, proveedor alterno y retorno a Fused por calibrar.
 5. **Sync:** desfase estable por identidad para periódico; recuperación de Internet pronta, jitter solo de reintento; tamaño de lote/concurrencia por medir.
 6. **Heartbeat:** evaluar reutilización de `DiagnosticOutbox` y `health` v1, sin duplicar telemetría; contrato schema v2 pendiente.
-7. **Almacenamiento:** esquema y capacidad futura, política offline >12 h, migración y retención por aprobar. Ninguna eliminación automática.
+7. **Almacenamiento:** W2 seleccionó diario v2 AES-GCM, 128 MiB/100 000 registros y migración recuperable; validó 54 000 registros sintéticos. La política offline >12 h y la compatibilidad física/release siguen pendientes. Ninguna eliminación automática de pendientes.
 8. **Actualización:** versionCode final > instalado, firma, backup/recuperación y compatibilidad exacta con v1.0.7.8 pendientes de inspección.
 9. **Personal:** cambios compartidos solo tras regresión de privacidad, permisos y jornada; ninguna publicación Personal autorizada.
 10. **Comercial:** activar solo tras calibración física y gates SPEC-06; preservar revisión y evaluación tardía.
 
 No se ha aprobado decisión destructiva ni promoción operativa.
+
+## Alcance y decisiones W2
+
+- W2 se autorizó para persistencia segura, capacidad de 43 200 posiciones nominales con margen, migración y regresión de laboratorio. El filtro >50 m, sincronización 600 s y Alive Signal no se implementan aquí.
+- Se seleccionó un diario AES-GCM append-only con checkpoints, 100 000 registros/128 MiB activos y reserva de 64 MiB libres para el fixture medido. La cuota no preasigna espacio; Moto G06, energía y payload de permanencia futura requieren calibración física.
+- La política de **nueva captura** offline de 12 h no se amplía. La capacidad de conservar 30 días de pendientes no autoriza captura durante 30 días. La discrepancia preexistente entre v2 local y `offline_not_after` del servidor está documentada en [w2-offline-authorization-review.md](w2-offline-authorization-review.md) y requiere decisión de seguridad antes de release.
+- La compatibilidad release con ManageEngine y la APK reportada v1.0.7.8 queda `PENDING_VERIFICATION` hasta verificar certificado y formato instalados. W2 no asigna versionCode final, firma ni instala APK.
 
 ## Decisiones de consolidación W1
 

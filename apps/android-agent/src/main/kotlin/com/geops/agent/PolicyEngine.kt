@@ -128,7 +128,7 @@ class PolicyEngine(
             old.timeElapsedBaseMs >= 0)
             FixAnchor(old.snapshot!!.anchorId, old.timeBootId!!,
                 old.timeWallBaseMs, old.timeElapsedBaseMs) else null
-        store.update { state ->
+        store.updateMetadata { state ->
             require(incoming.assignmentVersion >= state.highestAssignmentVersion) { "assignment_downgrade" }
             state.highestAssignmentVersion = incoming.assignmentVersion
             state.snapshot = incoming
@@ -172,7 +172,7 @@ class PolicyEngine(
 
     /** A system recreation is limited to the user-started, online-validated work instance. */
     fun mayRecover(intent: TrackingIntent): Boolean {
-        val state = store.read()
+        val state = store.readMetadata()
         val allowed = assess().window ?: return false
         return intent.installationId == identity.installationId &&
             intent == state.trackingIntent &&
@@ -190,7 +190,7 @@ class PolicyEngine(
 
     private fun assess(persistClock: Boolean): PolicyAssessment {
         fun denied(reason: DiagnosticReason) = PolicyAssessment(null, reason)
-        val state = store.read()
+        val state = store.readMetadata()
         val s = state.snapshot ?: return denied(DiagnosticReason.NO_SNAPSHOT)
         val p = s.policy ?: return denied(DiagnosticReason.NO_ACTIVE_POLICY)
         val reading = clock.read()
@@ -223,7 +223,7 @@ class PolicyEngine(
     }
 
     fun anchoredTime(reading: ClockReading): Long? {
-        val state = store.read()
+        val state = store.readMetadata()
         val s = state.snapshot ?: return null
         if (s.schemaVersion == 2) return localTime(state, reading)
         if (state.anchorBootId != reading.bootId || reading.elapsedMs < state.anchorElapsedMs) return null
@@ -232,7 +232,7 @@ class PolicyEngine(
 
     /** A delayed v2 callback uses the signed anchor under which the fix was acquired. */
     fun anchoredV2FixTime(fix: ClockReading, observed: ClockReading): AnchoredFixTime? {
-        val state = store.read()
+        val state = store.readMetadata()
         if (state.snapshot?.schemaVersion != 2 || !fix.automaticTimeEnabled ||
             fix.bootId != observed.bootId || fix.bootId != state.timeBootId) return null
         val now = localTime(state, observed, persistClock = false) ?: return null
@@ -246,14 +246,14 @@ class PolicyEngine(
         return AnchoredFixTime(captured, now, anchor.id, anchor.elapsedBaseMs)
     }
 
-    fun anchorElapsedMs(): Long = store.read().let {
+    fun anchorElapsedMs(): Long = store.readMetadata().let {
         if (it.snapshot?.schemaVersion == 2) it.timeElapsedBaseMs else it.anchorElapsedMs
     }
-    fun snapshot(): Snapshot? = store.read().snapshot
+    fun snapshot(): Snapshot? = store.readMetadata().snapshot
 
     /** A valid v2 assignment can keep the visible service ready between local windows. */
     fun autonomousEligible(): Boolean {
-        val state = store.read()
+        val state = store.readMetadata()
         val s = state.snapshot ?: return false
         if (!state.autonomousEnabled || state.uploadAuthBlocked || s.schemaVersion != 2 || !s.active ||
             s.identity != identity || s.assignmentVersion < state.highestAssignmentVersion ||
@@ -266,7 +266,7 @@ class PolicyEngine(
 
     /** Earliest future boundary supported by the authenticated offline authorization. */
     fun nextWindowStartReadOnly(): Long? {
-        val state = store.read()
+        val state = store.readMetadata()
         val s = state.snapshot ?: return null
         val p = s.policy ?: return null
         if (!state.autonomousEnabled || state.uploadAuthBlocked || s.schemaVersion != 2 || !s.active ||
@@ -346,7 +346,7 @@ class PolicyEngine(
             ?: return denied(if (matchingTzdb) DiagnosticReason.OUTSIDE_WINDOW else
                 DiagnosticReason.TZDB_MISMATCH)
         if (persistClock && now >= state.lastEvaluatedMs + 60_000L)
-            store.update { if (now > it.lastEvaluatedMs) it.lastEvaluatedMs = now }
+            store.updateMetadata { if (now > it.lastEvaluatedMs) it.lastEvaluatedMs = now }
         return PolicyAssessment(AuthorizedWindow(s, window, now), DiagnosticReason.NONE)
     }
 
@@ -362,7 +362,7 @@ class PolicyEngine(
         if (reading.bootId != state.timeBootId) {
             if (reading.wallMs < state.lastEvaluatedMs - 30_000L ||
                 reading.wallMs < state.snapshot!!.serverTimeMs - 30_000L) return null
-            if (persistClock) store.update {
+            if (persistClock) store.updateMetadata {
                 it.timeBootId = reading.bootId
                 it.timeWallBaseMs = reading.wallMs
                 it.timeElapsedBaseMs = reading.elapsedMs
