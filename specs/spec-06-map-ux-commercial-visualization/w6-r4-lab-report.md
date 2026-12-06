@@ -23,6 +23,32 @@ Al reenviar los cuatro mismos lotes se confirmaron **375/375** posiciones. Diez 
 
 W6-R1 usó una batería acelerada y una prueba de 120 min con diez dispositivos y dos supervisores. Su mediana de p95 por ciclo fue de 3,68 s y el máximo de 9,64 s. W6-R2 usó la cadencia de referencia de 60/300 s. A 25 dispositivos distribuidos midió 1,72 s apagado y 0,53 s activo. En sincronizado registró 3,91 s y 3,79 s. W6-R3 repitió 25 sincronizados con p95 de 4,58 s apagado y 4,49 s activo en el baseline. Con admisión registró 6,42 s y 12,68 s, con entrega parcial. W6-R4 conserva 60/300 s como carga de referencia del repositorio. Son parámetros sintéticos y no una inspección de la política instalada en teléfonos operativos. La ronda corta de R4 concentra una ráfaga de 125 posiciones por modo de worker; se usa para aislar síntomas, no para validar capacidad de 25. [W6-R1](w6-r1-lab-report.md) · [W6-R2](w6-r2-lab-report.md) · [W6-R3](w6-r3-lab-report.md).
 
+## Matriz nominal de 25 dispositivos
+
+Cada fase ofreció 75 lotes firmados de cinco posiciones de referencia, con captura cada 60 s, sincronización cada 300 s, 650 sedes y tres supervisores concurrentes con sesiones separadas. Cada fase nominal de 15 min incluyó posiciones tardías y reenvíos. Las cuatro fases se ejecutaron sucesivamente. Los 500 del arnés GPS y los fallos del mapa se conservan en el denominador y en los percentiles de intentos. Se informa también el p95 hasta completar la entrega, con los reenvíos y recuperación. El p99 de ACK individual queda sin estimación en las fases de 75 lotes. [Fases y trazas](../../output/spec06-w6-r4/candidate-nominal.json) · [Continuidad de Windows](../../output/spec06-w6-r4/candidate-nominal-windows.json).
+
+| Modo | Worker | ACK p50 / p95 (s) | Intentos p95, con fallos (s) | Entrega p95 (s) | Posiciones conciliadas | GPS 500 / timeout | Mapa 503 / total |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Distribuido | Apagado | 2,25 / 5,73 | 5,51 | 6,32 | 375/375 | 5 / 0 | 8/141 |
+| Distribuido | Activo | 1,72 / 4,77 | 4,77 | 5,38 | 375/375 | 1 / 0 | 2/141 |
+| Sincronizado | Apagado | 3,40 / 9,62 | 9,62 | 301,31 | 375/375 | 223 / 3 | 61/141 |
+| Sincronizado | Activo | 4,54 / 8,32 | 7,60 | 25,89 | 375/375 | 104 / 0 | 5/140 |
+
+La matriz conciliada contiene **1.500 posiciones** distintas. En la fase sincronizada con worker apagado, 345 obtuvieron ACK en la ventana. El cotejo previo a la recuperación encontró 20 durables sin ACK y diez ausentes. Al reenviar con los mismos IDs y horas, se confirmaron las 30 restantes, con 1,58 s de ejecución de la secuencia de recuperación una vez cerrada la ventana. El p95 de oferta a entrega de 301,31 s incluye la espera real hasta esa recuperación. El objetivo de 2 s incumplió en las cuatro fases.
+
+| Modo | Worker | Pool GPS p95 (s) | SQL GPS p95 (s) | Commit GPS p95 (s) | Posiciones/s en ventana | Intentos GPS/s | Conexiones observadas máx. |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Distribuido | Apagado | 2,01 | 4,25 | 0,98 | 0,42 | 0,09 | 6 |
+| Distribuido | Activo | 1,63 | 3,91 | 0,73 | 0,42 | 0,09 | 7 |
+| Sincronizado | Apagado | 5,89 | 3,87 | 0,55 | 0,38 | 0,34 | 5 |
+| Sincronizado | Activo | 4,81 | 3,15 | 0,65 | 0,42 | 0,20 | 6 |
+
+Las conexiones observadas incluyen el observador y el worker cuando corresponde. La espera GPS refleja las adquisiciones acumuladas de PoP, cuota y transacción, además de la carga principal. La evidencia raw contiene CPU y memoria de API, worker y PostGIS, bytes, contadores PostgreSQL, esperas de lock, recursos y latencias cartográficas. El pool y la política fija de timeouts se mantuvieron. Las muestras de la matriz incluyen `WalSync` y `WALWrite`. La instrumentación de tiempos acumulados de I/O del servidor se habilitó para las fases posteriores. La comparación con R3 es de metodología y resultados de laboratorio con I/O variable, sin proyección de costo de AWS.
+
+Las cuatro rutas cartográficas instrumentadas de la matriz sumaron cero HTTP 500 y 76 HTTP 503 en 563 consultas. En sincronizado apagado, 61 de 141 respuestas fueron 503. Se clasificaron en 38 expiraciones de espera en pool, nueve expiraciones al establecer la conexión, ocho de lectura del driver y seis cancelaciones PostgreSQL. La disponibilidad sigue debajo del criterio. Las rutas administrativas adicionales de Chromium sí registraron HTTP 500. El p95 del recorrido sintético osciló entre 5,19 y 9,59 s, y el de visitas adicionales entre 3,85 y 7,52 s.
+
+El worker tuvo 25 evaluaciones completadas con los 600 s acreditados en distribuido y vació la cola posterior en 55,21 s. En sincronizado, escaneó todas las posiciones y conservó cinco trabajos pendientes tras la ventana de drenaje de 240,91 s, con 20 trabajos finalizados y 16 expiraciones transitorias del worker. No se detectó desaparición de trabajos en esa cohorte. El vaciado nominal sostenido sigue sin demostrarse bajo ráfagas. El p95 activo observado fue 16,8 % menor en distribuido y 13,5 % menor en sincronizado frente a sus fases apagadas. La contención de I/O y la secuencia del host impiden tomar esas diferencias como un efecto causal o como certificación del worker.
+
 ## Rollback de imagen y recuperación
 
 El ciclo anterior → candidata → anterior → candidata pasó en el contenedor desechable. Las imágenes de `dab87556504a` y `d89896af25a0` registraron el mismo contrato compilado y las mismas 44 migraciones con sus sumas de verificación. La candidata aplicó cero migraciones. El respaldo lógico incluyó 826 entradas. Se confirmaron 11 posiciones v1 de laboratorio, dos reenvíos y un trabajo comercial procesado. La imagen anterior pudo volver a leer GPS, catálogo y evaluación, y se conservaron las huellas al restaurar la candidata. El RTO medido fue **15,09 s** y el RPO fue **cero posiciones** de ese ensayo. La evidencia previa de recuperación supervisada 0044, respaldo y restauración y resiliencia del worker se conserva en su revisión original. [Rollback R4](../../output/spec06-w6-r4/image/rollback.json) · [Recuperación 0044](../../output/spec06-w6/recovery-44.json) · [Backup y restauración](../../output/spec06-w6/backup-restore.json) · [Resiliencia del worker](../../output/spec06-w6/worker-resilience.json).
