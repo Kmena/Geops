@@ -1,6 +1,6 @@
 # SPEC-06 — Mapa y visualización comercial
 
-**Estado de laboratorio `SPEC06_W6_R1_PARTIAL`.** Base original auditada `84367b3` (`codex/mdm-diagnostics-wave0`). Rama de trabajo `codex/spec06-map-ux-commercial-visualization`. Actualización 2026-12-05. [Cierre W6-R1](w6-r1-lab-report.md).
+**Estado de laboratorio `SPEC06_W6_R2_PARTIAL`.** Base original auditada `84367b3` (`codex/mdm-diagnostics-wave0`). Rama de trabajo `codex/spec06-map-ux-commercial-visualization`. Actualización 2026-12-05. [Cierre W6-R2](w6-r2-lab-report.md).
 
 Esta especificación diseña una vista de supervisión que reúne el recorrido GPS y, cuando existen datos autorizados, clientes, rutas y resultados de visitas. W5 añadió evaluación comercial automática aislada en laboratorio. La autorización W6 cubre recuperación y validación en ese laboratorio. W7 requiere autorización propia.
 
@@ -21,3 +21,5 @@ Esta especificación diseña una vista de supervisión que reúne el recorrido G
 W1–W2, W3–W4, R1, R2 y W5 tienen informes separados en este directorio. El informe W6 revisa cada wave previa, la recuperación 0044 y la aptitud para una eventual promoción controlada en W7. [Informe W6](w6-lab-report.md) · [Recuperación y rollback](w6-recovery-and-rollback.md).
 
 W6-R1 añade el perfil de recepción GPS, la matriz reproducible de carga mixta y las evidencias comerciales de Chromium. La autorización sigue limitada al laboratorio. [Benchmark](w6-r1-benchmark.md) · [Guía de diagnóstico y calibración](w6-r1-operator-guide.md).
+
+W6-R2 mide la captura de referencia de 60 s y la transmisión de lotes cada 300 s, con carga de mapa, reconexiones y candidatas visual y comercial evaluadas por separado. [Metodología de capacidad](w6-r2-capacity-method.md) · [Cierre W6-R1](w6-r1-lab-report.md).
