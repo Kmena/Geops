@@ -21,7 +21,8 @@ export async function requireAdmin(
   auth: AdminAuthService,
   mutation = false,
 ): Promise<AdminIdentity> {
-  const identity = await auth.authenticate(cookieToken(request.headers.cookie, auth.cookieName));
+  const token = cookieToken(request.headers.cookie, auth.cookieName);
+  const identity = await auth.authenticate(token, !mutation && request.method === 'GET');
   if (mutation) {
     if (!auth.isAllowedOrigin(request.headers.origin))
       throw new ApiError(403, 'origin_rejected', 'Forbidden');

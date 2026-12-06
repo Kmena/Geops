@@ -96,6 +96,36 @@ try {
       headers: { origin, cookie: session.cookie, 'x-csrf-token': session.csrf, ...extra },
       ...(payload === undefined ? {} : { payload }),
     });
+  const probe = await login('owner@example.invalid');
+  const probeToken = probe.cookie.split('=')[1];
+  const outsiderToken = outsiderSession.cookie.split('=')[1];
+  const query = pool.query.bind(pool);
+  let sessionChecks = 0;
+  pool.query = (sql, ...args) => {
+    if (typeof sql === 'string' && sql.includes('UPDATE admin_session s')) sessionChecks++;
+    return query(sql, ...args);
+  };
+  try {
+    const [first, second, outsider] = await Promise.all([
+      auth.authenticate(probeToken, true),
+      auth.authenticate(probeToken, true),
+      auth.authenticate(outsiderToken, true),
+    ]);
+    check(
+      first.id === second.id && first.id !== outsider.id && sessionChecks === 2,
+      'only overlapping reads of the same authenticated session share the renewal',
+    );
+    await auth.authenticate(probeToken, true);
+    check(sessionChecks === 3, 'later reads revalidate the session');
+    status(await call(probe, 'DELETE', '/v1/admin/auth/sessions/current'), 204, 'probe logout');
+    status(
+      await call(probe, 'GET', '/v1/admin/client-capabilities'),
+      401,
+      'revocation is visible immediately',
+    );
+  } finally {
+    pool.query = query;
+  }
   const mutate = (session, method, path, payload, extra = {}) =>
     call(session, method, path, payload, { 'idempotency-key': randomUUID(), ...extra });
   status(await call(outsiderSession, 'GET', '/v1/admin/clients'), 403, 'ungranted read denied');
@@ -553,8 +583,15 @@ try {
     const request = { method: 'GET', url: mapPath, headers: { cookie: ownerSession.cookie } };
     const interrupted = await statementApp.inject(request);
     status(interrupted, 503, 'PostgreSQL stops a running map statement');
-    check(cancellation === '57014' && statementAttempts === 1, 'statement cancellation is not retried');
-    status(await statementApp.inject(request), 200, 'following map request recovers after cancellation');
+    check(
+      cancellation === '57014' && statementAttempts === 1,
+      'statement cancellation is not retried',
+    );
+    status(
+      await statementApp.inject(request),
+      200,
+      'following map request recovers after cancellation',
+    );
   } finally {
     await statementApp.close();
     await statementPool.end();

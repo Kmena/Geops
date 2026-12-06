@@ -7,6 +7,7 @@ const ABSOLUTE_MS = 8 * 60 * 60 * 1000;
 const IDLE_MS = 30 * 60 * 1000;
 const HASH_OPTIONS = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_PENDING_READ_SESSIONS = 64;
 
 type Queryable = Pick<PoolClient, 'query'>;
 
@@ -74,6 +75,7 @@ async function audit(
 
 export class AdminAuthService {
   private readonly now: () => Date;
+  private readonly pendingReadSessions = new Map<string, Promise<AdminIdentity>>();
   private dummyHash: string | undefined;
 
   get cookieName(): 'geops_admin' | '__Host-geops_stage_admin' {
@@ -229,10 +231,32 @@ export class AdminAuthService {
     }
   }
 
-  async authenticate(token: string | undefined): Promise<AdminIdentity> {
+  async authenticate(
+    token: string | undefined,
+    shareConcurrentRead = false,
+  ): Promise<AdminIdentity> {
     if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
       throw new ApiError(401, 'unauthorized', 'Unauthorized');
     }
+    const tokenHash = hmac(this.settings.sessionKey, token);
+    if (!shareConcurrentRead) return this.authenticateSession(token, tokenHash);
+    const key = tokenHash.toString('hex');
+    const existing = this.pendingReadSessions.get(key);
+    if (existing) return { ...(await existing) };
+    if (this.pendingReadSessions.size >= MAX_PENDING_READ_SESSIONS)
+      return this.authenticateSession(token, tokenHash);
+    // Share only the currently executing lookup and renewal. The next request
+    // after it settles must verify the session and revocation state in PostgreSQL.
+    const pending = this.authenticateSession(token, tokenHash);
+    this.pendingReadSessions.set(key, pending);
+    try {
+      return { ...(await pending) };
+    } finally {
+      this.pendingReadSessions.delete(key);
+    }
+  }
+
+  private async authenticateSession(token: string, tokenHash: Buffer): Promise<AdminIdentity> {
     const now = this.now();
     const csrfToken = hmac(this.settings.csrfKey, token).toString('base64url');
     const result = await this.pool.query<{
@@ -248,12 +272,7 @@ export class AdminAuthService {
          AND s.idle_expires_at>$2 AND s.absolute_expires_at>$2
          AND u.id=s.admin_id AND u.state='ACTIVE'
        RETURNING s.id,s.admin_id,u.email_normalized`,
-      [
-        hmac(this.settings.sessionKey, token),
-        now,
-        new Date(now.getTime() + IDLE_MS),
-        hmac(this.settings.csrfKey, csrfToken),
-      ],
+      [tokenHash, now, new Date(now.getTime() + IDLE_MS), hmac(this.settings.csrfKey, csrfToken)],
     );
     const session = result.rows[0];
     if (!session) throw new ApiError(401, 'unauthorized', 'Unauthorized');
