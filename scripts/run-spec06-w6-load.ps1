@@ -36,7 +36,11 @@ try {
   docker image inspect 'postgis/postgis:18-3.6' | Out-Null
   $lifecycle = @()
   if (-not $Resilience) { $lifecycle += '--rm' }
-  docker run @lifecycle --name $container --cpus 1 --memory 1g -e POSTGRES_PASSWORD=synthetic-only -e PGCTLTIMEOUT=300 -p '127.0.0.1::5432' -d 'postgis/postgis:18-3.6' | Out-Null
+  $postgresTelemetry = @()
+  if ($env:GEOPS_W6_R4_RUN) {
+    $postgresTelemetry = @('-c','track_io_timing=on','-c','track_wal_io_timing=on')
+  }
+  docker run @lifecycle --name $container --cpus 1 --memory 1g -e POSTGRES_PASSWORD=synthetic-only -e PGCTLTIMEOUT=300 -p '127.0.0.1::5432' -d 'postgis/postgis:18-3.6' @postgresTelemetry | Out-Null
   $started = $true
   $port = $null
   for ($i=0; $i -lt 20; $i++) {
@@ -69,22 +73,42 @@ try {
   node --import tsx apps/api/test/client-catalog.integration.mjs
   node --import tsx apps/api/test/spec06-r2-extra-visits.integration.mjs
   if ($R4Regressions) {
-    $tests = @(
-      'spec06-w5-worker.integration.mjs',
+    # The R2 commercial fixture grants permissions and creates routes. Use a second
+    # disposable database for SPEC-03 suites that assert the state before those grants.
+    $commercialUrl = $env:DATABASE_URL
+    $spec03Db = "${db}30"
+    docker exec $container createdb -U postgres $spec03Db
+    $spec03Url = "postgres://postgres:synthetic-only@127.0.0.1:${port}/$spec03Db"
+    $spec03Tests = @(
+      'client-catalog.integration.mjs',
       'route-catalog.integration.mjs',
       'visit-schedule.integration.mjs',
       'visit-evaluation.integration.mjs',
       'agent-device-links.integration.mjs',
-      'compliance-dashboard.integration.mjs',
+      'compliance-dashboard.integration.mjs'
+    )
+    $commercialTests = @(
+      'spec06-w5-worker.integration.mjs',
       'gps-policy.integration.mjs',
       'gps-health.integration.mjs',
       'gps-mixed.integration.mjs',
-      'gps-operations.integration.mjs',
+      'gps-operations.integration.mjs'
+    )
+    $freshDatabaseTests = @(
       'mdm-managed-enrollment.integration.mjs',
       'device-diagnostics.integration.mjs'
     )
     $results = @()
-    foreach ($test in $tests) {
+    $freshDatabaseNumber = 30
+    foreach ($test in ($spec03Tests + $commercialTests + $freshDatabaseTests)) {
+      if ($test -in $freshDatabaseTests) {
+        $freshDatabaseNumber++
+        $freshDb = "${db}$freshDatabaseNumber"
+        docker exec $container createdb -U postgres $freshDb
+        $env:DATABASE_URL = "postgres://postgres:synthetic-only@127.0.0.1:${port}/$freshDb"
+      } else {
+        $env:DATABASE_URL = if ($test -in $spec03Tests) { $spec03Url } else { $commercialUrl }
+      }
       $PSNativeCommandUseErrorActionPreference = $false
       $output = & node --import tsx "apps/api/test/$test" 2>&1
       $exit = $LASTEXITCODE

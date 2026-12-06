@@ -190,6 +190,31 @@ try {
       $evidence = if ($W6R4Evidence) { $r4Evidence } else { Join-Path $root $(if ($W6R3Evidence) { 'output/playwright/spec06-w6-r3' } else { 'output/spec06-w6-r1/browser' }) }
       New-Item -ItemType Directory -Force -Path $evidence | Out-Null
       $code = (Get-Content -Raw -LiteralPath $spec06W6R1TestFile).Replace('__W6_R1_OUTPUT__', (ConvertTo-Json -Compress $evidence))
+      if ($W6R4Evidence) {
+        $failureImage = ConvertTo-Json -Compress (Join-Path $evidence 'map-load-failure.png')
+        $code = @"
+async (page) => {
+  const run = ($code);
+  const startedAt = new Date().toISOString();
+  const serverErrors = [];
+  page.on('response', (response) => {
+    const url = new URL(response.url());
+    if (url.origin === 'http://127.0.0.1:3501' && url.pathname.startsWith('/v1/admin/') && response.status() >= 500) {
+      serverErrors.push({ route: url.pathname, status: response.status(), at: new Date().toISOString() });
+    }
+  });
+  let result;
+  try {
+    result = await run(page);
+  } catch (error) {
+    await page.screenshot({ path: $failureImage }).catch(() => {});
+    result = { result: 'FAIL', failure: error.message };
+  }
+  return { ...result, result: serverErrors.length ? 'FAIL' : result.result,
+    startedAt, finishedAt: new Date().toISOString(), serverErrors };
+}
+"@
+      }
       $runFile = Join-Path $cliDirectory 'spec06-w6-r1-map.js'
       Set-Content -LiteralPath $runFile -Value $code
       if ($W6R4Evidence) {

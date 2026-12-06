@@ -594,7 +594,7 @@ export async function runR4VisualTraffic({ database, devices, start, directories
   const offers = [];
   const acknowledged = [];
   const results = [];
-  const base = Date.now() + 8000;
+  const base = Date.now() + 20000;
   await writeFile(ready, new Date(base).toISOString());
   for (let cycle = 0; Date.now() < deadline; cycle++) {
     const due = base + cycle * syncSeconds * 1000;
@@ -703,6 +703,8 @@ async function runPhase(context, plan) {
   const previousEvent = new Map();
   const offeredEvents = [];
   const expected = [];
+  const pending = [];
+  let recovery;
   const maps = [];
   const attempts = [];
   const faults = [];
@@ -710,7 +712,7 @@ async function runPhase(context, plan) {
   const dbSize = async () =>
     (await database.query('SELECT pg_database_size(current_database())::float AS bytes')).rows[0]
       .bytes;
-  const initialDatabaseBytes = revision ? await dbSize() : null;
+  const initialDatabaseBytes = revision || r4Run ? await dbSize() : null;
   const at = performance.now();
   const wall = Date.now();
   const phaseStart = new Date(wall).toISOString();
@@ -797,7 +799,19 @@ async function runPhase(context, plan) {
     const packet = encode(offer.row, priorEvent ? [priorEvent, ...events] : events, version);
     const schedulerQueueMs = Math.max(0, performance.now() - due);
     const result = await sendWithRetry(offer.row, packet, version);
-    const ack = assertAck(result, packet, null, repeated);
+    let ack;
+    try {
+      ack = assertAck(result, packet, null, repeated);
+    } catch (error) {
+      if (
+        r4Run &&
+        plan.scenario !== 'audit' &&
+        (typeof result.status === 'string' || result.status === 429 || result.status >= 500)
+      ) {
+        pending.push({ offer, packet, repeated, version, identities, due, schedulerQueueMs });
+      }
+      throw error;
+    }
     previousEvent.set(offer.row.device, events.at(-1));
     expected.push(...identities);
     const firstAck = performance.now();
@@ -857,6 +871,43 @@ async function runPhase(context, plan) {
     for (const outcome of outcomes)
       if (outcome.status === 'rejected') faults.push(outcome.reason.message);
     await sleep(Math.max(0, at + measuredUntil - performance.now()));
+    if (pending.length) {
+      const before = await reconcile(database, offeredEvents, expected, context.devices);
+      const recoveredAt = performance.now();
+      const acknowledgedBefore = expected.length;
+      for (let index = 0; index < pending.length; index += 3) {
+        await Promise.all(
+          pending.slice(index, index + 3).map(async (item) => {
+            const result = await sendWithRetry(item.offer.row, item.packet, item.version);
+            try {
+              assertAck(result, item.packet, null, item.repeated);
+              expected.push(...item.identities);
+              const completed = performance.now();
+              requestSamples.push({
+                batch: item.packet.batchId,
+                version: item.version,
+                positions: item.identities.length,
+                repeated_events: item.repeated.length,
+                reconnect: item.offer.reconnect,
+                generator_queue_ms: item.schedulerQueueMs,
+                ack_ms: result.ack_ms,
+                offered_to_complete_ms: completed - item.due,
+                completed_at_s: (completed - at) / 1000,
+                replay_verified: item.offer.replay ? false : null,
+                post_window_recovery: true,
+              });
+            } catch (error) {
+              faults.push(error.message);
+            }
+          }),
+        );
+      }
+      recovery = {
+        before,
+        positions: expected.length - acknowledgedBefore,
+        elapsed_ms: performance.now() - recoveredAt,
+      };
+    }
     if (plan.active && offeredEvents.length > 0) {
       const drainStart = performance.now();
       const affected = context.devices.slice(
@@ -964,6 +1015,7 @@ async function runPhase(context, plan) {
             attempts.filter((entry) => entry.status !== 200).map((entry) => entry.ack_ms),
           ),
           undelivered_batches: offers.length - requestSamples.length,
+          ...(recovery ? { post_window_recovery: recovery } : {}),
         }
       : {}),
     reconnect_ack_ms: plan.outage
@@ -1002,7 +1054,7 @@ async function runPhase(context, plan) {
     requestSamples,
     apiRequests,
     apiErrors,
-    database_bytes_growth: revision ? (await dbSize()) - initialDatabaseBytes : null,
+    database_bytes_growth: revision || r4Run ? (await dbSize()) - initialDatabaseBytes : null,
     attempts,
     maps,
   };
@@ -1179,7 +1231,9 @@ export async function runCapacity(context) {
     }
     const cookies = [];
     const separateSessions = r4Run && !r4Receipts && !r4Run.startsWith('audit-');
-    const supervisorSessions = separateSessions ? Math.max(1, ...plans.map((plan) => plan.supervisors)) : 1;
+    const supervisorSessions = separateSessions
+      ? Math.max(1, ...plans.map((plan) => plan.supervisors))
+      : 1;
     for (let index = 0; index < supervisorSessions; index++) {
       const login = await fetch(`${origin}/v1/admin/auth/sessions`, {
         method: 'POST',

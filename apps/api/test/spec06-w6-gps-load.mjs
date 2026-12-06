@@ -329,6 +329,15 @@ async function dbCounters() {
     await observer.query(`
     SELECT d.blks_read,d.blks_hit,d.tup_inserted,d.tup_updated,d.tup_deleted,
       pg_wal_lsn_diff(pg_current_wal_insert_lsn(),'0/0') AS wal_bytes
+      ${
+        r4Run
+          ? `,(SELECT coalesce(sum(write_time),0) FROM pg_stat_io WHERE object='wal') AS wal_write_ms,
+        (SELECT coalesce(sum(fsync_time),0) FROM pg_stat_io WHERE object='wal') AS wal_sync_ms,
+        (SELECT coalesce(sum(write_time),0) FROM pg_stat_io WHERE object<>'wal') AS relation_write_ms,
+        (SELECT coalesce(sum(fsync_time),0) FROM pg_stat_io WHERE object<>'wal') AS relation_sync_ms,
+        (SELECT coalesce(sum(fsyncs),0) FROM pg_stat_io WHERE object='wal') AS wal_sync_operations`
+          : ''
+      }
     FROM pg_stat_database d WHERE d.datname=current_database()`)
   ).rows[0];
   return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Number(value)]));

@@ -27,6 +27,16 @@ La cola FIFO de R3 tomaba cuatro permisos para todo el flujo v2/v3, incluidos Po
 
 La metrología R4 conserva latencia del primer intento, intentos fallidos y entrega completa. También corrige la atribución de consultas de mapa y de GPS bajo callbacks compartidos de `pg-pool`. El ensayo corto de admisión guardó las dos fases nominales de una ráfaga y comenzó una fase de 50 por un filtro demasiado amplio. Se interrumpió el controlador y se descartó esa fase. Se corrigió el selector para admitir exclusivamente 25 en esta reproducción.
 
+## Ensayo con las mismas cinco conexiones
+
+| Variante de ráfaga | Worker apagado, ACK p95 | Worker activo, ACK p95 | HTTP 503 de mapa, apagado / activo |
+| --- | ---: | ---: | ---: |
+| Admisión R3 de cuatro permisos | 17,69 s | 12,85 s | 1 / 0 |
+| Candidata R4 con pool compartido | 8,30 s | 9,89 s | 2 / 6 |
+| Candidata R4 con tres conexiones exclusivas de GPS mixto y dos para el resto | 10,71 s | 10,46 s | 5 / 7 |
+
+Las tres variantes confirmaron 125/125 posiciones por fase de ráfaga. Separar las conexiones duplicó la latencia total p95 frente al pool compartido, de 17,12 a 42,26 s apagado y de 19,56 a 46,58 s activo. El worker mantuvo su pool de dos. La variante compartida de calificación usó una sesión de supervisor para las tres series, y la variante dividida usó tres sesiones. También hubo diferencias de I/O del host. El cambio de reparto queda descartado como configuración de esta candidata porque no demostró ventaja y mantuvo indisponibilidad cartográfica. El ensayo nominal usa tres sesiones administrativas separadas. [Ensayo 3+2](../../output/spec06-w6-r4/candidate-pool-split.json).
+
 ```powershell
 $env:GEOPS_W6_R4_RUN = 'candidate-qualification'
 pwsh -NoProfile -File scripts/run-spec06-w6-r1-soak.ps1 -CapacityPlan recheck -CapacityCases r4-qualification
