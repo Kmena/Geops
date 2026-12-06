@@ -12,4 +12,4 @@
 | W7 | candidata v1.0.8 firmada, piloto ManageEngine, 48 h física | evidencia integral y autorización específica |
 | W8 | revisión, aprobación explícita, promoción/monitoreo y recuperación | gate operativo firmado |
 
-W1 fue autorizado expresamente para la rama `codex/spec07-adaptive-gps-v108`. Su auditoría y los tres cherry-picks funcionales están hechos; la regresión Android/comercial/navegador y el rendimiento integrado están en curso. W2 requiere autorización separada. Ningún cambio en main ni promoción SPEC-06 desde esta rama.
+W1 fue autorizado expresamente para la rama `codex/spec07-adaptive-gps-v108` y cerró `SPEC07_W1_PASS_LAB`: auditoría, tres cherry-picks funcionales, regresión Android/API/Web/PostGIS/Chromium, upgrade/restore y cinco fases de rendimiento sintético. Los límites y problemas históricos están trazados en los reportes W1. W2 requiere autorización separada. Ningún cambio en main ni promoción SPEC-06 desde esta rama.

@@ -1,0 +1,12 @@
+client catalog integration: 76 checks passed
+SPEC-06 R2 extra visit integration: 27 checks passed (synthetic PostGIS)
+W6-R2 reconnection 25 synchronized worker=true started
+W6-R2 reconnection 25: 765/765, p95 10100.3 ms, errors=43, drain=true
+W6-R2 nominal 25 distributed worker=false started
+W6-R2 nominal 25: 120/120, p95 501.7 ms, errors=0, drain=false
+W6-R2 nominal 25 distributed worker=true started
+W6-R2 nominal 25: 120/120, p95 448.2 ms, errors=0, drain=false
+W6-R2 nominal 25 synchronized worker=true started
+W6-R2 nominal 25: 120/120, p95 5086.4 ms, errors=65, drain=true
+W6-R2 nominal 25 synchronized worker=false started
+W6-R2 nominal 25: 120/120, p95 2890.9 ms, errors=48, drain=false

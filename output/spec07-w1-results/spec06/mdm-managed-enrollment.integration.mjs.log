@@ -1,0 +1,19 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+0 !== 44
+
+    at file:///C:/Users/kmena/.codex/worktrees/spec07-adaptive-gps-v108/Geops/apps/api/test/mdm-managed-enrollment.integration.mjs:26:10
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 0,
+  expected: 44,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.16.0

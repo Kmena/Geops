@@ -1,6 +1,6 @@
 # SPEC-07 — Captura GPS adaptativa y sincronización resiliente
 
-**Estado:** W0 documental aprobado; W1 de consolidación autorizado y en validación de laboratorio. Base SPEC-06 `18ebe13bda2c0af489cf0f76e0ea0a6cc16c60d2`, GPS v16 `9fbc315a27ce6fa3dedba1768d81885c37342581`. Objetivo futuro: GEOPS Corporate 1.0.8. W2, APK candidata, instalación y despliegue no autorizados.
+**Estado:** W0 documental aprobado; W1 de consolidación `SPEC07_W1_PASS_LAB` con límites de rendimiento y campo documentados. Base SPEC-06 `18ebe13bda2c0af489cf0f76e0ea0a6cc16c60d2`, GPS v16 `9fbc315a27ce6fa3dedba1768d81885c37342581`. Objetivo futuro: GEOPS Corporate 1.0.8. W2, APK candidata, instalación y despliegue no autorizados.
 
 ## Índice
 

@@ -1,0 +1,9 @@
+
+> geops@0.1.0 contracts:check
+> npm run check --workspace @geops/api-contracts
+
+
+> @geops/api-contracts@0.1.0 check
+> node scripts/check-openapi.mjs
+
+OpenAPI 3.1 validated against SPEC-01, SPEC-02 and MDM design.

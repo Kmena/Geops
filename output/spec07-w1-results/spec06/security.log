@@ -1,0 +1,5 @@
+
+> geops@0.1.0 security:scan
+> node scripts/security-scan.mjs
+
+GEOPS secret scan: PASS, 2010 eligible files inspected; values withheld

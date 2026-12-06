@@ -17,10 +17,10 @@ Rama `codex/spec07-adaptive-gps-v108`, base SPEC-06 `18ebe13bda2c0af489cf0f76e0e
 | GPS events API/PostGIS | PASS, 80 aserciones `geops_verify_7007` | SPEC-06 77; GPS v16 76 |
 | GPS continuity API/PostGIS | PASS, 52 aserciones en base limpia `geops_verify_7008` | SPEC-06 50; GPS v16 52 |
 | Android agent sintético | PASS, 5 tareas en 4m01s, exit 0 | PASS en ambas fuentes |
-| Corporate/Personal debug build, unitarias y lint | PASS; 102 tareas, 8m06s en repetición con log y exit 0 | PASS en ambas fuentes |
+| Corporate/Personal debug build, unitarias y lint | PASS; 102 tareas, 8m06s en repetición con log y exit 0; 17 tests Corporate, Personal `NO-SOURCE` | PASS en ambas fuentes |
 | SPEC-06 comercial worker/PostGIS | PASS: 6 integraciones R1, R2 27, W5 worker 18 | PASS histórico W6; baseline fuente E2E pasó |
 | SPEC-06 navegador E2E | PASS; catálogo 76, R2 27, W6-R1 Chromium 22, exit 0 | SPEC-06 PASS, GPS v16 no aplica |
-| Capacidad 25 dispositivos | PENDIENTE | W6-R2 histórico no es W1 |
+| Capacidad 25 dispositivos | PASS_LAB limitado: cinco fases, 1 245/1 245, 0 perdidas, 0 duplicados | Comparación W6-R2 histórica y control SPEC-06 contemporáneo; [detalle](w1-performance-baseline.md) |
 
 El primer `gps-continuity.integration.mjs` integrado se ejecutó en `7007` después de `gps-events.integration.mjs` y falló al acceder a `items` en una respuesta no inspeccionada. En una base limpia `7008` pasó 52/52. La primera migración de `7008` no creó ledger mientras Docker tenía esperas de I/O; el reintento aplicó 44/44. Estas incidencias de preparación/carga no se convierten en PASS de la primera ejecución ni en regresiones de producto sin evidencia adicional. La primera ejecución Android integrada mostró build/lint correctos pero perdió su exit code por reinicio de sesión de herramientas; la repetición guardada en `output/spec07-w1-results/integrated/android-flavors.log` terminó `BUILD SUCCESSFUL` y exit 0. No se instaló ni publicó APK.
 
