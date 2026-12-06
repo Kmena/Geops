@@ -524,6 +524,41 @@ try {
     await busyApp.close();
     await limitedPool.end();
   }
+  const statementPool = new pg.Pool({
+    connectionString: url,
+    max: 1,
+    statement_timeout: 200,
+    query_timeout: 1000,
+  });
+  const statementCatalog = new ClientCatalogService(statementPool);
+  const listMapSites = statementCatalog.listMapSites.bind(statementCatalog);
+  let statementAttempts = 0;
+  statementCatalog.listMapSites = async (...args) => {
+    if (++statementAttempts === 1) await statementPool.query('SELECT pg_sleep(3)');
+    return listMapSites(...args);
+  };
+  const statementApp = createApp({
+    readinessProbe: async () => true,
+    logLevel: 'silent',
+    adminAuth: auth,
+    clientCatalog: statementCatalog,
+    secureCookie: false,
+  });
+  let cancellation;
+  statementApp.addHook('onError', (_request, _reply, error, done) => {
+    cancellation = error.cause?.code;
+    done();
+  });
+  try {
+    const request = { method: 'GET', url: mapPath, headers: { cookie: ownerSession.cookie } };
+    const interrupted = await statementApp.inject(request);
+    status(interrupted, 503, 'PostgreSQL stops a running map statement');
+    check(cancellation === '57014' && statementAttempts === 1, 'statement cancellation is not retried');
+    status(await statementApp.inject(request), 200, 'following map request recovers after cancellation');
+  } finally {
+    await statementApp.close();
+    await statementPool.end();
+  }
   console.log(`client catalog integration: ${checks} checks passed`);
 } finally {
   await app?.close();

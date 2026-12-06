@@ -234,26 +234,29 @@ export class AdminAuthService {
       throw new ApiError(401, 'unauthorized', 'Unauthorized');
     }
     const now = this.now();
+    const csrfToken = hmac(this.settings.csrfKey, token).toString('base64url');
     const result = await this.pool.query<{
       id: string;
       admin_id: string;
       email_normalized: string;
-      csrf_hash: Buffer;
     }>(
-      "SELECT s.id,s.admin_id,u.email_normalized,s.csrf_hash FROM admin_session s JOIN admin_user u ON u.id=s.admin_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.idle_expires_at>$2 AND s.absolute_expires_at>$2 AND u.state='ACTIVE'",
-      [hmac(this.settings.sessionKey, token), now],
+      `UPDATE admin_session s
+       SET last_seen_at=GREATEST(s.last_seen_at,$2),
+           idle_expires_at=GREATEST(s.idle_expires_at,LEAST(s.absolute_expires_at,$3))
+       FROM admin_user u
+       WHERE s.token_hash=$1 AND s.csrf_hash=$4 AND s.revoked_at IS NULL
+         AND s.idle_expires_at>$2 AND s.absolute_expires_at>$2
+         AND u.id=s.admin_id AND u.state='ACTIVE'
+       RETURNING s.id,s.admin_id,u.email_normalized`,
+      [
+        hmac(this.settings.sessionKey, token),
+        now,
+        new Date(now.getTime() + IDLE_MS),
+        hmac(this.settings.csrfKey, csrfToken),
+      ],
     );
     const session = result.rows[0];
     if (!session) throw new ApiError(401, 'unauthorized', 'Unauthorized');
-    const csrfToken = hmac(this.settings.csrfKey, token).toString('base64url');
-    if (!equal(session.csrf_hash, hmac(this.settings.csrfKey, csrfToken))) {
-      throw new ApiError(401, 'unauthorized', 'Unauthorized');
-    }
-    const touched = await this.pool.query(
-      'UPDATE admin_session SET last_seen_at=$2,idle_expires_at=LEAST(absolute_expires_at,$3) WHERE id=$1 AND revoked_at IS NULL AND idle_expires_at>$2 AND absolute_expires_at>$2',
-      [session.id, now, new Date(now.getTime() + IDLE_MS)],
-    );
-    if (touched.rowCount !== 1) throw new ApiError(401, 'unauthorized', 'Unauthorized');
     return {
       id: session.admin_id,
       email: session.email_normalized,
