@@ -66,6 +66,15 @@ interface Effective {
   mdm_binding_id: string | null;
   installation_id: string;
 }
+interface OfflineBootClock {
+  first_reported_at: Date;
+  first_elapsed_ms: string;
+}
+interface PositionContext {
+  offline?: boolean;
+  lockedSession?: Effective | undefined;
+  bootClocks?: Map<string, OfflineBootClock> | undefined;
+}
 interface Receipt {
   payload_digest: Buffer;
   accepted_event_ids: string[];
@@ -183,6 +192,7 @@ export class GpsEventService {
     elapsed: number,
     at: string,
     terminal = false,
+    bootClocks?: Map<string, OfflineBootClock>,
   ): Promise<void> {
     const observed = Date.parse(at);
     if (
@@ -195,17 +205,22 @@ export class GpsEventService {
       (terminal && observed > anchor.authorized_until.getTime() + DAY)
     )
       invalid(eventId);
-    await db.query(
-      `INSERT INTO gps_offline_boot_clock(capture_anchor_id,boot_id,first_reported_at,first_elapsed_ms)
-       VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
-      [anchor.capture_anchor_id, bootId, at, elapsed],
-    );
-    const first = await db.query<{ first_reported_at: Date; first_elapsed_ms: string }>(
-      `SELECT first_reported_at,first_elapsed_ms FROM gps_offline_boot_clock
-       WHERE capture_anchor_id=$1 AND boot_id=$2 FOR UPDATE`,
-      [anchor.capture_anchor_id, bootId],
-    );
-    const baseline = first.rows[0] ?? invalid(eventId);
+    const key = `${anchor.capture_anchor_id}:${bootId}`;
+    let baseline = bootClocks?.get(key);
+    if (!baseline) {
+      await db.query(
+        `INSERT INTO gps_offline_boot_clock(capture_anchor_id,boot_id,first_reported_at,first_elapsed_ms)
+         VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
+        [anchor.capture_anchor_id, bootId, at, elapsed],
+      );
+      const first = await db.query<OfflineBootClock>(
+        `SELECT first_reported_at,first_elapsed_ms FROM gps_offline_boot_clock
+         WHERE capture_anchor_id=$1 AND boot_id=$2 FOR UPDATE`,
+        [anchor.capture_anchor_id, bootId],
+      );
+      baseline = first.rows[0] ?? invalid(eventId);
+      bootClocks?.set(key, baseline);
+    }
     if (
       Math.abs(
         observed -
@@ -296,40 +311,35 @@ export class GpsEventService {
     );
     const window = windows[0];
     if (windows.length !== 1 || !window) return null;
-    await db.query(
-      `INSERT INTO gps_scheduled_session(id,device_id,policy_id,revision,assignment_version,
-       local_date,start_at,end_at,state) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'SCHEDULED')
-       ON CONFLICT DO NOTHING`,
-      [
-        randomUUID(),
-        deviceId,
-        anchor.policy_id,
-        anchor.policy_revision,
-        anchor.assignment_version,
-        window.local_date,
-        window.start_at,
-        window.end_at,
-      ],
-    );
-    const selected = await db.query<{ id: string; start_at: Date; end_at: Date }>(
-      `SELECT id,start_at,end_at FROM gps_scheduled_session
+    const key = [
+      deviceId,
+      anchor.policy_id,
+      anchor.policy_revision,
+      anchor.assignment_version,
+      window.local_date,
+      window.start_at,
+      window.end_at,
+    ];
+    const select = () =>
+      db.query<{ id: string; start_at: Date; end_at: Date }>(
+        `SELECT id,start_at,end_at FROM gps_scheduled_session
        WHERE device_id=$1 AND policy_id=$2 AND revision=$3 AND assignment_version=$4
          AND local_date=$5 AND start_at=$6 AND end_at=$7
          -- A delivered offline authorization can outlive a later policy
          -- replacement. Keep CANCELLED operationally cancelled while recording
          -- its historically authorized events under the original assignment.
          AND state IN ('SCHEDULED','MISSED','CANCELLED')`,
-      [
-        deviceId,
-        anchor.policy_id,
-        anchor.policy_revision,
-        anchor.assignment_version,
-        window.local_date,
-        window.start_at,
-        window.end_at,
-      ],
+        key,
+      );
+    const existing = (await select()).rows[0];
+    if (existing) return existing;
+    await db.query(
+      `INSERT INTO gps_scheduled_session(id,device_id,policy_id,revision,assignment_version,
+       local_date,start_at,end_at,state) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'SCHEDULED')
+       ON CONFLICT DO NOTHING`,
+      [randomUUID(), ...key],
     );
-    return selected.rows[0] ?? null;
+    return (await select()).rows[0] ?? null;
   }
 
   private validAge(eventId: string, at: string): void {
@@ -511,6 +521,24 @@ export class GpsEventService {
         .filter((event) => event.kind === 'POSITION')
         .map((event) => event.payload as PositionEvent)
         .sort((a, b) => Date.parse(a.captured_at) - Date.parse(b.captured_at));
+      const sessionIds = sessions.map((event) => event.event_id);
+      const positionIds = positions.map((event) => event.event_id);
+      const pending = await db.query<{
+        event_id: string;
+        kind: GpsEventKind;
+        expires_at: Date;
+        payload_digest: Buffer;
+      }>(
+        `SELECT event_id,kind,expires_at,payload_digest FROM gps_event_quarantine
+         WHERE device_id=$1
+           AND ((kind='SESSION' AND event_id=ANY($2::uuid[]))
+             OR (kind='POSITION' AND event_id=ANY($3::uuid[])))
+         ORDER BY event_id,kind FOR UPDATE`,
+        [principal.deviceId, sessionIds, positionIds],
+      );
+      const pendingByEvent = new Map(
+        pending.rows.map((row) => [`${row.kind}:${row.event_id}`, row]),
+      );
       const anchors = new Map<string, Anchor>();
       for (const event of [...sessions, ...positions]) {
         this.validAge(
@@ -518,12 +546,7 @@ export class GpsEventService {
           'occurred_at' in event ? event.occurred_at : event.captured_at,
         );
         const kind = 'occurred_at' in event ? 'SESSION' : 'POSITION';
-        const pending = await db.query<{ expires_at: Date; payload_digest: Buffer }>(
-          `SELECT expires_at,payload_digest FROM gps_event_quarantine
-           WHERE device_id=$1 AND event_id=$2 AND kind=$3 FOR UPDATE`,
-          [principal.deviceId, event.event_id, kind],
-        );
-        const priorPending = pending.rows[0];
+        const priorPending = pendingByEvent.get(`${kind}:${event.event_id}`);
         if (priorPending && priorPending.expires_at.getTime() <= this.now().getTime())
           throw new ApiError(410, 'dependency_expired', 'Gone', true);
         if (priorPending && !priorPending.payload_digest.equals(digest(event))) conflict();
@@ -544,10 +567,10 @@ export class GpsEventService {
         }
       }
       const hasStarted = sessions.some((event) => event.type === 'STARTED');
-      if (
-        !hasStarted &&
-        !(await this.effective(db, principal.deviceId, scope, batch.client_session_id))
-      ) {
+      const current = hasStarted
+        ? null
+        : await this.effective(db, principal.deviceId, scope, batch.client_session_id);
+      if (!hasStarted && !current) {
         await db.query('ROLLBACK');
         return {
           batch_id: batch.batch_id,
@@ -571,11 +594,13 @@ export class GpsEventService {
         (result.duplicate ? duplicate : accepted).push(event.event_id);
         if (result.mapping)
           mappings.set(result.mapping.client_session_id, result.mapping.session_id);
-        await db.query(
-          "DELETE FROM gps_event_quarantine WHERE device_id=$1 AND event_id=$2 AND kind='SESSION'",
-          [principal.deviceId, event.event_id],
-        );
       }
+      // Session events can change the locked row. Reuse it only for position-only batches.
+      const positionContext: PositionContext = {
+        offline,
+        lockedSession: sessions.length === 0 ? (current ?? undefined) : undefined,
+        bootClocks: offline ? new Map() : undefined,
+      };
       for (const event of positions) {
         const isDuplicate = await this.positionEvent(
           db,
@@ -583,14 +608,16 @@ export class GpsEventService {
           scope,
           event,
           anchors,
-          offline,
+          positionContext,
         );
         (isDuplicate ? duplicate : accepted).push(event.event_id);
-        await db.query(
-          "DELETE FROM gps_event_quarantine WHERE device_id=$1 AND event_id=$2 AND kind='POSITION'",
-          [principal.deviceId, event.event_id],
-        );
       }
+      await db.query(
+        `DELETE FROM gps_event_quarantine WHERE device_id=$1
+         AND ((kind='SESSION' AND event_id=ANY($2::uuid[]))
+           OR (kind='POSITION' AND event_id=ANY($3::uuid[])))`,
+        [principal.deviceId, sessionIds, positionIds],
+      );
       const persisted = this.now();
       const sessionMappings = [...mappings].map(([client_session_id, session_id]) => ({
         client_session_id,
@@ -767,8 +794,7 @@ export class GpsEventService {
             scope,
             event as PositionEvent,
             anchors,
-            false,
-            lockedPositions.get((event as PositionEvent).client_session_id),
+            { lockedSession: lockedPositions.get((event as PositionEvent).client_session_id) },
           );
           (isDuplicate ? duplicate : accepted).push(event.event_id);
         }
@@ -1122,8 +1148,7 @@ export class GpsEventService {
     scope: Scope,
     event: PositionEvent,
     anchors: Map<string, Anchor>,
-    offline = false,
-    lockedSession?: Effective,
+    { offline = false, lockedSession, bootClocks }: PositionContext = {},
   ): Promise<boolean> {
     const hash = digest(event);
     const previous = await db.query<{ payload_digest: Buffer }>(
@@ -1155,6 +1180,8 @@ export class GpsEventService {
         event.boot_id,
         event.elapsed_realtime_ms,
         event.captured_at,
+        false,
+        bootClocks,
       );
     else
       await this.anchorTime(
@@ -1320,6 +1347,18 @@ export class GpsEventService {
     };
   }
 
+  private async hasLocationScope(deviceId: string, tenantIds: string[]): Promise<boolean> {
+    const visible = await this.pool.query(
+      `SELECT 1 FROM mdm_binding WHERE geops_device_id=$1 AND state='ACTIVE'
+       AND customer_id=ANY($2::text[]) UNION ALL
+       SELECT 1 FROM geops_device_tenant WHERE device_id=$1
+         AND tenant_id=ANY($2::text[]) UNION ALL
+       SELECT 1 FROM position_event WHERE device_id=$1 AND tenant_id=ANY($2::text[]) LIMIT 1`,
+      [deviceId, tenantIds],
+    );
+    return Boolean(visible.rowCount);
+  }
+
   async readLatestPosition(
     adminId: string,
     requestId: string,
@@ -1328,16 +1367,8 @@ export class GpsEventService {
     await this.policies.requireCapability(adminId, 'gps.location.read', requestId);
     if (!uuid.test(deviceId)) throw new GpsValidationError();
     const tenantIds = await this.tenantIds(adminId);
-    const visible = await this.pool.query(
-      `SELECT 1 FROM mdm_binding WHERE geops_device_id=$1 AND state='ACTIVE'
-       AND customer_id=ANY($2::text[]) UNION
-       SELECT 1 FROM geops_device_tenant WHERE device_id=$1
-         AND tenant_id=ANY($2::text[]) UNION
-       SELECT 1 FROM position_event WHERE device_id=$1 AND tenant_id=ANY($2::text[]) LIMIT 1`,
-      [deviceId, tenantIds],
-    );
     const accessReason = 'Vista del dispositivo: última ubicación';
-    if (!visible.rowCount) {
+    if (!(await this.hasLocationScope(deviceId, tenantIds))) {
       await appendAudit(this.pool, {
         actorType: 'ADMIN',
         actorId: adminId,
@@ -1420,15 +1451,7 @@ export class GpsEventService {
     )
       throw new GpsValidationError();
     const tenantIds = await this.tenantIds(adminId);
-    const visible = await this.pool.query(
-      `SELECT 1 FROM mdm_binding WHERE geops_device_id=$1 AND state='ACTIVE'
-       AND customer_id=ANY($2::text[]) UNION
-       SELECT 1 FROM geops_device_tenant WHERE device_id=$1
-         AND tenant_id=ANY($2::text[]) UNION
-       SELECT 1 FROM position_event WHERE device_id=$1 AND tenant_id=ANY($2::text[]) LIMIT 1`,
-      [deviceId, tenantIds],
-    );
-    if (!visible.rowCount) {
+    if (!(await this.hasLocationScope(deviceId, tenantIds))) {
       await appendAudit(this.pool, {
         actorType: 'ADMIN',
         actorId: adminId,
@@ -1535,15 +1558,7 @@ export class GpsEventService {
     )
       throw new GpsValidationError();
     const tenantIds = await this.tenantIds(adminId);
-    const visible = await this.pool.query(
-      `SELECT 1 FROM mdm_binding WHERE geops_device_id=$1 AND state='ACTIVE'
-       AND customer_id=ANY($2::text[]) UNION
-       SELECT 1 FROM geops_device_tenant WHERE device_id=$1
-         AND tenant_id=ANY($2::text[]) UNION
-       SELECT 1 FROM position_event WHERE device_id=$1 AND tenant_id=ANY($2::text[]) LIMIT 1`,
-      [deviceId, tenantIds],
-    );
-    if (!visible.rowCount) {
+    if (!(await this.hasLocationScope(deviceId, tenantIds))) {
       await appendAudit(this.pool, {
         actorType: 'ADMIN',
         actorId: adminId,

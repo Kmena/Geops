@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { requireAdmin } from './admin-auth/routes.js';
 import type { AdminAuthService } from './admin-auth/service.js';
 import type { CommercialExtraVisitService } from './commercial-extra-visits.js';
+import { retryMapRead } from './db/map-read-retry.js';
 
 export function registerCommercialExtraVisitRoutes(
   app: FastifyInstance,
@@ -32,14 +33,15 @@ export function registerCommercialExtraVisitRoutes(
   });
   app.get<{ Querystring: { device_id: string; from: string; to: string } }>(
     '/v1/admin/commercial-extra-visits',
-    async (request) => {
-      const admin = await requireAdmin(request, auth);
-      return service.listVerified(
-        admin.id,
-        request.query.device_id,
-        request.query.from,
-        request.query.to,
-      );
-    },
+    (request, reply) =>
+      retryMapRead(reply, async () => {
+        const admin = await requireAdmin(request, auth);
+        return service.listVerified(
+          admin.id,
+          request.query.device_id,
+          request.query.from,
+          request.query.to,
+        );
+      }),
   );
 }

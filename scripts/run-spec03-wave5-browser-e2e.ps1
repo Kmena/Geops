@@ -1,6 +1,7 @@
 # SPEC-03 Waves 1-3 and 5 browser verification on synthetic PostGIS.
 # Everything runs on loopback and uses a temporary, synthetic database inside a volume-free container.
-param([switch]$OnlyR1, [switch]$OnlyR2, [switch]$WithW5, [switch]$WithW6, [switch]$WithW6R1)
+param([switch]$OnlyR1, [switch]$OnlyR2, [switch]$WithW5, [switch]$WithW6, [switch]$WithW6R1,
+  [switch]$W6R3Evidence)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec03-e2e-$PID"
@@ -53,6 +54,7 @@ Push-Location -LiteralPath $root
 try {
   if ($WithW6 -and (-not $OnlyR2 -or $WithW5)) { throw 'Use -OnlyR2 -WithW6 for the W6 browser matrix.' }
   if ($WithW6R1 -and (-not $OnlyR2 -or $WithW5 -or $WithW6 -or $OnlyR1)) { throw 'Use -OnlyR2 -WithW6R1 for the W6-R1 map checks.' }
+  if ($W6R3Evidence -and -not $WithW6R1) { throw 'W6R3Evidence requires WithW6R1.' }
   foreach ($port in @(3500, 3501)) { Assert-PortFree $port }
   & docker image inspect 'postgis/postgis:18-3.6' *> $null
   if ($LASTEXITCODE -ne 0) { throw 'The PostGIS image is not cached locally.' }
@@ -171,7 +173,7 @@ try {
         Write-Output "W6 Chromium: $($result.sites_in_W6_catalog) sites / $($result.positions) positions PASS"
       }
     } elseif ($WithW6R1) {
-      $evidence = Join-Path $root 'output/spec06-w6-r1/browser'
+      $evidence = Join-Path $root $(if ($W6R3Evidence) { 'output/playwright/spec06-w6-r3' } else { 'output/spec06-w6-r1/browser' })
       New-Item -ItemType Directory -Force -Path $evidence | Out-Null
       $code = (Get-Content -Raw -LiteralPath $spec06W6R1TestFile).Replace('__W6_R1_OUTPUT__', (ConvertTo-Json -Compress $evidence))
       $runFile = Join-Path $cliDirectory 'spec06-w6-r1-map.js'

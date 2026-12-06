@@ -474,6 +474,56 @@ try {
     /immutable/,
   );
   checks++;
+
+  const limitedPool = new pg.Pool({ connectionString: url, max: 1, connectionTimeoutMillis: 50 });
+  const busyApp = createApp({
+    readinessProbe: async () => true,
+    logLevel: 'silent',
+    adminAuth: auth,
+    clientCatalog: new ClientCatalogService(limitedPool),
+    secureCookie: false,
+  });
+  const connect = limitedPool.connect.bind(limitedPool);
+  let held = null;
+  let releaseAfterFirstTimeout = true;
+  let attempts = 0;
+  limitedPool.connect = async () => {
+    attempts++;
+    try {
+      return await connect();
+    } catch (error) {
+      if (releaseAfterFirstTimeout && held) {
+        held.release();
+        held = null;
+      }
+      throw error;
+    }
+  };
+  try {
+    await busyApp.ready();
+    held = await connect();
+    const readMap = () =>
+      busyApp.inject({ method: 'GET', url: mapPath, headers: { cookie: ownerSession.cookie } });
+    const recoveredMap = await readMap();
+    status(recoveredMap, 200, 'catalog recovers after an actual pg-pool timeout');
+    check(attempts === 2 && recoveredMap.json().items.length === 0, 'one retry preserves the page');
+
+    attempts = 0;
+    releaseAfterFirstTimeout = false;
+    held = await connect();
+    const busyMap = await readMap();
+    status(busyMap, 503, 'sustained saturation reports temporary unavailability');
+    check(
+      attempts === 2 &&
+        busyMap.headers['retry-after'] === '1' &&
+        busyMap.json().error.code === 'map_read_busy',
+      'retry is bounded and the terminal response preserves its retry hint',
+    );
+  } finally {
+    held?.release();
+    await busyApp.close();
+    await limitedPool.end();
+  }
   console.log(`client catalog integration: ${checks} checks passed`);
 } finally {
   await app?.close();

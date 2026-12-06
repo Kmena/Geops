@@ -1022,6 +1022,12 @@ try {
     'offline point retains weaker clock provenance',
   );
   await pool.query('DELETE FROM gps_event_request_quota WHERE device_id=$1', [deviceId]);
+  const delayedPoint = {
+    ...offlinePoint,
+    event_id: randomUUID(),
+    captured_at: at(tomorrow, 2500),
+    elapsed_realtime_ms: 3500,
+  };
   const falsePoint = {
     ...offlinePoint,
     event_id: randomUUID(),
@@ -1031,21 +1037,29 @@ try {
   const falseBatch = {
     ...offlineBatch,
     batch_id: randomUUID(),
-    events: [{ kind: 'POSITION', payload: falsePoint }],
+    events: [
+      { kind: 'POSITION', payload: delayedPoint },
+      { kind: 'POSITION', payload: falsePoint },
+    ],
   };
+  const driftRejection = await device('POST', v3Path, falseBatch);
   check(
-    (await device('POST', v3Path, falseBatch)).statusCode === 422,
-    'v3 rejects inconsistent within-boot elapsed time',
+    driftRejection.statusCode === 422 &&
+      driftRejection.json().invalid_event_ids.includes(falsePoint.event_id),
+    'v3 validates every observation against the same boot clock and rejects drift',
   );
   check(
-    (await pool.query('SELECT 1 FROM position_event WHERE event_id=$1', [falsePoint.event_id]))
-      .rowCount === 0,
-    'invalid offline point is not persisted',
+    (
+      await pool.query('SELECT 1 FROM position_event WHERE event_id=ANY($1::uuid[])', [
+        [falsePoint.event_id, delayedPoint.event_id],
+      ])
+    ).rowCount === 0,
+    'an invalid offline point rolls back the valid point in the same batch',
   );
   const rebootClient = randomUUID(),
     rebootBoot = randomUUID();
   const afterReboot = at(offline.server_time, 2 * DAY);
-  eventClock.at = Date.parse(afterReboot) + DAY;
+  eventClock.at = Date.parse(afterReboot) + DAY + 60_000;
   await pool.query('DELETE FROM gps_event_request_quota WHERE device_id=$1', [deviceId]);
   const rebootStart = {
     ...offlineStart,
@@ -1085,6 +1099,25 @@ try {
       )
     ).rows[0].n === 2,
     'separate boot clocks are recorded against the same policy delivery',
+  );
+  const delayedAck = await device('POST', v3Path, {
+    ...offlineBatch,
+    batch_id: randomUUID(),
+    events: [{ kind: 'POSITION', payload: delayedPoint }],
+  });
+  check(
+    eventClock.at - Date.parse(delayedPoint.captured_at) > 2 * DAY &&
+      delayedAck.statusCode === 200 &&
+      delayedAck.json().accepted_event_ids.includes(delayedPoint.event_id),
+    'the protocol accepts a pending fix more than 48 hours old after another session starts',
+  );
+  check(
+    (
+      await pool.query('SELECT captured_at FROM position_event WHERE event_id=$1', [
+        delayedPoint.event_id,
+      ])
+    ).rows[0]?.captured_at.toISOString() === delayedPoint.captured_at,
+    'the recovered fix retains its original timestamp',
   );
   const wrongPolicyPoint = {
     ...rebootPoint,

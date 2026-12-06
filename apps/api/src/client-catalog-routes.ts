@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { requireAdmin } from './admin-auth/routes.js';
 import type { AdminAuthService } from './admin-auth/service.js';
 import type { ClientCatalogService } from './client-catalog.js';
+import { retryMapRead } from './db/map-read-retry.js';
 import { ApiError } from './errors.js';
 
 type ClientParams = { id: string };
@@ -58,13 +59,15 @@ export function registerClientCatalogRoutes(
     const limit = request.query.limit === undefined ? 25 : Number(request.query.limit);
     return service.listClients(admin.id, { ...request.query, limit });
   });
-  app.get<{ Querystring: NestedQuery }>('/v1/admin/catalog-map/sites', async (request) => {
-    const admin = await requireAdmin(request, auth);
-    if (Object.keys(request.query).some((key) => key !== 'cursor' && key !== 'limit'))
-      throw new ApiError(422, 'invalid_request', 'Invalid request');
-    const limit = request.query.limit === undefined ? 250 : Number(request.query.limit);
-    return service.listMapSites(admin.id, { ...request.query, limit });
-  });
+  app.get<{ Querystring: NestedQuery }>('/v1/admin/catalog-map/sites', (request, reply) =>
+    retryMapRead(reply, async () => {
+      const admin = await requireAdmin(request, auth);
+      if (Object.keys(request.query).some((key) => key !== 'cursor' && key !== 'limit'))
+        throw new ApiError(422, 'invalid_request', 'Invalid request');
+      const limit = request.query.limit === undefined ? 250 : Number(request.query.limit);
+      return service.listMapSites(admin.id, { ...request.query, limit });
+    }),
+  );
   app.post('/v1/admin/clients', async (request, reply) =>
     send(reply, await service.createClient(await mutation(request), request.body)),
   );
