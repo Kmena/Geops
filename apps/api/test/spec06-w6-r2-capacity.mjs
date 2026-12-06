@@ -13,7 +13,9 @@ const exec = promisify(execFile);
 const captureSeconds = 60;
 const syncSeconds = 300;
 const workerBudget = { scanLimit: 100, jobLimit: 1 };
-const directory = 'output/spec06-w6-r2';
+const directory = process.env.GEOPS_W1_SAMPLE_SECONDS === undefined
+  ? 'output/spec06-w6-r2'
+  : 'output/spec07-w1-results/performance';
 const script = (name) => fileURLToPath(new URL(name, import.meta.url));
 
 function child(file, role) {
