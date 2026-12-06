@@ -2,6 +2,7 @@ import { createCipheriv, randomBytes, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { appendAudit } from './audit/index.js';
 import { guardClient } from './db/client-guard.js';
+import { GpsRateLimited, gpsQuotaConflict, gpsQuotaWindow } from './gps-request-quota.js';
 import { resolveGpsDeviceScope } from './gps-device-scope.js';
 import type { DevicePrincipal } from './device-identity/session.js';
 import { ApiError } from './errors.js';
@@ -76,6 +77,30 @@ interface PositionContext {
   lockedSession?: Effective | undefined;
   bootClocks?: Map<string, OfflineBootClock> | undefined;
   priorPositions?: Map<string, PositionHistory> | undefined;
+  pendingInserts?: unknown[][] | undefined;
+  offlineAssignments?: ReadonlyMap<string, OfflineAssignment | null> | undefined;
+  scheduledWindow?: ExistingOfflineWindow | undefined;
+}
+interface OfflineAssignment {
+  days_iso: number[];
+  start_local: string;
+  end_local: string;
+  mdm_continuous: boolean;
+  time_zone: string;
+  valid_from: Date;
+  valid_until: Date;
+  lower_at: Date;
+  upper_at: Date;
+  exceptions: GpsPolicySpec['exceptions'];
+}
+interface ExistingOfflineWindow {
+  id: string;
+  policy_id: string;
+  revision: number;
+  assignment_version: string;
+  local_date: string;
+  start_at: Date;
+  end_at: Date;
 }
 interface PositionHistory {
   event_id: string;
@@ -95,11 +120,7 @@ interface Pending {
   reason_code: 'pending_dependency';
 }
 
-export class GpsRateLimited extends ApiError {
-  constructor(readonly retryAfter: number) {
-    super(429, 'rate_limited', 'Try again later', true);
-  }
-}
+export { GpsRateLimited } from './gps-request-quota.js';
 
 /** All ingest transactions lock the canonical device, then its active tenant and installation. */
 export class GpsEventService {
@@ -113,20 +134,14 @@ export class GpsEventService {
   }
 
   async checkQuota(deviceId: string, kind: GpsEventKind): Promise<number> {
-    const at = this.now();
-    const bucket = new Date(Math.floor(at.getTime() / 60_000) * 60_000);
+    const { bucket, retryAfter } = gpsQuotaWindow(this.now());
     const result = await this.pool.query(
       `INSERT INTO gps_event_request_quota(device_id,kind,minute_bucket,request_count)
-       VALUES($1,$2,$3,1) ON CONFLICT (device_id,kind,minute_bucket)
-       DO UPDATE SET request_count=gps_event_request_quota.request_count+1
-       WHERE gps_event_request_quota.request_count<6 RETURNING request_count`,
+       VALUES($1,$2,$3,1) ${gpsQuotaConflict}`,
       [deviceId, kind, bucket],
     );
-    if (!result.rowCount) {
-      const after = Math.max(1, Math.ceil((bucket.getTime() + 60_000 - at.getTime()) / 1000));
-      throw new GpsRateLimited(after);
-    }
-    return Math.max(1, Math.ceil((bucket.getTime() + 60_000 - at.getTime()) / 1000));
+    if (!result.rowCount) throw new GpsRateLimited(retryAfter);
+    return retryAfter;
   }
 
   private async scope(
@@ -238,33 +253,17 @@ export class GpsEventService {
       invalid(eventId);
   }
 
-  /** Materialize an exact historical window from the delivered immutable revision. */
-  private async offlineScheduled(
+  private async offlineAssignments(
     db: PoolClient,
     deviceId: string,
-    anchor: Anchor,
-    at: string,
-  ): Promise<{ id: string; start_at: Date; end_at: Date } | null> {
-    if (
-      !anchor.policy_id ||
-      !anchor.policy_revision ||
-      !anchor.assignment_start ||
-      !anchor.authorized_until
-    )
-      return null;
-    const assignment = await db.query<{
-      days_iso: number[];
-      start_local: string;
-      end_local: string;
-      mdm_continuous: boolean;
-      time_zone: string;
-      valid_from: Date;
-      valid_until: Date;
-      lower_at: Date;
-      upper_at: Date;
-      exceptions: GpsPolicySpec['exceptions'];
-    }>(
-      `SELECT r.days_iso,to_char(r.start_local,'HH24:MI') AS start_local,
+    events: readonly { event_id: string; capture_anchor_id: string; captured_at: string }[],
+  ): Promise<Map<string, OfflineAssignment | null>> {
+    const assignment = await db.query<OfflineAssignment & { event_id: string }>(
+      `SELECT offered.event_id, assignment.*
+       FROM unnest($2::uuid[], $3::uuid[], $4::timestamptz[]) offered(event_id,anchor_id,captured_at)
+       JOIN gps_policy_delivery a ON a.capture_anchor_id=offered.anchor_id AND a.device_id=$1
+       JOIN LATERAL (
+       SELECT r.days_iso,to_char(r.start_local,'HH24:MI') AS start_local,
          to_char(r.end_local,'HH24:MI') AS end_local,r.mdm_continuous,r.time_zone,r.valid_from,r.valid_until,
          lower(e.effective_range) AS lower_at,upper(e.effective_range) AS upper_at,
          COALESCE((SELECT json_agg(json_build_object('local_date',x.local_date,'mode',x.mode,
@@ -274,12 +273,52 @@ export class GpsEventService {
            WHERE x.policy_id=r.policy_id AND x.revision=r.revision),'[]'::json) AS exceptions
        FROM gps_effective_assignment e JOIN gps_policy_revision r
          ON r.policy_id=e.policy_id AND r.revision=e.revision
-       WHERE e.device_id=$1 AND e.assignment_version=$2 AND e.policy_id=$3 AND e.revision=$4
-         AND e.effective_range @> $5::timestamptz LIMIT 2`,
-      [deviceId, anchor.assignment_version, anchor.policy_id, anchor.policy_revision, at],
+       WHERE e.device_id=$1 AND e.assignment_version=a.assignment_version
+         AND e.policy_id=a.policy_id AND e.revision=a.policy_revision
+         AND e.effective_range @> offered.captured_at LIMIT 2
+       ) assignment ON true`,
+      [
+        deviceId,
+        events.map((event) => event.event_id),
+        events.map((event) => event.capture_anchor_id),
+        events.map((event) => event.captured_at),
+      ],
     );
-    const row = assignment.rows[0];
-    if (assignment.rows.length !== 1 || !row) return null;
+    const byEvent = new Map<string, OfflineAssignment | null>();
+    for (const row of assignment.rows)
+      byEvent.set(row.event_id, byEvent.has(row.event_id) ? null : row);
+    return byEvent;
+  }
+
+  /** Materialize an exact historical window from the delivered immutable revision. */
+  private async offlineScheduled(
+    db: PoolClient,
+    deviceId: string,
+    anchor: Anchor,
+    at: string,
+    assignment?: OfflineAssignment | null,
+    existingWindow?: ExistingOfflineWindow,
+  ): Promise<{ id: string; start_at: Date; end_at: Date } | null> {
+    if (
+      !anchor.policy_id ||
+      !anchor.policy_revision ||
+      !anchor.assignment_start ||
+      !anchor.authorized_until
+    )
+      return null;
+    const row =
+      assignment === undefined
+        ? (
+            await this.offlineAssignments(db, deviceId, [
+              {
+                event_id: anchor.capture_anchor_id,
+                capture_anchor_id: anchor.capture_anchor_id,
+                captured_at: at,
+              },
+            ])
+          ).get(anchor.capture_anchor_id)
+        : assignment;
+    if (!row) return null;
     const time = Date.parse(at);
     const lower = Math.max(
       row.lower_at.getTime(),
@@ -318,6 +357,16 @@ export class GpsEventService {
     );
     const window = windows[0];
     if (windows.length !== 1 || !window) return null;
+    if (
+      existingWindow &&
+      existingWindow.policy_id === anchor.policy_id &&
+      existingWindow.revision === anchor.policy_revision &&
+      existingWindow.assignment_version === anchor.assignment_version &&
+      existingWindow.local_date === window.local_date &&
+      existingWindow.start_at.toISOString() === window.start_at &&
+      existingWindow.end_at.toISOString() === window.end_at
+    )
+      return existingWindow;
     const key = [
       deviceId,
       anchor.policy_id,
@@ -631,6 +680,22 @@ export class GpsEventService {
           ],
         );
         positionContext.priorPositions = new Map(history.rows.map((row) => [row.event_id, row]));
+        positionContext.pendingInserts = [];
+        if (offline) {
+          positionContext.offlineAssignments = await this.offlineAssignments(
+            db,
+            principal.deviceId,
+            positions,
+          );
+          positionContext.scheduledWindow = (
+            await db.query<ExistingOfflineWindow>(
+              `SELECT id,policy_id,revision,assignment_version,local_date::text,start_at,end_at
+             FROM gps_scheduled_session WHERE id=$1 AND device_id=$2
+              AND state IN ('SCHEDULED','MISSED','CANCELLED')`,
+              [positionContext.lockedSession.scheduled_session_id, principal.deviceId],
+            )
+          ).rows[0];
+        }
       }
       for (const event of positions) {
         const isDuplicate = await this.positionEvent(
@@ -642,6 +707,9 @@ export class GpsEventService {
           positionContext,
         );
         (isDuplicate ? duplicate : accepted).push(event.event_id);
+      }
+      if (positionContext.pendingInserts?.length) {
+        await this.insertPositions(db, positionContext.pendingInserts);
       }
       await db.query(
         `DELETE FROM gps_event_quarantine WHERE device_id=$1
@@ -1185,7 +1253,15 @@ export class GpsEventService {
     scope: Scope,
     event: PositionEvent,
     anchors: Map<string, Anchor>,
-    { offline = false, lockedSession, bootClocks, priorPositions }: PositionContext = {},
+    {
+      offline = false,
+      lockedSession,
+      bootClocks,
+      priorPositions,
+      pendingInserts,
+      offlineAssignments,
+      scheduledWindow,
+    }: PositionContext = {},
   ): Promise<boolean> {
     const hash = digest(event);
     const history = priorPositions?.get(event.event_id);
@@ -1236,7 +1312,14 @@ export class GpsEventService {
         event.captured_at,
       );
     const window = offline
-      ? await this.offlineScheduled(db, deviceId, anchor, event.captured_at)
+      ? await this.offlineScheduled(
+          db,
+          deviceId,
+          anchor,
+          event.captured_at,
+          offlineAssignments ? (offlineAssignments.get(event.event_id) ?? null) : undefined,
+          scheduledWindow,
+        )
       : await this.scheduled(
           db,
           deviceId,
@@ -1256,33 +1339,46 @@ export class GpsEventService {
           )
         ).rows[0]?.type;
     if (!['STARTED', 'RESUMED'].includes(transition ?? '')) invalid(event.event_id);
+    const values = [
+      deviceId,
+      event.event_id,
+      effective.id,
+      event.assignment_version,
+      event.captured_at,
+      event.capture_anchor_id,
+      event.boot_id,
+      event.anchor_elapsed_realtime_ms,
+      event.elapsed_realtime_ms,
+      event.longitude,
+      event.latitude,
+      event.accuracy_m,
+      hash,
+      scope.tenantId,
+      scope.bindingId,
+      scope.installationId,
+      offline ? 'DEVICE_CLOCK_OFFLINE_V2' : 'SERVER_ANCHORED_V1',
+    ];
+    if (pendingInserts) pendingInserts.push(values);
+    else await this.insertPositions(db, [values]);
+    return false;
+  }
+
+  private async insertPositions(db: PoolClient, positions: readonly unknown[][]): Promise<void> {
+    const rows = positions.map((_, index) => {
+      const parameter = (offset: number) => `$${index * 17 + offset}`;
+      return `(${parameter(1)},${parameter(2)},${parameter(3)},${parameter(4)},
+        ${parameter(5)},${parameter(6)},${parameter(7)},${parameter(8)},${parameter(9)},
+        ST_SetSRID(ST_MakePoint(${parameter(10)},${parameter(11)}),4326)::geography,
+        ${parameter(12)},${parameter(13)},'DEVICE_REPORTED',
+        ${parameter(14)},${parameter(15)},${parameter(16)},${parameter(17)})`;
+    });
     await db.query(
       `INSERT INTO position_event(device_id,event_id,session_id,assignment_version,
        captured_at,capture_anchor_id,boot_id,anchor_elapsed_realtime_ms,elapsed_realtime_ms,
        geom,accuracy_m,payload_digest,quality_state,tenant_id,mdm_binding_id,installation_id,time_evidence)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,
-         ST_SetSRID(ST_MakePoint($10,$11),4326)::geography,$12,$13,'DEVICE_REPORTED',$14,$15,$16,$17)`,
-      [
-        deviceId,
-        event.event_id,
-        effective.id,
-        event.assignment_version,
-        event.captured_at,
-        event.capture_anchor_id,
-        event.boot_id,
-        event.anchor_elapsed_realtime_ms,
-        event.elapsed_realtime_ms,
-        event.longitude,
-        event.latitude,
-        event.accuracy_m,
-        hash,
-        scope.tenantId,
-        scope.bindingId,
-        scope.installationId,
-        offline ? 'DEVICE_CLOCK_OFFLINE_V2' : 'SERVER_ANCHORED_V1',
-      ],
+       VALUES ${rows.join(',')}`,
+      positions.flat(),
     );
-    return false;
   }
 
   private async tenantIds(adminId: string): Promise<string[]> {

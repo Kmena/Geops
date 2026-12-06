@@ -141,47 +141,42 @@ export function validatePolicy(input: unknown): GpsPolicySpec {
   return { ...p, health_interval_s: healthInterval } as unknown as GpsPolicySpec;
 }
 
-function offsetMinutes(at: number, zone: string): number {
-  const name = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' })
-    .formatToParts(at)
-    .find((part) => part.type === 'timeZoneName')?.value;
+function offsetMinutes(at: number, formatter: Intl.DateTimeFormat): number {
+  const name = formatter.formatToParts(at).find((part) => part.type === 'timeZoneName')?.value;
   if (name === 'GMT' || name === 'UTC') return 0;
   const m = /^GMT([+-])(\d{1,2})(?::(\d{2}))?$/.exec(name ?? '');
   if (!m) throw new Error('unsupported_timezone_offset');
   return (m[1] === '+' ? 1 : -1) * (Number(m[2]!) * 60 + Number(m[3] ?? 0));
 }
 
-function localMinute(at: number, zone: string): string {
+function localMinute(at: number, formatter: Intl.DateTimeFormat): string {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: zone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    })
-      .formatToParts(at)
-      .map((part) => [part.type, part.value]),
+    formatter.formatToParts(at).map((part) => [part.type, part.value]),
   );
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
 
-function resolveLocal(date: string, time: string, zone: string, boundary: 'start' | 'end'): number {
+function resolveLocal(
+  date: string,
+  time: string,
+  formatters: { offset: Intl.DateTimeFormat; local: Intl.DateTimeFormat },
+  boundary: 'start' | 'end',
+): number {
   const naive = Date.parse(`${date}T${time}:00Z`);
   const offsets = new Set<number>();
   for (let delta = -36; delta <= 36; delta += 6)
-    offsets.add(offsetMinutes(naive + delta * 3600_000, zone));
+    offsets.add(offsetMinutes(naive + delta * 3600_000, formatters.offset));
   const target = `${date}T${time}`;
   const candidates = [...offsets].map((offset) => naive - offset * 60_000);
-  const matches = candidates.filter((at) => localMinute(at, zone) === target).sort((a, b) => a - b);
+  const matches = candidates
+    .filter((at) => localMinute(at, formatters.local) === target)
+    .sort((a, b) => a - b);
   if (matches.length) return boundary === 'start' ? matches[0]! : matches.at(-1)!;
   // Nonexistent local minute: move to the first valid local minute after a DST gap.
   const first = Math.min(...candidates) - 3 * 3600_000;
   const last = Math.max(...candidates) + 3 * 3600_000;
   for (let at = first - (first % 60_000); at <= last; at += 60_000) {
-    const local = localMinute(at, zone);
+    const local = localMinute(at, formatters.local);
     if (local.startsWith(date) && local >= target) return at;
   }
   throw new Error('unresolvable_local_time');
@@ -206,6 +201,19 @@ export function windowsForRange(policy: GpsPolicySpec, from: Date, until: Date):
     `${new Date(lower - 2 * 86400_000).toISOString().slice(0, 10)}T00:00:00Z`,
   );
   const lastDay = upper + 2 * 86400_000;
+  const timeZone = policy.time_zone;
+  const formatters = {
+    offset: new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'shortOffset' }),
+    local: new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }),
+  };
   for (let day = startDay; day < lastDay; day += 86400_000) {
     const localDate = new Date(day).toISOString().slice(0, 10);
     const weekday = new Date(day).getUTCDay() || 7;
@@ -214,11 +222,11 @@ export function windowsForRange(policy: GpsPolicySpec, from: Date, until: Date):
     const startLocal = exception?.mode === 'REPLACE' ? exception.start_local! : policy.start_local;
     const endLocal = exception?.mode === 'REPLACE' ? exception.end_local! : policy.end_local;
     const nextDate = new Date(day + 86400_000).toISOString().slice(0, 10);
-    const start = resolveLocal(localDate, startLocal, policy.time_zone, 'start');
+    const start = resolveLocal(localDate, startLocal, formatters, 'start');
     const end = resolveLocal(
       endLocal <= startLocal ? nextDate : localDate,
       endLocal,
-      policy.time_zone,
+      formatters,
       'end',
     );
     const clippedStart = Math.max(start, lower);

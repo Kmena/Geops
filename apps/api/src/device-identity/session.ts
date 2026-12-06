@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import type { FastifyRequest } from 'fastify';
 import { ApiError } from '../errors.js';
 import { appendAudit } from '../audit/index.js';
+import { GpsRateLimited, gpsQuotaConflict, gpsQuotaWindow } from '../gps-request-quota.js';
 import { decodeBase64url, popBytes, sessionBytes, sha256, verifyP256 } from './crypto.js';
 import { transaction } from './repository.js';
 
@@ -130,7 +131,11 @@ export class DeviceSessionService {
     });
   }
 
-  async verifyRequest(request: FastifyRequest, rawBody: Buffer): Promise<DevicePrincipal> {
+  async verifyRequest(
+    request: FastifyRequest,
+    rawBody: Buffer,
+    quota?: 'gps-mixed',
+  ): Promise<DevicePrincipal> {
     if (request.url.includes('?'))
       throw new ApiError(400, 'query_rejected', 'Invalid request', true);
     const authorization = request.headers.authorization;
@@ -192,10 +197,37 @@ export class DeviceSessionService {
       signature,
     );
     if (!valid) throw new ApiError(401, 'invalid_proof', 'Unauthorized', true);
-    const inserted = await this.pool.query(
-      'INSERT INTO device_request_nonce(key_id,nonce_hash,observed_at,expires_at) VALUES($1,$2,$3,$4) ON CONFLICT (key_id,nonce_hash) DO UPDATE SET observed_at=EXCLUDED.observed_at,expires_at=EXCLUDED.expires_at WHERE device_request_nonce.expires_at<=EXCLUDED.observed_at',
-      [keyId, sha256(nonceBytes), now, new Date(now.getTime() + 10 * 60_000)],
-    );
+    const nonceParams = [keyId, sha256(nonceBytes), now, new Date(now.getTime() + 10 * 60_000)];
+    const nonceStatement = `INSERT INTO device_request_nonce(key_id,nonce_hash,observed_at,expires_at)
+      VALUES($1,$2,$3,$4) ON CONFLICT (key_id,nonce_hash)
+      DO UPDATE SET observed_at=EXCLUDED.observed_at,expires_at=EXCLUDED.expires_at
+      WHERE device_request_nonce.expires_at<=EXCLUDED.observed_at`;
+    const principal = { deviceId: row.device_id, keyId, sessionId: row.session_id };
+    if (quota === 'gps-mixed') {
+      const { bucket, retryAfter } = gpsQuotaWindow(this.now());
+      // This commits before ingestion, including the nonce and audit of a valid
+      // proof rejected by quota. A replay cannot increment quota or add an audit.
+      const result = await this.pool.query<{ nonce: boolean; quota: boolean }>(
+        `WITH fresh_nonce AS (
+          ${nonceStatement} RETURNING key_id
+        ), proof_audit AS (
+          INSERT INTO audit_event(id,actor_type,device_id,action,outcome,correlation_id)
+          SELECT $5,'DEVICE',$6,'device.pop.accept','success',$7 FROM fresh_nonce
+          RETURNING device_id
+        ), permitted AS (
+          INSERT INTO gps_event_request_quota(device_id,kind,minute_bucket,request_count)
+          SELECT device_id,'SESSION',$8,1 FROM proof_audit WHERE true
+          ${gpsQuotaConflict}
+        )
+        SELECT EXISTS(SELECT 1 FROM fresh_nonce) AS nonce,
+               EXISTS(SELECT 1 FROM permitted) AS quota`,
+        [...nonceParams, randomUUID(), principal.deviceId, request.id, bucket],
+      );
+      if (!result.rows[0]?.nonce) throw new ApiError(409, 'nonce_replay', 'Conflict', true);
+      if (!result.rows[0]?.quota) throw new GpsRateLimited(retryAfter);
+      return principal;
+    }
+    const inserted = await this.pool.query(nonceStatement, nonceParams);
     if (inserted.rowCount !== 1) throw new ApiError(409, 'nonce_replay', 'Conflict', true);
     await appendAudit(this.pool, {
       actorType: 'DEVICE',
@@ -204,6 +236,6 @@ export class DeviceSessionService {
       outcome: 'success',
       correlationId: request.id,
     });
-    return { deviceId: row.device_id, keyId, sessionId: row.session_id };
+    return principal;
   }
 }

@@ -34,9 +34,7 @@ export function registerGpsEventRoutes(
     try {
       if (reply.raw.destroyed) return;
       const raw = exactBody(request);
-      const principal = await ingest.sessions.verifyRequest(request, raw);
-      // Mixed protocols retain the existing per-device session quota.
-      await ingest.events.checkQuota(principal.deviceId, 'SESSION');
+      const principal = await ingest.sessions.verifyRequest(request, raw, 'gps-mixed');
       const result =
         version === 3
           ? await ingest.events.ingestOffline(

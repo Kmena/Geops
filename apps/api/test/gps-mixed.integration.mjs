@@ -33,7 +33,8 @@ const auth = new AdminAuthService(pool, {
   csrfKey: Buffer.alloc(32, 32),
   allowedOrigins: ['https://geops.example.invalid'],
 });
-const sessions = new DeviceSessionService(pool);
+let proofTime;
+const sessions = new DeviceSessionService(pool, () => proofTime ?? new Date());
 const policies = new GpsPolicyService(pool);
 const config = new GpsDeviceConfigService(pool);
 const eventClock = { at: Date.now() };
@@ -217,6 +218,41 @@ try {
       },
       ...(payload === undefined ? {} : { payload: body }),
     });
+  }
+  proofTime = new Date();
+  try {
+    const route = '/v3/device/gps/batches';
+    const rejectedNonce = randomBytes(16).toString('base64url');
+    for (let index = 0; index < 6; index++)
+      assert.equal((await device('POST', route, {})).statusCode, 422);
+    const limited = await device('POST', route, {}, rejectedNonce);
+    check(
+      limited.statusCode === 429 && Number(limited.headers['retry-after']) > 0,
+      'the seventh authenticated mixed batch preserves the existing quota',
+    );
+    check(
+      (await device('POST', route, {}, rejectedNonce)).statusCode === 409,
+      'the nonce remains spent when the quota rejected ingestion',
+    );
+    const accounting = (
+      await pool.query(
+        `SELECT (SELECT request_count FROM gps_event_request_quota WHERE device_id=$1 AND kind='SESSION') AS quota,
+        (SELECT count(*)::int FROM audit_event WHERE device_id=$1 AND action='device.pop.accept') AS proofs,
+        (SELECT count(*)::int FROM gps_mixed_batch_receipt WHERE device_id=$1) AS receipts,
+        (SELECT count(*)::int FROM position_event WHERE device_id=$1) AS positions`,
+        [deviceId],
+      )
+    ).rows[0];
+    check(
+      accounting.quota === 6 &&
+        accounting.proofs === 7 &&
+        accounting.receipts === 0 &&
+        accounting.positions === 0,
+      'valid proofs are audited once and rejected batches create no GPS evidence or receipt',
+    );
+  } finally {
+    proofTime = undefined;
+    await pool.query('DELETE FROM gps_event_request_quota WHERE device_id=$1', [deviceId]);
   }
   const snapshotResponse = await device('GET', '/v1/device/config');
   check(snapshotResponse.statusCode === 200, 'authenticated config');
