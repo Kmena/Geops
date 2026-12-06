@@ -1,0 +1,371 @@
+
+> geops@0.1.0 lint
+> biome check apps/api/src apps/api/test/foundation.test.ts apps/api/test/mdm-provider.test.ts apps/api/test/integration-smoke.mjs apps/api/test/identity-edge.mjs apps/api/test/load-smoke.mjs apps/api/test/restore-check.mjs apps/api/test/restore-before-revoke.mjs apps/api/test/restore-gate.mjs apps/api/test/security-regression.mjs apps/api/test/staging-cookie.test.mjs apps/api/test/migration-target.test.ts apps/api/test/gps-capability-bootstrap.integration.mjs apps/api/test/admin-tenant-bootstrap.integration.mjs apps/api/test/single-tenant-users.integration.mjs apps/api/test/maintenance-upgrade.integration.mjs apps/api/test/migration-0015-upgrade.integration.mjs apps/api/test/single-tenant-release-restore.integration.mjs apps/api/test/maintenance-cli-rehearsal.integration.mjs apps/api/test/maintenance-recovery.integration.mjs apps/api/test/maintenance-recovery-versions.integration.mjs apps/api/scripts scripts/security-scan.mjs scripts/check-staging-compose.mjs scripts/check-staging-caddy.mjs scripts/restore-synthetic.mjs scripts/restore-synthetic.test.mjs scripts/release-0015/replica-check.mjs scripts/release-0015/replica-check.test.mjs apps/web/src apps/web/vite.config.ts scripts/create-local-compose-env.mjs packages/api-contracts/src packages/api-contracts/scripts packages/api-contracts/test
+
+apps\api\src\gps-policy-routes.ts:37:18 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+
+    35 │     const key = header(request.headers['idempotency-key']);
+    36 │     if (!key) throw new ApiError(422, 'invalid_request', 'Invalid request');
+  > 37 │     const path = request.url.split('?')[0]!;
+       │                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    38 │     const ifMatch = header(request.headers['if-match']);
+    39 │     return {
+
+
+apps\api\src\gps-policy-service.ts:407:19 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+
+    405 │     return this.mutate(ctx, ['gps.policy.write'], 'gps.policy.create', async (db) => {
+    406 │       const id = randomUUID();
+  > 407 │       const row = (
+        │                   ^
+  > 408 │         await db.query<PolicyRow>(
+  > 409 │           "INSERT INTO gps_policy(id,name,state,draft_config,created_by) VALUES($1,$2,'DRAFT',$3,$4) RETURNING id,name,state,version,current_revision,draft_config",
+  > 410 │           [id, spec.name, JSON.stringify(spec), ctx.adminId],
+  > 411 │         )
+  > 412 │       ).rows[0]!;
+        │       ^^^^^^^^^^
+    413 │       return { status: 201, body: this.view(row), etag: policyEtag(row) };
+    414 │     });
+
+
+apps\api\src\gps-policy-service.ts:430:23 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+
+    428 │         return invalid();
+    429 │       }
+  > 430 │       const updated = (
+        │                       ^
+  > 431 │         await db.query<PolicyRow>(
+  > 432 │           'UPDATE gps_policy SET name=$2,draft_config=$3,version=version+1,updated_at=now() WHERE id=$1 RETURNING id,name,state,version,current_revision,draft_config',
+  > 433 │           [id, spec.name, JSON.stringify(spec)],
+  > 434 │         )
+  > 435 │       ).rows[0]!;
+        │       ^^^^^^^^^^
+    436 │       return { status: 200, body: this.view(updated), etag: policyEtag(updated) };
+    437 │     });
+
+
+apps\api\src\gps-policy-service.ts:467:23 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+
+    465 │         );
+    466 │       }
+  > 467 │       const updated = (
+        │                       ^
+  > 468 │         await db.query<PolicyRow>(
+  > 469 │           'UPDATE gps_policy SET version=version+1,updated_at=now() WHERE id=$1 RETURNING id,name,state,version,current_revision,draft_config',
+  > 470 │           [id],
+  > 471 │         )
+  > 472 │       ).rows[0]!;
+        │       ^^^^^^^^^^
+    473 │       return { status: 200, body: this.view(updated), etag: policyEtag(updated) };
+    474 │     });
+
+
+apps\api\src\gps-policy-service.ts:547:23 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+
+    545 │         );
+    546 │       for (const device of affected) await this.rebuildDevice(db, device, at);
+  > 547 │       const updated = (
+        │                       ^
+  > 548 │         await db.query<{ version: string }>(
+  > 549 │           'UPDATE gps_device_group SET version=version+1,updated_at=now() WHERE id=$1 RETURNING version',
+  > 550 │           [id],
+  > 551 │         )
+  > 552 │       ).rows[0]!;
+        │       ^^^^^^^^^^
+    553 │       const body = { id, device_ids: deviceIds, etag: groupEtag(id, updated.version) };
+    554 │       return { status: 200, body, etag: body.etag };
+
+
+apps\api\src\gps-policy-service.ts:731:23 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+
+    729 │       }
+    730 │       for (const device of affected) await this.rebuildDevice(db, device, at);
+  > 731 │       const updated = (
+        │                       ^
+  > 732 │         await db.query<PolicyRow>(
+  > 733 │           'SELECT id,name,state,version,current_revision,draft_config FROM gps_policy WHERE id=$1',
+  > 734 │           [id],
+  > 735 │         )
+  > 736 │       ).rows[0]!;
+        │       ^^^^^^^^^^
+    737 │       return {
+    738 │         status: 200,
+
+
+apps\api\src\gps-policy-service.ts:760:19 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+
+    759 │   async rebuildDevice(db: PoolClient, deviceId: string, at: Date): Promise<void> {
+  > 760 │     const state = (
+        │                   ^
+  > 761 │       await db.query<{ assignment_version: string }>(
+  > 762 │         'INSERT INTO gps_device_assignment_state(device_id,assignment_version,changed_at) VALUES($1,1,$2) ON CONFLICT (device_id) DO UPDATE SET assignment_version=gps_device_assignment_state.assignment_version+1,changed_at=$2 RETURNING assignment_version',
+  > 763 │         [deviceId, at],
+  > 764 │       )
+  > 765 │     ).rows[0]!;
+        │     ^^^^^^^^^^
+    766 │     await db.query(
+    767 │       'UPDATE gps_effective_assignment SET superseded_at=$2 WHERE device_id=$1 AND superseded_at IS NULL',
+
+
+apps\api\src\gps-policy-windows.ts:151:44 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+
+    149 │   const m = /^GMT([+-])(\d{1,2})(?::(\d{2}))?$/.exec(name ?? '');
+    150 │   if (!m) throw new Error('unsupported_timezone_offset');
+  > 151 │   return (m[1] === '+' ? 1 : -1) * (Number(m[2]!) * 60 + Number(m[3] ?? 0));
+        │                                            ^^^^^
+    152 │ }
+    153 │
+
+
+apps\api\src\gps-policy-windows.ts:179:53 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+
+    177 │   const candidates = [...offsets].map((offset) => naive - offset * 60_000);
+    178 │   const matches = candidates.filter((at) => localMinute(at, zone) === target).sort((a, b) => a - b);
+  > 179 │   if (matches.length) return boundary === 'start' ? matches[0]! : matches.at(-1)!;
+        │                                                     ^^^^^^^^^^^
+    180 │   // Nonexistent local minute: move to the first valid local minute after a DST gap.
+    181 │   const first = Math.min(...candidates) - 3 * 3600_000;
+
+
+apps\api\src\gps-policy-windows.ts:179:67 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+
+    177 │   const candidates = [...offsets].map((offset) => naive - offset * 60_000);
+    178 │   const matches = candidates.filter((at) => localMinute(at, zone) === target).sort((a, b) => a - b);
+  > 179 │   if (matches.length) return boundary === 'start' ? matches[0]! : matches.at(-1)!;
+        │                                                                   ^^^^^^^^^^^^^^^
+    180 │   // Nonexistent local minute: move to the first valid local minute after a DST gap.
+    181 │   const first = Math.min(...candidates) - 3 * 3600_000;
+
+
+apps\api\src\gps-policy-windows.ts:214:56 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+
+    212 │     const exception = exceptions.get(localDate);
+    213 │     if (exception?.mode === 'OFF' || (!exception && !policy.days_iso.includes(weekday))) continue;
+  > 214 │     const startLocal = exception?.mode === 'REPLACE' ? exception.start_local! : policy.start_local;
+        │                                                        ^^^^^^^^^^^^^^^^^^^^^^
+    215 │     const endLocal = exception?.mode === 'REPLACE' ? exception.end_local! : policy.end_local;
+    216 │     const nextDate = new Date(day + 86400_000).toISOString().slice(0, 10);
+
+
+apps\api\src\gps-policy-windows.ts:215:54 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+
+    213 │     if (exception?.mode === 'OFF' || (!exception && !policy.days_iso.includes(weekday))) continue;
+    214 │     const startLocal = exception?.mode === 'REPLACE' ? exception.start_local! : policy.start_local;
+  > 215 │     const endLocal = exception?.mode === 'REPLACE' ? exception.end_local! : policy.end_local;
+        │                                                      ^^^^^^^^^^^^^^^^^^^^
+    216 │     const nextDate = new Date(day + 86400_000).toISOString().slice(0, 10);
+    217 │     const start = resolveLocal(localDate, startLocal, policy.time_zone, 'start');
+
+
+apps\web\src\gps\gps.css:1302:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 1)
+
+    1300 │   justify-content: flex-end;
+    1301 │ }
+  > 1302 │ .gps-live-actions button,
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^
+    1303 │ .gps-live-panel > button {
+    1304 │   min-height: 44px;
+
+  i This selector specificity is (0, 1, 2)
+
+    1223 │   background: #eaf5f5;
+    1224 │ }
+  > 1225 │ .gps-position-section td button {
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    1226 │   border: 0;
+    1227 │   background: transparent;
+
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+
+
+apps\web\src\gps\gps.css:1303:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 1)
+
+    1301 │ }
+    1302 │ .gps-live-actions button,
+  > 1303 │ .gps-live-panel > button {
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^
+    1304 │   min-height: 44px;
+    1305 │   padding: 0.55rem 0.9rem;
+
+  i This selector specificity is (0, 1, 2)
+
+    1223 │   background: #eaf5f5;
+    1224 │ }
+  > 1225 │ .gps-position-section td button {
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    1226 │   border: 0;
+    1227 │   background: transparent;
+
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+
+
+apps\web\src\gps\gps.css:1340:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 1)
+
+    1338 │   gap: 0.75rem;
+    1339 │ }
+  > 1340 │ .gps-live-panel-head span {
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^
+    1341 │   color: var(--gps-muted);
+    1342 │   font-size: 0.86rem;
+
+  i This selector specificity is (0, 1, 2)
+
+    1285 │   }
+    1286 │ }
+  > 1287 │ .gps-continuity-list li > span {
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    1288 │   display: block;
+    1289 │   margin-top: 0.25rem;
+
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+
+
+apps\web\src\gps\gps.css:1358:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 1)
+
+    1356 │   border-top: 1px solid var(--gps-line);
+    1357 │ }
+  > 1358 │ .gps-live-policy-list small,
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    1359 │ .gps-live-policy-list span {
+    1360 │   color: #36556a;
+
+  i This selector specificity is (0, 2, 1)
+
+    921 │   font-weight: 600;
+    922 │ }
+  > 923 │ .gps-device-sidebar .gps-device-status small {
+        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    924 │   color: var(--gps-muted);
+    925 │   line-height: 1.4;
+
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+
+
+apps\web\src\gps\gps.css:1359:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 1)
+
+    1357 │ }
+    1358 │ .gps-live-policy-list small,
+  > 1359 │ .gps-live-policy-list span {
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    1360 │   color: #36556a;
+    1361 │ }
+
+  i This selector specificity is (0, 1, 2)
+
+    1285 │   }
+    1286 │ }
+  > 1287 │ .gps-continuity-list li > span {
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    1288 │   display: block;
+    1289 │   margin-top: 0.25rem;
+
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+
+
+apps\web\src\gps\gps.css:1388:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 1)
+
+    1386 │   margin: 0 0 1rem;
+    1387 │ }
+  > 1388 │ .gps-live-summary div {
+         │ ^^^^^^^^^^^^^^^^^^^^^
+    1389 │   padding: 0.9rem;
+    1390 │   background: #f4f8fa;
+
+  i This selector specificity is (0, 1, 2)
+
+    931 │ }
+    932 │ .gps-device-identity div,
+  > 933 │ .gps-diagnostics dl div {
+        │ ^^^^^^^^^^^^^^^^^^^^^^^
+    934 │   display: grid;
+    935 │   gap: 0.15rem;
+
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+
+
+apps\web\src\styles.css:611:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 1)
+
+    609 │   max-width: 680px;
+    610 │ }
+  > 611 │ .gps-track svg {
+        │ ^^^^^^^^^^^^^^
+    612 │   width: 100%;
+    613 │   height: auto;
+
+  i This selector specificity is (0, 2, 1)
+
+    136 │   transition: transform 160ms ease-out;
+    137 │ }
+  > 138 │ .nav-trigger[aria-expanded="true"] svg {
+        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    139 │   transform: rotate(180deg);
+    140 │ }
+
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+
+
+apps\web\src\styles.css:1672:3 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 0)
+
+    1670 │     right: 0;
+    1671 │   }
+  > 1672 │   .nav-dropdown {
+         │   ^^^^^^^^^^^^^
+    1673 │     min-width: min(260px, calc(100vw - 32px));
+    1674 │   }
+
+  i This selector specificity is (0, 3, 0)
+
+    1666 │     font-size: 0.9rem;
+    1667 │   }
+  > 1668 │   .nav-group:nth-child(2) .nav-dropdown {
+         │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    1669 │     left: auto;
+    1670 │     right: 0;
+
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+
+
+The number of diagnostics exceeds the limit allowed. Use --max-diagnostics to increase it.
+Diagnostics not shown: 18.
+Checked 222 files in 4s. No fixes applied.
+Found 38 warnings.

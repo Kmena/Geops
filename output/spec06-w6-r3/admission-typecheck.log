@@ -1,0 +1,19 @@
+
+> geops@0.1.0 typecheck
+> npm run build --workspace @geops/api-contracts && npm run typecheck --workspaces --if-present
+
+
+> @geops/api-contracts@0.1.0 build
+> tsc -p tsconfig.build.json
+
+
+> @geops/api@0.1.0 typecheck
+> tsc --noEmit -p tsconfig.json
+
+
+> @geops/web@0.1.0 typecheck
+> tsc --noEmit -p tsconfig.json
+
+
+> @geops/api-contracts@0.1.0 typecheck
+> tsc --noEmit -p tsconfig.json

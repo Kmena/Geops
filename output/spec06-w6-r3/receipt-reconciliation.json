@@ -1,0 +1,12 @@
+{
+  "offered": 375,
+  "devices": 25,
+  "acknowledged_receipts": 71,
+  "all_receipts": 73,
+  "acknowledged_event_ids": 355,
+  "persisted_positions": 365,
+  "distinct_persisted_positions": 365,
+  "acknowledged_without_position": 0,
+  "position_without_acknowledgment": 10,
+  "position_without_durable_receipt": 0
+}

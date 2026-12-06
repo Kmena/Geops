@@ -1,0 +1,7 @@
+{
+  "sampled_utc": "2026-12-06T03:03:44.5444813+00:00",
+  "docker_host_cpus": 8,
+  "running_containers_sampled": 12,
+  "aggregate_reported_cpu_percent": 6.94,
+  "lab_nano_cpus_and_memory_bytes": "1000000000 1073741824"
+}

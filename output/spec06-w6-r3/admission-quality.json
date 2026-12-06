@@ -1,0 +1,17 @@
+[
+  {
+    "script": "typecheck",
+    "exit_code": 0,
+    "log": "output/spec06-w6-r3/admission-typecheck.log"
+  },
+  {
+    "script": "test",
+    "exit_code": 0,
+    "log": "output/spec06-w6-r3/admission-test.log"
+  },
+  {
+    "script": "build",
+    "exit_code": 0,
+    "log": "output/spec06-w6-r3/admission-build.log"
+  }
+]

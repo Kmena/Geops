@@ -1,0 +1,32 @@
+[
+  {
+    "script": "lint",
+    "exit_code": 0,
+    "log": "output/spec06-w6-r3/quality-lint.log"
+  },
+  {
+    "script": "typecheck",
+    "exit_code": 0,
+    "log": "output/spec06-w6-r3/quality-typecheck.log"
+  },
+  {
+    "script": "contracts:check",
+    "exit_code": 0,
+    "log": "output/spec06-w6-r3/quality-contracts-check.log"
+  },
+  {
+    "script": "security:scan",
+    "exit_code": 0,
+    "log": "output/spec06-w6-r3/quality-security-scan.log"
+  },
+  {
+    "script": "test",
+    "exit_code": 0,
+    "log": "output/spec06-w6-r3/quality-test.log"
+  },
+  {
+    "script": "build",
+    "exit_code": 0,
+    "log": "output/spec06-w6-r3/quality-build.log"
+  }
+]

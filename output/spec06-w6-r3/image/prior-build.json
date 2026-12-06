@@ -1,0 +1,40 @@
+{
+  "buildx.build.provenance": {
+    "buildType": "https://mobyproject.org/buildkit@v1",
+    "materials": [
+      {
+        "uri": "pkg:docker/node@24.16.0-bookworm-slim?platform=linux%2Famd64",
+        "digest": {
+          "sha256": "6882d65671f9a4abd6673b9db5217040b3444f85dc9682fafa61d77cdfb4d198"
+        }
+      }
+    ],
+    "invocation": {
+      "configSource": {
+        "entryPoint": "api.Dockerfile"
+      },
+      "parameters": {
+        "frontend": "dockerfile.v0",
+        "args": {
+          "build-arg:GEOPS_API_VARIANT": "spec06-w6-r1-lab",
+          "label:org.opencontainers.image.revision": "18ebe13bda2c0af489cf0f76e0ea0a6cc16c60d2"
+        },
+        "locals": [
+          {
+            "name": "context"
+          },
+          {
+            "name": "dockerfile"
+          }
+        ]
+      },
+      "environment": {
+        "platform": "linux/amd64"
+      }
+    }
+  },
+  "buildx.build.ref": "desktop-linux/desktop-linux/hpd0he13sxrp216jiup8anrj2",
+  "containerimage.config.digest": "sha256:259cace0bba194fa25e93b4acc683e961467d2709e9f7f7958fbcfe203bbc530",
+  "containerimage.digest": "sha256:259cace0bba194fa25e93b4acc683e961467d2709e9f7f7958fbcfe203bbc530",
+  "image.name": "docker.io/library/geops-spec06-w6-r1-lab:18ebe13bda2c"
+}

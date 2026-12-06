@@ -1,0 +1,1 @@
+PASS cohort reconciliation distinguishes missing ACK and unpersisted positions, rejects missing acknowledged IDs, changed timestamps and duplicate rows.
