@@ -50,7 +50,8 @@ public sealed class GeopsSoakPowerRequest : IDisposable {
 
 $began = Get-Date
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-$evidence = Join-Path $root $(if ($CapacityRevision) { 'output/spec06-w6-r3' } elseif ($CapacityPlan) { 'output/spec06-w6-r2' } else { 'output/spec06-w6-r1' })
+if ($env:GEOPS_W6_R4_RUN -and $env:GEOPS_W6_R4_RUN -notmatch '^[a-z0-9-]{1,64}$') { throw 'Invalid R4 run label.' }
+$evidence = Join-Path $root $(if ($env:GEOPS_W6_R4_RUN) { 'output/spec06-w6-r4' } elseif ($CapacityRevision) { 'output/spec06-w6-r3' } elseif ($CapacityPlan) { 'output/spec06-w6-r2' } else { 'output/spec06-w6-r1' })
 New-Item -ItemType Directory -Force -Path $evidence | Out-Null
 $scheme = (powercfg /getactivescheme | Out-String).Trim()
 $power = [GeopsSoakPowerRequest]::new()
@@ -78,6 +79,6 @@ try {
     active_power_scheme_unchanged = $unchanged
     kernel_sleep_events = $powerEvents
     runner_completed = $runCompleted
-  } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence $(if ($CapacityRevision) { "$CapacityRevision-windows.json" } elseif ($CapacityPlan) { "$CapacityPlan-windows.json" } else { 'soak-windows.json' }))
+  } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence $(if ($env:GEOPS_W6_R4_RUN) { "$env:GEOPS_W6_R4_RUN-windows.json" } elseif ($CapacityRevision) { "$CapacityRevision-windows.json" } elseif ($CapacityPlan) { "$CapacityPlan-windows.json" } else { 'soak-windows.json' }))
 }
 if ($powerEvents.Count) { throw 'Windows reported a sleep or standby event during the soak.' }

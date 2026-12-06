@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFile, fork } from 'node:child_process';
 import { createHash, randomBytes, randomUUID, sign } from 'node:crypto';
-import { mkdir, rename, writeFile } from 'node:fs/promises';
+import { access, mkdir, rename, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -14,6 +15,8 @@ const captureSeconds = 60;
 const syncSeconds = 300;
 const workerBudget = { scanLimit: 100, jobLimit: 1 };
 const revision = process.env.GEOPS_W6_R3_REVISION || undefined;
+const r4Run = process.env.GEOPS_W6_R4_RUN || undefined;
+assert.ok(!r4Run || /^[a-z0-9-]{1,64}$/.test(r4Run));
 assert.ok(
   revision === undefined ||
     [
@@ -25,7 +28,11 @@ assert.ok(
       'candidate-scale',
     ].includes(revision),
 );
-const directory = revision ? 'output/spec06-w6-r3' : 'output/spec06-w6-r2';
+const directory = r4Run
+  ? 'output/spec06-w6-r4'
+  : revision
+    ? 'output/spec06-w6-r3'
+    : 'output/spec06-w6-r2';
 const script = (name) => fileURLToPath(new URL(name, import.meta.url));
 
 function child(file, role) {
@@ -100,22 +107,53 @@ function usage(pool) {
     rss_mib: process.memoryUsage().rss / 1048576,
     pool_waiting: pool.waitingCount,
     pool_connections: pool.totalCount,
+    pool_active: pool.totalCount - pool.idleCount,
   };
 }
 
-export async function serveCapacity(app, pool, persistence) {
+export async function serveCapacity(app, pool, persistence, ingestPool) {
   const errors = [];
-  if (revision) {
+  function kindOf(error) {
+    if (error.message === 'timeout exceeded when trying to connect') return 'pool_acquire_timeout';
+    if (error.message === 'Connection terminated due to connection timeout')
+      return 'pool_connection_timeout';
+    if (error.message === 'Query read timeout') return 'query_read_timeout';
+    if (
+      error.code === '57014' &&
+      error.message === 'canceling statement due to statement timeout'
+    ) {
+      return 'postgres_statement_timeout';
+    }
+    if (typeof error.code === 'string' && /^[a-zA-Z0-9_]{1,64}$/.test(error.code))
+      return error.code;
+    if (
+      error.message.startsWith('Connection terminated') ||
+      error.message === 'Client has encountered a connection error and is not queryable'
+    ) {
+      return 'connection_lost';
+    }
+    return 'unclassified';
+  }
+  if (revision || r4Run) {
     app.addHook('onError', (request, _reply, error, done) => {
-      const kind =
-        error.message === 'timeout exceeded when trying to connect'
-          ? 'pool_acquire_timeout'
-          : error.message === 'Query read timeout'
-            ? 'query_read_timeout'
-            : typeof error.code === 'string' && /^[a-zA-Z0-9_]{1,64}$/.test(error.code)
-              ? error.code
-              : 'unclassified';
-      errors.push({ route: request.routeOptions.url, kind });
+      const kind = kindOf(error);
+      // Retain correlation and application frames, never query text, arguments or driver messages.
+      errors.push({
+        route: request.routeOptions.url,
+        kind,
+        ...(r4Run
+          ? {
+              id: request.id,
+              cause: error.cause instanceof Error ? kindOf(error.cause) : undefined,
+              frames: error.stack
+                ?.split('\n')
+                .slice(1, 8)
+                .map((line) =>
+                  line.trim().replaceAll(process.cwd(), '<lab>').replaceAll('\\', '/'),
+                ),
+            }
+          : {}),
+      });
       done();
     });
   }
@@ -127,7 +165,12 @@ export async function serveCapacity(app, pool, persistence) {
       if (type === 'sample')
         process.send({
           type,
-          value: { ...usage(pool), requests: persistence.splice(0), errors: errors.splice(0) },
+          value: {
+            ...usage(pool),
+            ...(ingestPool ? { ingest_pool: usage(ingestPool) } : {}),
+            requests: persistence.splice(0),
+            errors: errors.splice(0),
+          },
         });
     });
     process.send({ type: 'ready', value: origin });
@@ -321,7 +364,13 @@ async function mapRead(origin, cookie, row, start, end, plans, firstPoll) {
         status: response.status,
         bytes: Buffer.byteLength(raw),
       });
-      return response.ok ? JSON.parse(raw) : null;
+      const parsed = JSON.parse(raw);
+      if (r4Run && !response.ok) {
+        items.at(-1).id = response.headers.get('x-request-id');
+        items.at(-1).code = parsed.error?.code;
+        items.at(-1).retry_after = response.headers.get('retry-after');
+      }
+      return response.ok ? parsed : null;
     } catch (error) {
       items.push({
         endpoint,
@@ -421,6 +470,195 @@ async function reconcile(database, offered, acknowledged, devices) {
   };
 }
 
+async function replayLostReceipts({ database, devices, origin, start }) {
+  const acknowledged = [];
+  const packets = [0, 1, 2].flatMap((cycle) =>
+    devices.map((row) => {
+      const events = positions(row, start, 2700 + cycle * syncSeconds, 5);
+      return {
+        row,
+        packet: encode(row, events, 3),
+        events: events.map((event) => ({ ...event, device: row.device, version: 3 })),
+      };
+    }),
+  );
+  assert.equal(packets.length, 75);
+  const offered = packets.flatMap(({ events }) => events);
+  const durable = async ({ row, packet }) => {
+    const { rows } = await database.query(
+      `SELECT accepted_event_ids,duplicate_event_ids,session_mappings,persisted_at
+       FROM gps_mixed_batch_receipt WHERE device_id=$1 AND batch_id=$2`,
+      [row.device, packet.batchId],
+    );
+    assert.ok(rows.length <= 1);
+    return rows[0];
+  };
+  const sendAndCheck = async (entry, previous) => {
+    const ack = assertAck(await post(origin, entry.row, entry.packet, 3), entry.packet);
+    const receipt = await durable(entry);
+    assert.ok(receipt);
+    assert.deepEqual(ack.accepted_event_ids, receipt.accepted_event_ids);
+    assert.deepEqual(ack.duplicate_event_ids, receipt.duplicate_event_ids);
+    assert.deepEqual(ack.session_mappings, receipt.session_mappings);
+    assert.equal(ack.persisted_at, receipt.persisted_at.toISOString());
+    if (previous) assert.deepEqual(receipt, previous);
+    acknowledged.push(...entry.events);
+  };
+  for (let index = 0; index < 71; index += 5) {
+    await Promise.all(
+      packets.slice(index, Math.min(index + 5, 71)).map((entry) => sendAndCheck(entry)),
+    );
+  }
+
+  // The gateway consumes a successful upstream response, then closes the client socket.
+  // A separate pair of packets fails at the gateway before reaching the API.
+  let inbound = 0;
+  let gatewayError;
+  const gateway = createServer(async (request, reply) => {
+    const forward = inbound++ < 2;
+    try {
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      if (forward) {
+        const headers = { ...request.headers };
+        delete headers.host;
+        delete headers.connection;
+        const upstream = await fetch(origin + request.url, {
+          method: 'POST',
+          headers,
+          body: Buffer.concat(chunks),
+          signal: AbortSignal.timeout(15_000),
+        });
+        assert.equal(upstream.status, 200);
+        await upstream.arrayBuffer();
+        reply.destroy();
+      } else {
+        reply.writeHead(503, { 'content-type': 'application/json' }).end('{}');
+      }
+    } catch (error) {
+      gatewayError = error;
+      reply.destroy();
+    }
+  });
+  await new Promise((resolve, reject) => {
+    gateway.once('error', reject);
+    gateway.listen(0, '127.0.0.1', resolve);
+  });
+  const pending = packets.slice(71);
+  try {
+    for (const [index, entry] of pending.entries()) {
+      const result = await post(
+        `http://127.0.0.1:${gateway.address().port}`,
+        entry.row,
+        entry.packet,
+        3,
+      );
+      if (gatewayError) throw gatewayError;
+      assert.equal(result.status, index < 2 ? 'transport_error' : 503);
+    }
+  } finally {
+    gateway.closeAllConnections();
+    await new Promise((resolve) => gateway.close(resolve));
+  }
+  assert.equal(inbound, 4);
+  const before = await reconcile(database, offered, acknowledged, devices);
+  assert.deepEqual(
+    [acknowledged.length, before.persisted, before.durableWithoutAck, before.unpersistedOffered],
+    [355, 365, 10, 10],
+  );
+  const receipts = await Promise.all(pending.map(durable));
+  assert.deepEqual(receipts.map(Boolean), [true, true, false, false]);
+  const started = performance.now();
+  for (const [index, entry] of pending.entries()) await sendAndCheck(entry, receipts[index]);
+  const after = await reconcile(database, offered, acknowledged, devices);
+  assert.deepEqual(
+    [acknowledged.length, after.persisted, after.durableWithoutAck, after.unpersistedOffered],
+    [375, 375, 0, 0],
+  );
+  return {
+    scenario: 'replay-lost-receipts',
+    before: { acknowledged: 355, ...before },
+    after: { acknowledged: 375, ...after },
+    recovered_via_same_receipt: 10,
+    recovered_via_first_commit: 10,
+    receipt_and_position_identity_checked: true,
+    duplicate_rows: 0,
+    retry_ms: performance.now() - started,
+  };
+}
+
+export async function runR4VisualTraffic({ database, devices, start, directories }) {
+  const { ready, stop, report } = directories;
+  const origin = 'http://127.0.0.1:3500';
+  const deadline = Date.now() + 900_000;
+  const offers = [];
+  const acknowledged = [];
+  const results = [];
+  const base = Date.now() + 8000;
+  await writeFile(ready, new Date(base).toISOString());
+  for (let cycle = 0; Date.now() < deadline; cycle++) {
+    const due = base + cycle * syncSeconds * 1000;
+    while (Date.now() < due) {
+      if (
+        await access(stop).then(
+          () => true,
+          () => false,
+        )
+      )
+        break;
+      await sleep(Math.min(250, Math.max(0, due - Date.now())));
+    }
+    if (
+      await access(stop).then(
+        () => true,
+        () => false,
+      )
+    )
+      break;
+    await Promise.all(
+      devices.map(async (row) => {
+        const events = positions(row, start, 3300 + cycle * syncSeconds, 5);
+        const packet = encode(row, events, 3);
+        const items = events.map((event) => ({ ...event, device: row.device, version: 3 }));
+        offers.push(...items);
+        const started = new Date().toISOString();
+        for (let index = 0; index < 3; index++) {
+          const response = await post(origin, row, packet, 3);
+          results.push({
+            started,
+            finished: new Date().toISOString(),
+            status: response.status,
+            ms: response.ack_ms,
+          });
+          if (response.status === 200) {
+            assertAck(response, packet);
+            acknowledged.push(...items);
+            return;
+          }
+          await sleep(2000 * 2 ** index);
+        }
+      }),
+    );
+  }
+  const state = await reconcile(database, offers, acknowledged, devices);
+  await writeFile(
+    report,
+    JSON.stringify(
+      {
+        devices: devices.length,
+        cadence_s: syncSeconds,
+        capture_s: captureSeconds,
+        offered: offers.length,
+        acknowledged: acknowledged.length,
+        ...state,
+        results,
+      },
+      null,
+      2,
+    ),
+  );
+}
+
 async function commercialState(database, devices) {
   return (
     await database.query(
@@ -497,12 +735,23 @@ async function runPhase(context, plan) {
       postgres: docker,
       worker: workerSample ? workerUsage : null,
       database_connections: db.connections,
+      ...(r4Run
+        ? {
+            active_connections: db.active_connections,
+            oldest_transaction_s: db.oldest_transaction_s,
+            oldest_active_query_s: db.oldest_active_query_s,
+            oldest_lock_wait_s: db.oldest_lock_wait_s,
+            waiting_on_lock: db.waiting_on_lock,
+            postgres_counters: db.counters,
+          }
+        : {}),
       active_pg_waits: db.active_pg_waits,
       queue: db.queue,
     });
   };
   let samplePromise;
-  const drainLimit = plan.count === 100 ? 720 : plan.count === 50 ? 330 : 240;
+  const drainLimit =
+    plan.scenario === 'audit' ? 30 : plan.count === 100 ? 720 : plan.count === 50 ? 330 : 240;
   let drainSeconds = 0;
   let drained = false;
   let commercial = [];
@@ -583,7 +832,7 @@ async function runPhase(context, plan) {
         Array.from({ length: plan.supervisors }, (_, index) =>
           mapRead(
             origin,
-            cookie,
+            Array.isArray(cookie) ? cookie[index % cookie.length] : cookie,
             index === 0 ? trackSources[0] : rows[index],
             start,
             end,
@@ -705,6 +954,18 @@ async function runPhase(context, plan) {
         .reduce((total, entry) => total + entry.positions, 0) / plan.seconds,
     requests_per_s: offers.length / plan.seconds,
     ack_ms: percentiles(requestSamples.map((entry) => entry.ack_ms)),
+    ...(r4Run
+      ? {
+          all_attempts_ms: percentiles(attempts.map((entry) => entry.ack_ms)),
+          first_attempt_ms: percentiles(
+            attempts.filter((entry) => entry.first).map((entry) => entry.ack_ms),
+          ),
+          failed_attempt_ms: percentiles(
+            attempts.filter((entry) => entry.status !== 200).map((entry) => entry.ack_ms),
+          ),
+          undelivered_batches: offers.length - requestSamples.length,
+        }
+      : {}),
     reconnect_ack_ms: plan.outage
       ? percentiles(requestSamples.filter((entry) => entry.reconnect).map((entry) => entry.ack_ms))
       : null,
@@ -788,7 +1049,7 @@ function plansFor(mode, selection) {
     for (const mode of ['distributed', 'synchronized'])
       all.push({ scenario, count, sites, supervisors: 5, seconds: 600, mode, active: true });
   const reconnections = [5, 10, 25].flatMap((count) =>
-    [5, 15, 30].map((outage) => ({
+    (r4Run ? [5, 15, 30, 60] : [5, 15, 30]).map((outage) => ({
       scenario: 'reconnection',
       mode: 'synchronized',
       active: true,
@@ -800,6 +1061,15 @@ function plansFor(mode, selection) {
     })),
   );
   if (mode === 'smoke') return [{ ...reconnections[0], scenario: 'smoke', outage: 15, seconds: 9 }];
+  if (r4Run && mode === 'recheck' && selection === 'r4-audit') {
+    return all
+      .filter((plan) => plan.count === 25 && plan.mode === 'synchronized')
+      .map((plan) => ({
+        ...plan,
+        scenario: 'audit',
+        seconds: 24,
+      }));
+  }
   if (mode === 'continuous') {
     const distributed = all.find((entry) => entry.mode === 'distributed' && entry.active);
     return [{ ...distributed, scenario: 'stability', seconds: 7200 }];
@@ -854,6 +1124,7 @@ function plansFor(mode, selection) {
       'Use exact capacity case names',
     );
     assert.equal(new Set(keys).size, keys.length, 'Capacity case selection has duplicates');
+    if (r4Run) return keys.map((key) => phases.get(key));
     return [...phases]
       .filter(([key]) => keys.includes(key))
       .map(([, phase]) => phase)
@@ -871,11 +1142,18 @@ function plansFor(mode, selection) {
 
 export async function runCapacity(context) {
   const mode = process.env.GEOPS_W6_R2_PLAN ?? 'all';
-  const plans = plansFor(mode, process.env.GEOPS_W6_R2_CASES ?? '');
+  const selection = process.env.GEOPS_W6_R2_CASES ?? '';
+  const r4Receipts =
+    r4Run && mode === 'recheck' && ['r4-receipts', 'r4-qualification'].includes(selection);
+  const plans =
+    selection === 'r4-receipts' && r4Receipts
+      ? []
+      : plansFor(mode, selection === 'r4-qualification' && r4Receipts ? 'r4-audit' : selection);
   const api = child('spec06-w6-gps-load.mjs', 'api');
   const data = {
     mode,
     ...(revision ? { revision } : {}),
+    ...(r4Run ? { run: r4Run } : {}),
     capture_s: captureSeconds,
     sync_s: syncSeconds,
     worker: { ...workerBudget, debounce_s: 60, tick_s: 5 },
@@ -886,23 +1164,36 @@ export async function runCapacity(context) {
     complete: false,
   };
   await mkdir(directory, { recursive: true });
-  const path = `${directory}/${revision ?? mode}.json`;
+  const path = `${directory}/${r4Run ?? revision ?? mode}.json`;
   async function save() {
     await writeFile(`${path}.tmp`, `${JSON.stringify(data, null, 2)}\n`);
     await rename(`${path}.tmp`, path);
   }
   try {
     const origin = await api.ready();
-    const login = await fetch(`${origin}/v1/admin/auth/sessions`, {
-      method: 'POST',
-      headers: { origin: 'https://geops.example.invalid', 'content-type': 'application/json' },
-      body: JSON.stringify({
-        email: 'owner@example.invalid',
-        password: 'synthetic-password-12345678',
-      }),
-    });
-    assert.equal(login.status, 200);
-    const cookie = login.headers.get('set-cookie').split(';')[0];
+    if (r4Receipts) {
+      const devices = await context.createCohort(0, 25);
+      data.phases.push(await replayLostReceipts({ ...context, devices, origin }));
+      await save();
+      console.log('W6-R4 replay: 355 observed ACK → 375 confirmed durable positions');
+    }
+    const cookies = [];
+    const separateSessions = r4Run && !r4Receipts && !r4Run.startsWith('audit-');
+    const supervisorSessions = separateSessions ? Math.max(1, ...plans.map((plan) => plan.supervisors)) : 1;
+    for (let index = 0; index < supervisorSessions; index++) {
+      const login = await fetch(`${origin}/v1/admin/auth/sessions`, {
+        method: 'POST',
+        headers: { origin: 'https://geops.example.invalid', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email: 'owner@example.invalid',
+          password: 'synthetic-password-12345678',
+        }),
+      });
+      assert.equal(login.status, 200);
+      cookies.push(login.headers.get('set-cookie').split(';')[0]);
+    }
+    const cookie = cookies.length > 1 ? cookies : cookies[0];
+    if (r4Run) data.supervisor_sessions = cookies.length;
     const initialSites = (
       await context.database.query(
         `SELECT count(*)::int AS n FROM client_site s JOIN client c ON c.id=s.client_id
@@ -916,7 +1207,7 @@ export async function runCapacity(context) {
       // Each phase has distinct devices; its GPS and evaluation history stays intact.
       await context.database.query('DELETE FROM commercial_extra_visit_job');
       const devices = await context.createCohort(
-        cohort,
+        cohort + Number(Boolean(r4Receipts)),
         plan.outage ? Math.max(25, plan.count + 3) : plan.count,
       );
       if (sites !== plan.sites) {

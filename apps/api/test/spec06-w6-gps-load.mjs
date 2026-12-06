@@ -17,8 +17,8 @@ import { DeviceSessionService } from '../src/device-identity/session.ts';
 import { GpsEventService } from '../src/gps-event-service.ts';
 import { GpsPolicyService } from '../src/gps-policy-service.ts';
 import { assessSoakCoverage } from './spec06-w6-soak-coverage.mjs';
-import { runCapacity, serveCapacity } from './spec06-w6-r2-capacity.mjs';
-import { createPool } from '../src/db/pool.ts';
+import { runCapacity, runR4VisualTraffic, serveCapacity } from './spec06-w6-r2-capacity.mjs';
+import { createApiPool, createPool } from '../src/db/pool.ts';
 import { ComplianceDashboardService } from '../src/compliance-dashboard.ts';
 
 const url = new URL(process.env.DATABASE_URL ?? '');
@@ -36,6 +36,8 @@ const soakSeconds = Number(process.env.GEOPS_W6_SOAK_SECONDS ?? '0');
 const tuned = process.env.GEOPS_W6_TUNED === '1';
 const capacity = process.env.GEOPS_W6_R2 === '1';
 const capacityApi = capacity && process.env.GEOPS_W6_R2_ROLE === 'api';
+const r4Run = process.env.GEOPS_W6_R4_RUN;
+const split = capacityApi && r4Run === 'candidate-pool-split';
 const r1 = process.env.GEOPS_W6_R1 === '1' || capacity;
 const slotMs = Number(process.env.GEOPS_W6_R1_SLOT_MS ?? '50');
 assert.ok(Number.isInteger(slotMs) && slotMs >= 10 && slotMs <= 5000);
@@ -51,9 +53,14 @@ const options = (application_name, max) => ({
   application_name,
   max,
 });
-const pool = capacityApi ? createPool(url.toString()) : new pg.Pool(options('w6-api', 12));
+const pool = capacityApi
+  ? r4Run && !r4Run.startsWith('audit-')
+    ? createApiPool(url.toString(), split ? 2 : 5)
+    : createPool(url.toString())
+  : new pg.Pool(options('w6-api', 12));
 const queuePool = new pg.Pool(options('w6-worker', 2));
 const observer = new pg.Pool(options('w6-observer', 1));
+const ingestPool = split ? createApiPool(url.toString(), 3) : pool;
 const connectionErrors = [];
 const runFailures = [];
 for (const connection of [pool, queuePool, observer]) {
@@ -94,22 +101,30 @@ if (r1) {
   eventLoop.enable();
   gc.observe({ entryTypes: ['gc'] });
 }
-const poolConnect = pool.connect.bind(pool);
-pool.connect = (callback) => {
-  const meter = apiContext.getStore();
-  if (!r1 || !meter) return poolConnect(callback);
-  const stamp = performance.now();
-  const acquired = () => {
-    meter.pg_pool_ms += performance.now() - stamp;
+for (const connection of new Set([pool, ingestPool])) {
+  const poolConnect = connection.connect.bind(connection);
+  connection.connect = (callback) => {
+    const meter = apiContext.getStore();
+    if (!r1) return poolConnect(callback);
+    if (!meter) {
+      if (r4Run && typeof callback === 'function') {
+        return poolConnect((...args) => apiContext.run(undefined, () => callback(...args)));
+      }
+      return poolConnect(callback);
+    }
+    const stamp = performance.now();
+    const acquired = () => {
+      meter.pg_pool_ms += performance.now() - stamp;
+    };
+    if (typeof callback === 'function') {
+      return poolConnect((error, client, release) => {
+        acquired();
+        apiContext.run(meter, () => callback(error, client, release));
+      });
+    }
+    return poolConnect().finally(acquired);
   };
-  if (typeof callback === 'function') {
-    return poolConnect((error, client, release) => {
-      acquired();
-      apiContext.run(meter, () => callback(error, client, release));
-    });
-  }
-  return poolConnect().finally(acquired);
-};
+}
 function sqlKind(value) {
   const sql = typeof value === 'string' ? value : (value?.text ?? '');
   if (/^COMMIT\b/i.test(sql)) return 'commit';
@@ -229,6 +244,18 @@ const app = createApp({
   gpsPolicies: policy,
   gpsEvents: new MeasuredGps(pool, policy, Buffer.alloc(32, 53)),
   deviceSessions: new MeasuredSessions(pool),
+  ...(split
+    ? {
+        gpsMixedIngest: {
+          events: new MeasuredGps(
+            ingestPool,
+            new GpsPolicyService(ingestPool),
+            Buffer.alloc(32, 53),
+          ),
+          sessions: new MeasuredSessions(ingestPool),
+        },
+      }
+    : {}),
   clientCatalog: new ClientCatalogService(pool),
   commercialExtraVisits: new CommercialExtraVisitService(pool),
   ...(capacity ? { complianceDashboard: new ComplianceDashboardService(pool) } : {}),
@@ -236,12 +263,12 @@ const app = createApp({
 });
 if (r1) {
   app.addHook('onRequest', (incoming, _reply, done) => {
-    if (
-      incoming.method !== 'POST' ||
-      (incoming.url !== positionPath &&
-        !(capacity && /^\/v[23]\/device\/gps\/batches$/.test(incoming.url)))
-    )
-      return done();
+    const gps =
+      incoming.method === 'POST' &&
+      (incoming.url === positionPath ||
+        (capacity && /^\/v[23]\/device\/gps\/batches$/.test(incoming.url)));
+    const map = r4Run && incoming.method === 'GET' && incoming.url.startsWith('/v1/admin/');
+    if (!gps && !map) return done();
     const meter = {
       started: performance.now(),
       statements: 0,
@@ -254,6 +281,7 @@ if (r1) {
       persist_ms: 0,
       serialize_ms: 0,
       ...(capacity ? { batch: null } : {}),
+      ...(r4Run ? { id: incoming.id, route: incoming.routeOptions.url, gps } : {}),
     };
     requestsByResponse.set(incoming, meter);
     done();
@@ -281,7 +309,12 @@ if (r1) {
   });
   app.addHook('onResponse', (incoming, _reply, done) => {
     const meter = requestsByResponse.get(incoming);
-    if (meter) persistence.push({ ...meter, api_ms: performance.now() - meter.started });
+    if (meter)
+      persistence.push({
+        ...meter,
+        ...(r4Run ? { status: _reply.statusCode } : {}),
+        api_ms: performance.now() - meter.started,
+      });
     done();
   });
 }
@@ -303,7 +336,7 @@ async function dbCounters() {
 const resourceSamples = async () => {
   const db = (
     await observer.query(`WITH activity AS (
-      SELECT state,wait_event_type,wait_event,query_start FROM pg_stat_activity
+      SELECT state,wait_event_type,wait_event,query_start,xact_start FROM pg_stat_activity
       WHERE datname=current_database() AND pid<>pg_backend_pid()
     ), waits AS (
       SELECT wait_event_type,wait_event,count(*)::int AS connections
@@ -314,6 +347,7 @@ const resourceSamples = async () => {
       count(*) FILTER(WHERE wait_event_type='Lock')::int AS waiting_on_lock,
       coalesce(max(extract(epoch FROM now()-query_start)) FILTER(WHERE wait_event_type='Lock'),0)::float AS oldest_lock_wait_s,
       coalesce(max(extract(epoch FROM now()-query_start)) FILTER(WHERE state='active'),0)::float AS oldest_active_query_s,
+      coalesce(max(extract(epoch FROM now()-xact_start)),0)::float AS oldest_transaction_s,
       coalesce((SELECT jsonb_agg(waits ORDER BY wait_event_type,wait_event) FROM waits),'[]'::jsonb) AS active_pg_waits
     FROM activity`)
   ).rows[0];
@@ -329,6 +363,7 @@ const resourceSamples = async () => {
     api_pool_waiting: pool.waitingCount,
     api_pool_total: pool.totalCount,
     worker_pool_total: queuePool.totalCount,
+    ...(r4Run ? { counters: await dbCounters() } : {}),
   };
 };
 async function fixtures({ cohort, size = 100 } = {}) {
@@ -1128,8 +1163,21 @@ async function runLegacy() {
 }
 
 try {
-  if (capacityApi) {
-    await serveCapacity(app, pool, persistence);
+  if (capacity && r4Run === 'visual' && process.env.GEOPS_W6_R4_VISUAL_DIR) {
+    const directory = process.env.GEOPS_W6_R4_VISUAL_DIR;
+    await fixtures({ cohort: 0, size: 25 });
+    await runR4VisualTraffic({
+      database: pool,
+      devices: deviceRows,
+      start,
+      directories: {
+        ready: `${directory}/load.ready`,
+        stop: `${directory}/load.stop`,
+        report: `${directory}/load.json`,
+      },
+    });
+  } else if (capacityApi) {
+    await serveCapacity(app, pool, persistence, split ? ingestPool : undefined);
   } else if (capacity) {
     await runCapacity({
       database: pool,
@@ -1164,5 +1212,7 @@ try {
   eventLoop.disable();
   pg.Client.prototype.query = measuredQuery;
   await app.close();
-  await Promise.all([pool.end(), queuePool.end(), observer.end()]);
+  await Promise.all(
+    [...new Set([pool, queuePool, observer, ingestPool])].map((connection) => connection.end()),
+  );
 }
