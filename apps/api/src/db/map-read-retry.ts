@@ -28,6 +28,17 @@ function mapBusy(reply: FastifyReply, cause: unknown): never {
   throw error;
 }
 
+/** Retry a SELECT after a transient read timeout, before any result is audited. */
+export async function retryMapSelect<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (!queryReadExpired(error)) throw error;
+    await setTimeout(randomInt(100, 201));
+    return read();
+  }
+}
+
 /** Retry only map GETs, and only when pg-pool could not provide a connection. */
 export async function retryMapRead<T>(reply: FastifyReply, read: () => Promise<T>): Promise<T> {
   try {

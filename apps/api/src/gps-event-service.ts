@@ -2,6 +2,7 @@ import { createCipheriv, randomBytes, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { appendAudit } from './audit/index.js';
 import { guardClient } from './db/client-guard.js';
+import { retryMapSelect } from './db/map-read-retry.js';
 import { GpsRateLimited, gpsQuotaConflict, gpsQuotaWindow } from './gps-request-quota.js';
 import { resolveGpsDeviceScope } from './gps-device-scope.js';
 import type { DevicePrincipal } from './device-identity/session.js';
@@ -1722,14 +1723,16 @@ export class GpsEventService {
       accuracy_m: number;
     };
     const rows = (
-      await this.pool.query<PreviewRow>(
-        `SELECT event_id,session_id,captured_at,received_at,
+      await retryMapSelect(() =>
+        this.pool.query<PreviewRow>(
+          `SELECT event_id,session_id,captured_at,received_at,
         ST_Y(geom::geometry) AS latitude,ST_X(geom::geometry) AS longitude,accuracy_m
        FROM position_event WHERE device_id=$1 AND tenant_id=ANY($2::text[])
          AND captured_at>=$3 AND captured_at<$4
          AND ($5::uuid IS NULL OR session_id=$5)
        ORDER BY captured_at,event_id LIMIT 200001`,
-        [deviceId, tenantIds, from, to, sessionId ?? null],
+          [deviceId, tenantIds, from, to, sessionId ?? null],
+        ),
       )
     ).rows;
     const complete = rows.length <= 200000;
@@ -1792,20 +1795,22 @@ export class GpsEventService {
     const displayComplete = complete && kept.length <= 5000;
     const selected = kept.slice(0, 5000);
     const routeWindows = (
-      await this.pool.query<{
-        starts_at: Date;
-        ends_at: Date;
-        state: string;
-        cancelled_at: Date | null;
-        valid_from: Date;
-        valid_to: Date | null;
-      }>(
-        `SELECT a.starts_at,a.ends_at,a.state,a.cancelled_at,l.valid_from,l.valid_to
+      await retryMapSelect(() =>
+        this.pool.query<{
+          starts_at: Date;
+          ends_at: Date;
+          state: string;
+          cancelled_at: Date | null;
+          valid_from: Date;
+          valid_to: Date | null;
+        }>(
+          `SELECT a.starts_at,a.ends_at,a.state,a.cancelled_at,l.valid_from,l.valid_to
       FROM agent_device_link l JOIN route_assignment a
         ON a.tenant_id=l.tenant_id AND a.agent_id=l.agent_id
       WHERE l.device_id=$1 AND l.tenant_id=ANY($2::text[]) AND l.state<>'REVOKED'
         AND a.starts_at<$4 AND a.ends_at>$3`,
-        [deviceId, tenantIds, from, to],
+          [deviceId, tenantIds, from, to],
+        ),
       )
     ).rows;
     await appendAudit(this.pool, {

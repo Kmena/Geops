@@ -239,6 +239,31 @@ try {
     headers: { cookie, 'x-geops-access-reason': 'Synthetic review' } });
   check(preview.statusCode === 200 && preview.json().complete === true && preview.json().total_count === 2,
     'authorized visual preview matches the original interval');
+  const originalQuery = pool.query;
+  let previewReadAttempts = 0;
+  pool.query = function (sql, ...args) {
+    if (typeof sql === 'string' && sql.includes('ORDER BY captured_at,event_id LIMIT 200001')) {
+      previewReadAttempts++;
+      if (previewReadAttempts === 1) return Promise.reject(new Error('Query read timeout'));
+    }
+    return originalQuery.call(this, sql, ...args);
+  };
+  let recoveredPreview;
+  try {
+    recoveredPreview = await app.inject({ method: 'GET', url: previewPath,
+      headers: { cookie, 'x-geops-access-reason': 'Synthetic transient preview retry' } });
+  } finally {
+    pool.query = originalQuery;
+  }
+  check(recoveredPreview.statusCode === 200 && previewReadAttempts === 2,
+    'transient preview SELECT timeout gets one attempt on a fresh query');
+  assert.deepEqual(recoveredPreview.json(), preview.json());
+  const repeatedPreviewAudit = await pool.query(
+    `SELECT count(*)::int AS total FROM audit_event WHERE action='gps.location.preview'
+     AND actor_id=$1 AND outcome='success' AND metadata_redacted->>'access_reason'=$2`,
+    [adminId, 'Synthetic transient preview retry'],
+  );
+  check(repeatedPreviewAudit.rows[0].total === 1, 'preview recovery keeps one durable access audit');
   const latest = await app.inject({ method: 'GET',
     url: `/v1/admin/devices/${deviceId}/locations/latest`, headers: { cookie } });
   check(latest.statusCode === 200 && latest.json().position?.latitude === 14.61 &&
