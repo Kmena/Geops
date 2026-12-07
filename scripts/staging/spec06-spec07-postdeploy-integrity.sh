@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Operator-only ID and immutable-row reconciliation against protected predeploy baselines.
 set -Eeuo pipefail
+export LC_ALL=C
 umask 077
 [[ $(id -u) -eq 0 ]] || { echo 'BLOCKED root required' >&2; exit 1; }
 [[ $(hostname -s) == ip-172-31-17-155 ]] || { echo 'BLOCKED unexpected host' >&2; exit 2; }

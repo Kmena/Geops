@@ -49,9 +49,9 @@ El API anterior sin puente devuelve 503 al ver el ledger 0046. En una falla de l
 
 ## APK Corporate
 
-`com.geops.corporate` instalado en el Moto G06: 1.0.7.9, versionCode 16. Objetivo: 1.0.8, versionCode **17 propuesto y sin asignar**. La firma original compatible se recuperó en W7-A. ManageEngine mostró 16 al propietario; no hay evidencia concreta de una reserva superior en Git ni en los artefactos revisados. Falta confirmación específica del propietario de que 17 no está publicado ni reservado por encima de 16. No se construyó, instaló ni publicó APK 1.0.8.
+`com.geops.corporate` instalado en el Moto G06: 1.0.7.9, versionCode 16. Objetivo: 1.0.8, versionCode **17 autorizado por el propietario para la posterior fase de construcción**. La firma original compatible se recuperó en W7-A. ManageEngine mostró 16 al propietario; no hay evidencia concreta de una reserva superior en Git ni en los artefactos revisados. El propietario confirmó expresamente que 17 está libre; la APK todavía no se construyó. No se construyó, instaló ni publicó APK 1.0.8.
 
-## Gates actuales
+## Gates históricos de preparación (antes de la autorización de despliegue)
 
 - `INTEGRATED_RELEASE_READINESS=PREPARED_LOCAL_PENDING_REGISTRY_AND_OPERATOR_PREFLIGHT`
 - `SPEC06_SPEC07_COMPATIBILITY=PASS_LAB` (merge 37d54b3, pruebas W7-B ya aprobadas)
