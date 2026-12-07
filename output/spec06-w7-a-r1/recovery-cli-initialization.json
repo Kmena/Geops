@@ -1,0 +1,13 @@
+{
+  "result": "FAIL",
+  "revision": "57e62fddab0de45a8378e362d9c49802c59e85f7",
+  "worker_enabled": false,
+  "stages": {},
+  "geops_verify_2026120708173622756_restore_connection_probe": [
+    {
+      "destination_verified": true,
+      "other_connections": 0
+    }
+  ],
+  "failure": "Program \"docker.exe\" ended with non-zero exit code: 1 (0x00000001)."
+}

@@ -1,0 +1,31 @@
+{
+  "result": "PASS",
+  "checks": [
+    "No-route period shows an additional visit without a planned route",
+    "KMZ is off by default",
+    "Import picker exposes owned files only",
+    "An authorized reviewer cannot access another owner’s import by ID",
+    "Real scoped API excludes matched clients and reference points",
+    "Enabling KMZ still requires explicit file selection",
+    "KMZ cluster coexists with the confirmed commercial pin",
+    "Candidate selection preserves the verified visits returned by the API",
+    "Displaying and selecting a candidate leaves the confirmed catalog identical",
+    "The candidate controls fit within the mobile map at 390 px",
+    "Switching imports clears old candidates and selection",
+    "Changing dates replaces old pins, indicators, and route context",
+    "Selecting the second persisted route replaces the previous route status",
+    "Device without an authorized day clears old seller evidence and route",
+    "Returning to the original device restores only its period context",
+    "Authorized workday really revoked on the API",
+    "Revoking the day removes its former accreditation in API and UI",
+    "Device link reassigned to the second seller (201)",
+    "New seller receives only the new route and no accreditation from the prior seller",
+    "Anonymous candidate reads are denied",
+    "Authenticated actor without import permission cannot read candidates",
+    "No browser errors ()"
+  ],
+  "captures": 5,
+  "startedAt": "2026-12-07T14:26:20.472Z",
+  "finishedAt": "2026-12-07T14:26:54.834Z",
+  "serverErrors": []
+}

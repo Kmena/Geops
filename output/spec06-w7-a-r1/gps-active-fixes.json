@@ -1,0 +1,14 @@
+[
+  {
+    "exit": 0,
+    "summary": [],
+    "test": "mdm-managed-enrollment"
+  },
+  {
+    "exit": 0,
+    "summary": [
+      "gps-continuity integration PASS: 52 assertions"
+    ],
+    "test": "gps-continuity"
+  }
+]

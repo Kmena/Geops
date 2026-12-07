@@ -1,0 +1,12 @@
+{
+  "result": "FAIL",
+  "revision": "57e62fddab0de45a8378e362d9c49802c59e85f7",
+  "worker_enabled": false,
+  "stages": {},
+  "source_migration": {
+    "destination_verified": true,
+    "other_connections": 0,
+    "seeded": 42
+  },
+  "failure": "Cannot find a process with the name \"active\". Verify the process name and call the cmdlet again."
+}

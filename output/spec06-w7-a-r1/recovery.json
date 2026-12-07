@@ -1,0 +1,160 @@
+{
+  "result": "PASS_LAB",
+  "revision": "57e62fddab0de45a8378e362d9c49802c59e85f7",
+  "worker_enabled": false,
+  "stages": {
+    "active": {
+      "gps": {
+        "phase": "active",
+        "preserved": {
+          "positions": 0,
+          "receipts": 0
+        },
+        "persisted": {
+          "positions": 5,
+          "receipts": 1
+        },
+        "db": {
+          "oid": "19817",
+          "fsync": "on",
+          "synchronous_commit": "on",
+          "full_page_writes": "on"
+        },
+        "fingerprint": "008903940932d9f0dd384421ce42f48089d3c27f4ca2fcaa4e73117ed9aba152",
+        "ack_ms": 10894.291599999999,
+        "exact_replay": false
+      },
+      "service": {
+        "web_ready": true,
+        "api_ready": true,
+        "routes": 1,
+        "clients": 1
+      }
+    },
+    "candidate": {
+      "gps": {
+        "phase": "candidate",
+        "preserved": {
+          "positions": 5,
+          "receipts": 1
+        },
+        "persisted": {
+          "positions": 10,
+          "receipts": 2
+        },
+        "db": {
+          "oid": "19817",
+          "fsync": "on",
+          "synchronous_commit": "on",
+          "full_page_writes": "on"
+        },
+        "fingerprint": "f23401d8984b86e8b05d1a9542f9d68ca4074db8c545e8dca22142b84214ed31",
+        "ack_ms": 207.10550000000012,
+        "exact_replay": false
+      },
+      "service": {
+        "gps_preview": 10,
+        "api_ready": true,
+        "routes": 1,
+        "web_ready": true,
+        "map_sites": 1,
+        "clients": 1
+      }
+    },
+    "bridge": {
+      "gps": {
+        "phase": "bridge",
+        "preserved": {
+          "positions": 10,
+          "receipts": 2
+        },
+        "persisted": {
+          "positions": 15,
+          "receipts": 3
+        },
+        "db": {
+          "oid": "19817",
+          "fsync": "on",
+          "synchronous_commit": "on",
+          "full_page_writes": "on"
+        },
+        "fingerprint": "9b0d7e3c7d983772494288658b741f46729fcd388b94f34ebe57d2a70d125582",
+        "ack_ms": 417.7934,
+        "exact_replay": true
+      },
+      "service": {
+        "web_ready": true,
+        "api_ready": true,
+        "routes": 1,
+        "clients": 1
+      }
+    },
+    "reinstalled": {
+      "gps": {
+        "phase": "reinstalled",
+        "preserved": {
+          "positions": 15,
+          "receipts": 3
+        },
+        "persisted": {
+          "positions": 20,
+          "receipts": 4
+        },
+        "db": {
+          "oid": "19817",
+          "fsync": "on",
+          "synchronous_commit": "on",
+          "full_page_writes": "on"
+        },
+        "fingerprint": "01b0e232e6d33a650aaef09040d72206c8350964190351057cebbec10690f041",
+        "ack_ms": 257.71399999999994,
+        "exact_replay": true
+      },
+      "service": {
+        "gps_preview": 20,
+        "api_ready": true,
+        "routes": 1,
+        "web_ready": true,
+        "map_sites": 1,
+        "clients": 1
+      }
+    }
+  },
+  "source_migration": {
+    "destination_verified": true,
+    "other_connections": 0,
+    "seeded": 42
+  },
+  "backup": {
+    "fingerprint": {
+      "ledger": "0054c5f235c74e6b1e19a46bbf37f007",
+      "positions": "5:565e4582ea26106744451191d022b119",
+      "receipts": "1:0c539d6e9f0d7e8691b2b19961a1f7a2",
+      "clients": 1,
+      "routes": 1
+    },
+    "restore_s": 7.839942,
+    "bytes": 401910,
+    "schema": 42,
+    "backup_s": 1.5489009,
+    "sha256": "d5bf43784899242b6e2c28e6f5caf3d2e5945804c49df773e3e8713eaf41b428"
+  },
+  "target_connection_probe": {
+    "destination_verified": true,
+    "other_connections": 0,
+    "seeded": null
+  },
+  "target_cli_log": [
+    "GEOPS migration destination verified: geops_verify_2026120708232516772",
+    "GEOPS migrations applied: 2"
+  ],
+  "target_migration": [
+    "GEOPS migration destination verified: geops_verify_2026120708232516772",
+    "GEOPS migrations applied: 2"
+  ],
+  "gate_reopened": true,
+  "old_api_on_0044": 503,
+  "recovery_rto_s": 40.3106042,
+  "recovery_rpo_positions": 0,
+  "final_ledger_count": 44
+}

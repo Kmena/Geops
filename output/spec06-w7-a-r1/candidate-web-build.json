@@ -1,0 +1,48 @@
+{
+  "buildx.build.provenance": {
+    "buildType": "https://mobyproject.org/buildkit@v1",
+    "materials": [
+      {
+        "uri": "pkg:docker/node@24.16.0-bookworm-slim?platform=linux%2Famd64",
+        "digest": {
+          "sha256": "6882d65671f9a4abd6673b9db5217040b3444f85dc9682fafa61d77cdfb4d198"
+        }
+      },
+      {
+        "uri": "pkg:docker/nginxinc/nginx-unprivileged@1.27-alpine?platform=linux%2Famd64",
+        "digest": {
+          "sha256": "5766c081774c0860508fe4986a7196f811dfd6386287d1b97213a9414f7d09bc"
+        }
+      }
+    ],
+    "invocation": {
+      "configSource": {
+        "entryPoint": "web.Dockerfile"
+      },
+      "parameters": {
+        "frontend": "dockerfile.v0",
+        "args": {
+          "build-arg:GEOPS_WEB_BASE": "/",
+          "build-arg:MDM_ENABLED": "true",
+          "build-arg:VITE_GPS_TIME_ZONE": "America/Costa_Rica",
+          "label:org.opencontainers.image.revision": "57e62fddab0de45a8378e362d9c49802c59e85f7"
+        },
+        "locals": [
+          {
+            "name": "context"
+          },
+          {
+            "name": "dockerfile"
+          }
+        ]
+      },
+      "environment": {
+        "platform": "linux/amd64"
+      }
+    }
+  },
+  "buildx.build.ref": "desktop-linux/desktop-linux/5323qk56p87ep4grja75g8d70",
+  "containerimage.config.digest": "sha256:352cef2c064162dce68b6ea599b592c595cf38ef145a40a524ff4a59a4ca351a",
+  "containerimage.digest": "sha256:352cef2c064162dce68b6ea599b592c595cf38ef145a40a524ff4a59a4ca351a",
+  "image.name": "docker.io/library/geops-spec06-w7-a-r1-lab:candidate-web-57e62fddab0d"
+}

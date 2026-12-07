@@ -1,0 +1,119 @@
+[
+  {
+    "exit": 0,
+    "test": "client-catalog.integration.mjs",
+    "summary": [
+      "client catalog integration: 90 checks passed"
+    ]
+  },
+  {
+    "exit": 0,
+    "test": "route-catalog.integration.mjs",
+    "summary": [
+      "route catalog integration: 76 checks passed"
+    ]
+  },
+  {
+    "exit": 0,
+    "test": "visit-schedule.integration.mjs",
+    "summary": [
+      "visit schedule integration: 70 checks passed"
+    ]
+  },
+  {
+    "exit": 0,
+    "test": "visit-evaluation.integration.mjs",
+    "summary": [
+      "SPEC-03 Wave 4A integration: 41 checks passed (synthetic PostGIS)"
+    ]
+  },
+  {
+    "exit": 0,
+    "test": "agent-device-links.integration.mjs",
+    "summary": [
+      "Wave 4B agent/device and persisted-GPS integration: 62 checks passed"
+    ]
+  },
+  {
+    "exit": 0,
+    "test": "compliance-dashboard.integration.mjs",
+    "summary": [
+      "SPEC-03 Wave 5 performance: 1d: 63 visits, p95 166ms; 7d: 372 visits, p95 200ms; 31d: 1574 visits, p95 306ms",
+      "SPEC-03 Wave 5 dashboard integration: 76 checks passed"
+    ]
+  },
+  {
+    "exit": 0,
+    "test": "gps-policy.integration.mjs",
+    "summary": [
+      "GPS policy integration PASS: 48 assertions; disposable DB geops_verify_20261207075947"
+    ]
+  },
+  {
+    "exit": 0,
+    "test": "gps-health.integration.mjs",
+    "summary": [
+      "GPS health integration PASS: 37 assertions; disposable DB geops_verify_20261207075947"
+    ]
+  },
+  {
+    "exit": 0,
+    "test": "gps-mixed.integration.mjs",
+    "summary": [
+      "gps-mixed integration PASS: 75 assertions"
+    ]
+  },
+  {
+    "exit": 0,
+    "test": "gps-operations.integration.mjs",
+    "summary": [
+      "gps-operations integration PASS: 72 assertions"
+    ]
+  },
+  {
+    "exit": 0,
+    "test": "gps-events.integration.mjs",
+    "summary": [
+      "gps-events integration PASS: 82 assertions"
+    ]
+  },
+  {
+    "exit": 1,
+    "test": "mdm-managed-enrollment.integration.mjs",
+    "summary": [
+      "    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {",
+      "  generatedMessage: true,",
+      "  code: 'ERR_ASSERTION',",
+      "  actual: 44,",
+      "  expected: 42,",
+      "  operator: 'strictEqual',",
+      "  diff: 'simple'",
+      "}",
+      "",
+      "Node.js v24.16.0"
+    ]
+  },
+  {
+    "exit": 0,
+    "test": "device-diagnostics.integration.mjs",
+    "summary": [
+      "device-diagnostics integration PASS: 26 assertions"
+    ]
+  },
+  {
+    "exit": 1,
+    "test": "gps-continuity.integration.mjs",
+    "summary": [
+      "  table: undefined,",
+      "  column: undefined,",
+      "  dataType: undefined,",
+      "  constraint: undefined,",
+      "  file: 'namespace.c',",
+      "  line: '636',",
+      "  routine: 'RangeVarGetRelidExtended'",
+      "}",
+      "",
+      "Node.js v24.16.0"
+    ]
+  }
+]

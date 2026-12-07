@@ -1,0 +1,7 @@
+{
+  "result": "FAIL",
+  "revision": "57e62fddab0de45a8378e362d9c49802c59e85f7",
+  "worker_enabled": false,
+  "stages": {},
+  "failure": "Program \"docker.exe\" ended with non-zero exit code: 1 (0x00000001)."
+}
