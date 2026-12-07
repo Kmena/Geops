@@ -1,5 +1,9 @@
 # Decisiones y aprobaciones
 
+## W6 — decisión de cierre de laboratorio (7 diciembre 2026)
+
+W6 reutiliza funcionalidad y pruebas W1–W5 sin modificar parámetros GPS, regla comercial o backend operativo. El debug Corporate actual 1.0.7.7/14 lleva certificado Android Debug; la referencia 1.0.7.8/15 no está respaldada por APK auténtica ni historial de publicación. No asignar versionCode definitivo ni firmar release hasta verificar máximo publicado y certificado instalado. El backend sin v4 debe conservar los pendientes y bloquear instalación operativa, sin degradar evidencia firmada v4 a v3. La recuperación de actualización será hacia adelante con mismo certificado y versionCode mayor, conservando identidad, AndroidKeyStore y diario; no se supone rollback por reinstalación antigua. W6 queda parcial; W7 y W8 requieren autorización separada.
+
 ## W4-R2 y W5 — autorización de laboratorio
 
 Se autoriza consolidar Alive con un lote GPS v4 mediante campo aditivo opcional y recibo `diagnostic_ack` independiente. El endpoint Alive original continúa para envío sin GPS y clientes legacy. Un error de diagnóstico no bloquea un GPS válido: se informa `diagnostic_error` y el outbox retiene el snapshot. Un ACK parcial de diagnóstico no confirma posiciones, y un ACK GPS no elimina Alive. La repetición conserva secuencia/ID y recibos idempotentes. La medición de HTTP se realiza por loopback real; no se atribuye ahorro de bytes de payload cuando crecen.

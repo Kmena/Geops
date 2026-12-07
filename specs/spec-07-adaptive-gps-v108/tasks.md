@@ -1,5 +1,16 @@
 # Plan por waves
 
+## W6 — integración y actualización segura (7 diciembre 2026)
+
+- [x] Auditar identidad, versión/firma debug, backend v4, diario/KeyStore en fuente y gates heredados; registrar matriz de pendientes en [w6-integration-report.md](w6-integration-report.md).
+- [x] Ensayar en JVM respuesta HTTP perdida después de commit remoto, reapertura AES-GCM, replay idempotente y 404 v4 sin downgrade; repetir continuidad Corporate/Personal y pausa de almacenamiento.
+- [x] Actualizar [upgrade-safety-plan.md](upgrade-safety-plan.md), [field-test-plan.md](field-test-plan.md) y trazabilidad sin cambiar parámetros de captura.
+- [ ] Validar APK 1.0.7.8 auténtica, certificado, máximo versionCode e in-place: faltan artefacto y firma verificables.
+- [ ] Instrumentar AndroidKeyStore, proceso/reboot, outbox/ACK, concurrencia y Doze: no hay AVD, system image, `/dev/kvm` ni dispositivo autorizado conectado.
+- [ ] Cerrar gates W2 heredados y validación física Moto G06 antes de piloto/distribución.
+
+W6 termina `SPEC07_W6_PARTIAL_LAB`. W7/W8 no comenzaron; el código de producción y SPEC-06 permanecen intactos.
+
 ## Ejecución W4-R2 + W5 (7 diciembre 2026)
 
 - [x] Auditar endpoint Alive, v4, outbox, PoP, scheduler y ACK; conservar contratos legacy.

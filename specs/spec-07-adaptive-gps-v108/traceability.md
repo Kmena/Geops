@@ -1,5 +1,18 @@
 # Matriz de trazabilidad SPEC-07
 
+## W6 — integración, actualización y límites
+
+| Requisito | Evidencia W6 | Gate |
+|---|---|---|
+| Pendientes/ACK GPS y Alive | `combinedAliveWireTest`: pérdida de respuesta tras commit, reapertura AES-GCM y replay de IDs/batch; recibos separados | PASS JVM; Android instrumentado pendiente |
+| Backend legacy frente a v4 | 404 deja EVIDENCE original pendiente, sin downgrade v3 | PASS fallo seguro; backend v4 requerido para instalación |
+| Offline Corporate/Personal | `corporateContinuityTest`: 48 h/7 d/30 d+, revocación y Personal 12 h | PASS JVM; gates W2 de revocación/antirollback completos abiertos |
+| Actualización 1.0.7.8→1.0.8 | debug inspeccionado `com.geops.corporate`/14/Android Debug; APK 15/firma/historial ausentes | BLOCKED in-place/KeyStore real |
+| Watchdog y almacenamiento | JUnit W5, `storagePauseTest`, límites 128 MiB/100.000/64 MiB | PARTIAL; Doze/fix físico/margen W2 pendientes |
+| Comercial y SPEC-06 | 27/27 legacy y 27/27 compacto reutilizados; ningún cambio de reglas o rama SPEC-06 | PASS_LAB sintético; campo pendiente |
+
+Detalle, matriz de backend y gates separados en [w6-integration-report.md](w6-integration-report.md).
+
 ## W4-R2 + W5 — trazabilidad de laboratorio
 
 | Requisito | Implementación | Evidencia / límite |

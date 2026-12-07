@@ -1,5 +1,11 @@
 # Protocolo físico de 48 horas — Motorola Moto G06
 
+## Preparación W6 para W7 — aún no ejecutada
+
+Antes de instalar en Moto G06 exclusivo de laboratorio: registrar APK instalada, SHA-256 del archivo, package, versionName/versionCode, huella de certificado, historial de publicación, MDM, identidad/tenant, permiso fino/background, política firmada, estado de captura, alias AndroidKeyStore accesibles, conteo/IDs/digest de pendientes, referencia de movimiento, outbox Alive y compatibilidad v4 del backend de laboratorio. Exigir la misma firma y versionCode mayor; la fuente debug actual `1.0.7.7`/14 no acredita el salto desde `1.0.7.8`/15. Preparar estrategia de corrección hacia adelante antes de actualizar.
+
+Con autorización W7 separada, actualizar **in-place** sin desinstalar ni limpiar datos. Verificar identidad, política, claves, diarios, pendientes y listener antes/después de reinicio offline; después reconciliar cada ID con ACK y backend. Si falla la lectura de clave/diario, detener captura nueva y preservar todos los archivos para diagnóstico. El período físico de 48 h cubre pantalla apagada/Doze, estacionario, caminar, vehículo, GPS ausente/recuperado, Wi-Fi sin Internet, ausencia de red, reconexión, backlog, reinicio autorizado, heartbeat, batería, RSS/heap, CPU, temperatura disponible y huecos reales. Comparar los mismos escenarios con 1.0.7.8 y medir fix válido además del intento de recuperación. No calibrar 120/180/300/600 s hasta obtener esta evidencia. W6 no ejecuta instalación ni la prueba física.
+
 ## Preparación W4-R2 + W5 — comparación v1.0.7.8 / v1.0.8, pendiente de autorización física
 
 En dos Moto G06 exclusivos de laboratorio con mismo Android, permisos, política firmada y condiciones controladas, documentar package, firma, versión, batería, red, MDM y reloj. Preparar la comparación v1.0.7.8 frente al candidato v1.0.8, una vez identificados sus artefactos verificables y autorizada la instalación de laboratorio; este cierre solo produjo builds debug con la versión actual del repositorio. Medir requests HTTP reales, cabeceras, payload, retransmisión, ACK GPS/Alive separados, IDs y cola antes/después de reinicio. Ensayar pantalla apagada, reposo, marcha a pie y vehículo, pérdida de GPS, ausencia/Wi-Fi sin Internet, recuperación de red, reinicio autorizado y permanencia prolongada.
