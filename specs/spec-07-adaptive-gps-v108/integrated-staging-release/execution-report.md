@@ -25,7 +25,7 @@ Los tags publicados y los manifiestos por digest se leyeron desde GHCR; cada `co
 
 Última lectura `geops-staging-simple status/check`: staging mantiene commit `57e62fddab0de45a8378e362d9c49802c59e85f7`, esquema **0044**, ledger SHA-256 `b98eabec52ff000081619a1c6b36baa0e517c303f64e1e2d6c9f62c251d76e01`, gate abierto y API/Web/PostGIS healthy. El prefijo 0001–0044 de la candidata coincide con ese hash. El controlador reporta respaldo y plan de recuperación del despliegue anterior, pero no sustituye un respaldo nuevo y ensayado para 0044→0046.
 
-`sudo -n docker ps` y lectura del controlador protegido no están disponibles para la cuenta SSH de Codex. `status/check` no enumeran el worker ni prueban aislamiento de producción. **No se han ejecutado migraciones ni desplegado imágenes nuevas.** El operador debe ejecutar el inventario de solo lectura `scripts/staging/spec06-w7-a-r1-inventory.sh` con su propia autenticación `sudo` y certificar que el proyecto, base, volúmenes y red no afectan producción. Se solicitó esa salida sin pedir contraseña.
+El operador ejecutó el inventario de solo lectura a las `2026-12-07T20:52:47Z`: solo aparecen API, Web y DB del proyecto `geops-spec02-staging`, todos healthy; el worker comercial registró **0 coincidencias** en los tres contenedores y no se observó OOM ni reinicios. Se observaron redes y volúmenes con nombres de staging, PostgreSQL 18.6/PostGIS 3.6, `fsync=on`, `synchronous_commit=on`, ledger 0044 fila por fila y unos 8,5 GiB libres. El propietario confirmó que staging no comparte base, volúmenes, red, cola ni credenciales con producción. La cuenta SSH de Codex sigue sin `sudo -n docker` ni lectura del controlador protegido. **No se han ejecutado migraciones ni desplegado imágenes nuevas.**
 
 Después de un inventario favorable, el [script de respaldo 0044](../../../scripts/staging/spec06-spec07-predeploy-backup.sh) genera un dump nuevo en el volumen protegido existente, registra listas privadas de IDs y restaura una copia en un contenedor PostGIS descartable con `--network none`. Comprueba el SHA-256 y ledger 0044. Su sintaxis Bash pasó en el mismo contenedor PostGIS usado en laboratorio; **su ejecución privilegiada en staging está pendiente**. La [conciliación posterior](../../../scripts/staging/spec06-spec07-postdeploy-integrity.sh) compara IDs y huellas de filas inmutables con esa línea base, admitiendo nuevos registros sin ocultar pérdidas. No ejecutar `deploy` antes de `BACKUP_RESTORE_PASS` y de la certificación de aislamiento/worker. Una copia histórica local del controlador valida que `commit` iguale los labels OCI de API y Web y exige salud previa para un cambio por `deploy`; los tres manifiestos cumplen el primer requisito. La versión instalada está protegida y su ruta de recuperación ante API unhealthy debe confirmarse por el operador antes de migrar; no se debe asumir que el plan 0044 previo sirve sobre 0046.
 
@@ -35,7 +35,7 @@ Después de un inventario favorable, el [script de respaldo 0044](../../../scrip
 - `ARTIFACT_SENSITIVITY_VALIDATION=PASS_LAYER_SCAN`.
 - `RELEASE_DIGEST_VERIFICATION=PASS_LOCAL_AND_STAGING_READ`.
 - `SIMPLE_OPERATOR_MANIFEST=READY_DIGEST_PINNED`.
-- `STAGING_PREFLIGHT=PARTIAL_PRIVILEGED_INVENTORY_PENDING`.
+- `STAGING_PREFLIGHT=PASS_INVENTORY_AND_ISOLATION_PENDING_CONTROLLER`.
 - `BACKUP_VERIFICATION=PENDING_FRESH_0044_RESTORE`.
 - `SCHEMA_0046_MIGRATION=NOT_STARTED`.
 - `SCHEMA_0046_RECOVERY_READINESS=PASS_LAB_CONTROLLER_UNHEALTHY_PATH_PENDING`.
@@ -43,6 +43,6 @@ Después de un inventario favorable, el [script de respaldo 0044](../../../scrip
 - `LEGACY_GPS_COMPATIBILITY=PASS_LAB`; `GPS_V4_OPERATIONAL_VALIDATION=PENDING_STAGING`.
 - `COMMERCIAL_MAP_VALIDATION=PENDING_INTEGRATED_STAGING`.
 - `POSITION_INTEGRITY=PENDING_DEPLOYMENT_RECONCILIATION`; `ACK_RECEIPT_INTEGRITY=PENDING_DEPLOYMENT_RECONCILIATION`.
-- `COMMERCIAL_WORKER_DISABLED=PENDING_PRIVILEGED_VERIFICATION`; `PRODUCTION_ISOLATION=PENDING_OPERATOR_ATTESTATION`.
+- `COMMERCIAL_WORKER_DISABLED=PASS_ZERO_PROCESSES`; `PRODUCTION_ISOLATION=PASS_OWNER_ATTESTATION`.
 - `VERSION_CODE_17_AUTHORIZED=YES`; `W7_C_BACKEND_READINESS=PENDING_STAGING_V4`.
 - `PRODUCTION_DEPLOYED=NO`; `COMMERCIAL_WORKER_ENABLED=NO_BY_THIS_OPERATION`; `MDM_MODIFIED=NO`; `APK_V108_INSTALLED=NO`; `APK_V108_PUBLISHED=NO`; `DEVICE_DATA_MODIFIED=NO`; `W7_C_STARTED=NO`.
