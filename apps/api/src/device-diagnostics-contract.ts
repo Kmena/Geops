@@ -91,6 +91,17 @@ export interface DiagnosticSnapshot {
     last_ack_at: string | null;
     pending_positions: number | null;
     pending_commercial_evidence?: number | null;
+    provider_recovery_state?:
+      | 'NORMAL'
+      | 'WARNING'
+      | 'RECOVERING'
+      | 'FALLBACK'
+      | 'CRITICAL'
+      | 'COOLDOWN'
+      | 'BLOCKED_POLICY'
+      | 'BLOCKED_PERMISSION'
+      | 'BLOCKED_STORAGE'
+      | 'UNKNOWN';
     upload_auth_blocked: boolean | null;
     capture_interval_s: number | null;
     sync_interval_s: number | null;
@@ -208,6 +219,7 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
     'last_ack_at',
     'pending_positions',
     ...('pending_commercial_evidence' in gps ? ['pending_commercial_evidence'] : []),
+    ...('provider_recovery_state' in gps ? ['provider_recovery_state'] : []),
     'upload_auth_blocked',
     'capture_interval_s',
     'sync_interval_s',
@@ -394,6 +406,22 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
             pending_commercial_evidence: nullable(gps.pending_commercial_evidence, (v) =>
               integer(v, 0, 100_000),
             ),
+          }
+        : {}),
+      ...('provider_recovery_state' in gps
+        ? {
+            provider_recovery_state: oneOf(gps.provider_recovery_state, [
+              'NORMAL',
+              'WARNING',
+              'RECOVERING',
+              'FALLBACK',
+              'CRITICAL',
+              'COOLDOWN',
+              'BLOCKED_POLICY',
+              'BLOCKED_PERMISSION',
+              'BLOCKED_STORAGE',
+              'UNKNOWN',
+            ] as const),
           }
         : {}),
       upload_auth_blocked: nullable(gps.upload_auth_blocked, bool),

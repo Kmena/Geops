@@ -177,6 +177,7 @@ class TrackingController(
 
     /** Re-register a stale provider without inventing a new fix or session. */
     @Synchronized fun recoverListener(): Boolean {
+        if (storagePause?.read()?.state in setOf("OPEN", "RECOVERING")) return false
         val allowed = policy.current() ?: return false
         val session = store.readMetadata().session ?: return false
         if (session.state != "RUNNING" || session.scheduledId != allowed.window.scheduledSessionId)

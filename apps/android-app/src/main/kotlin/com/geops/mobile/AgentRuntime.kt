@@ -11,6 +11,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import com.geops.agent.AndroidAgentClock
 import com.geops.agent.AndroidHealthProbe
@@ -94,7 +95,8 @@ internal data class LocalRuntimeEvidence(
     val movementState: String? = null,
     val oldestPendingAtMs: Long? = null,
     val validObservationsRecent: Int? = null,
-    val pendingEvidence: Int = 0
+    val pendingEvidence: Int = 0,
+    val providerRecoveryState: String? = null
 )
 
 internal object TransmissionContinuityRules {
@@ -126,6 +128,7 @@ object AgentRuntime {
     @Volatile private var lastGpsCallbackMs: Long = -1
     @Volatile private var lastValidGpsObservationMs: Long = -1
     @Volatile private var lastGpsDecision: LocationDecision? = null
+    @Volatile private var providerRecoveryState = "NORMAL"
 
     @Synchronized fun isRunning(): Boolean = starting || scheduler != null
     @Synchronized fun isGpsActive(): Boolean = scheduler != null && service?.isGpsRegistered() == true
@@ -231,6 +234,7 @@ object AgentRuntime {
             lastGpsCallbackMs = -1
             lastValidGpsObservationMs = -1
             lastGpsDecision = null
+            providerRecoveryState = "NORMAL"
             val priorIntent = store.read().trackingIntent
             if (recovery) {
                 val v1Recovery = priorIntent != null && policy.mayRecover(priorIntent) &&
@@ -242,6 +246,7 @@ object AgentRuntime {
                 store.update { if (it.session != null) it.session?.state = "UNKNOWN_END" }
             lateinit var controller: TrackingController
             val uploadAfterCapture = AtomicReference<(() -> Unit)?>(null)
+            val providerWatchdog = ProviderWatchdog(SystemClock.elapsedRealtime())
             val capture = Executors.newSingleThreadExecutor()
             synchronized(this) { captureExecutor = capture }
             val runtime = locationService.runtime { fix: Location, listenerToken: Long ->
@@ -260,6 +265,22 @@ object AgentRuntime {
                                 if (lastGpsDecision == LocationDecision.SAVED ||
                                     lastGpsDecision == LocationDecision.WAITING_INTERVAL)
                                     lastValidGpsObservationMs = received.wallMs
+                                val valid = lastGpsDecision == LocationDecision.SAVED ||
+                                    lastGpsDecision == LocationDecision.WAITING_INTERVAL
+                                val recovered = providerWatchdog.callback(SystemClock.elapsedRealtime(), valid,
+                                    lastGpsDecision == LocationDecision.SAVED)
+                                if (valid) providerRecoveryState = "NORMAL"
+                                if (recovered) {
+                                    diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.GPS_RECOVERED,
+                                        received.wallMs))
+                                    val network = context.getSystemService(ConnectivityManager::class.java)
+                                    val reachable = network.getNetworkCapabilities(network.activeNetwork)
+                                        ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+                                    if (reachable) {
+                                        runCatching { SyncJobs.enqueuePending(context, 0L) }
+                                        runCatching { uploadAfterCapture.get()?.invoke() }
+                                    }
+                                }
                             }
                         } catch (_: Exception) {
                             try { controller.stop("BUFFER_UNAVAILABLE") } catch (_: Exception) { }
@@ -298,6 +319,7 @@ object AgentRuntime {
             synchronized(this) {
                 require(runGeneration == stopGeneration) { "tracking_stopped" }
                 controller.tick()
+                if (runtime.isRegistered()) providerWatchdog.requested(SystemClock.elapsedRealtime())
                 if (!runtime.isRegistered() && !policy.autonomousEligible()) {
                     lastRuntimeIssue = "El GPS no inició: comprueba el horario, el permiso y el GPS del teléfono."
                     locationService.stopSelf()
@@ -412,7 +434,8 @@ object AgentRuntime {
                                 AndroidKeys.existingSigningKey(SIGNING_ALIAS, keyId), uploadClock)
                             val sync = BatchSync(identity, store, uploadClock,
                                 PopBatchTransport(uploadHttp, healthContractApproved = true), diagnostics,
-                                DiagnosticReason.FOREGROUND_SERVICE)
+                                DiagnosticReason.FOREGROUND_SERVICE,
+                                if (AppVariant.corporate) AndroidCombinedAlive(context) else null)
                             when (PendingUpload(identity, store, uploadClock, sync).run(12, {
                                 Thread.currentThread().isInterrupted ||
                                     synchronized(this) { runGeneration != stopGeneration }
@@ -482,14 +505,75 @@ object AgentRuntime {
                     if (AppVariant.corporate) observeTransmission()
                     if (AppVariant.corporate) requestForegroundUpload()
                     val nowMs = System.currentTimeMillis()
+                    val elapsed = SystemClock.elapsedRealtime()
                     val provider = locationService.providerName()
-                    if (runtime.isRegistered() && ProviderRecoveryPolicy.shouldRecover(
-                            provider, locationService.registeredAtMs(), lastGpsCallbackMs,
-                            nowMs, AppVariant.corporate, lastValidGpsObservationMs)) {
-                        if (provider == "FUSED_GMS") locationService.preferPlatformProvider(
-                            ProviderRecoveryPolicy.platformTrialMs(AppVariant.corporate))
-                        controller.recoverListener()
+                    val authorized = policy.assessReadOnly().window != null &&
+                        store.readMetadata().session?.state == "RUNNING"
+                    val permissionGranted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+                        PackageManager.PERMISSION_GRANTED
+                    val storageSafe = storagePause.read()?.state !in setOf("OPEN", "RECOVERING")
+                    if (AppVariant.corporate && runtime.isRegistered()) {
+                        val decision = providerWatchdog.evaluate(elapsed, provider,
+                            authorized && permissionGranted, storageSafe)
+                        if (decision.warning) {
+                            providerRecoveryState = "WARNING"
+                            diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.GPS_CAPTURE_WARNING, nowMs))
+                            if (providerWatchdog.lastCallbackElapsedMs() < 0)
+                                diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.GPS_CALLBACK_MISSING, nowMs))
+                        }
+                        if (decision.critical) {
+                            providerRecoveryState = "CRITICAL"
+                            diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.GPS_CAPTURE_CRITICAL, nowMs))
+                        }
+                        if (!permissionGranted && decision.gapMs >= 180_000L &&
+                            providerRecoveryState != "BLOCKED_PERMISSION") {
+                            providerRecoveryState = "BLOCKED_PERMISSION"
+                            diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.GPS_PROVIDER_RECOVERY_FAILED,
+                                nowMs, DiagnosticReason.FINE_LOCATION_MISSING))
+                        } else if (!authorized && decision.gapMs >= 180_000L &&
+                            providerRecoveryState != "BLOCKED_POLICY") {
+                            providerRecoveryState = "BLOCKED_POLICY"
+                            diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.GPS_CAPTURE_BLOCKED_BY_POLICY, nowMs))
+                        } else if (!storageSafe && decision.gapMs >= 180_000L &&
+                            providerRecoveryState != "BLOCKED_STORAGE") {
+                            providerRecoveryState = "BLOCKED_STORAGE"
+                            diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.GPS_CAPTURE_BLOCKED_BY_STORAGE, nowMs))
+                        }
+                        if (decision.action != ProviderWatchdog.Action.NONE) {
+                            providerWatchdog.attempted(elapsed, decision.action)
+                            providerRecoveryState = if (decision.action == ProviderWatchdog.Action.FALLBACK)
+                                "FALLBACK" else "RECOVERING"
+                            diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.GPS_PROVIDER_RECOVERY_STARTED, nowMs))
+                            if (decision.action == ProviderWatchdog.Action.FALLBACK) {
+                                if (provider == "FUSED_GMS") locationService.preferPlatformProvider(
+                                    ProviderRecoveryPolicy.platformTrialMs(AppVariant.corporate))
+                                else if (provider == "GPS_PLATFORM") locationService.preferNetworkProvider()
+                                diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.GPS_PROVIDER_FALLBACK_STARTED, nowMs))
+                            }
+                            val renewed = controller.recoverListener()
+                            if (renewed) providerWatchdog.requested(SystemClock.elapsedRealtime())
+                            diagnostics.recordSafely(DiagnosticEvent(if (renewed)
+                                DiagnosticKind.GPS_PROVIDER_REQUEST_RENEWED else
+                                DiagnosticKind.GPS_PROVIDER_RECOVERY_FAILED, nowMs))
+                        } else if (decision.coolingDown && providerRecoveryState !in setOf("COOLDOWN", "CRITICAL")) {
+                            providerRecoveryState = "COOLDOWN"
+                            diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.GPS_PROVIDER_COOLDOWN, nowMs))
+                        }
+                        if (authorized && permissionGranted && storageSafe && locationService.fallbackTrialExpired() &&
+                            providerWatchdog.lastValidElapsedMs() >= elapsed - 120_000L &&
+                            providerWatchdog.lastRecoveryElapsedMs() < elapsed - 120_000L) {
+                            locationService.clearFallbackPreference()
+                            if (controller.recoverListener()) {
+                                providerWatchdog.requested(SystemClock.elapsedRealtime())
+                                diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.GPS_PROVIDER_RECOVERY_COMPLETED, nowMs))
+                            }
+                        }
                     }
+                    if (!AppVariant.corporate && runtime.isRegistered() &&
+                        ProviderRecoveryPolicy.shouldRecover(provider, locationService.registeredAtMs(),
+                            lastGpsCallbackMs, nowMs, corporate = false,
+                            lastValidObservationAtMs = lastValidGpsObservationMs))
+                        controller.recoverListener()
                     if (!runtime.isRegistered() && !policy.autonomousEligible()) {
                         lastRuntimeIssue = "El servicio GPS dejó de estar registrado. Reabre GEOPS para revisar la política."
                         locationService.stopSelf(); stop()
@@ -934,7 +1018,8 @@ object AgentRuntime {
             state.pending.filter { !it.quarantined }.minOfOrNull { it.createdAtMs },
             events.count { it.kind == DiagnosticKind.CAPTURE_ACCEPTED &&
                 System.currentTimeMillis() - it.atMs in 0..600_000L },
-            state.pending.count { it.kind == RecordKind.EVIDENCE && !it.quarantined }
+            state.pending.count { it.kind == RecordKind.EVIDENCE && !it.quarantined },
+            providerRecoveryState
         )
         }.getOrNull()
     }

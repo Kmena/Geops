@@ -16,6 +16,7 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.location.LocationCallback
@@ -44,11 +45,23 @@ class GeopsLocationService : Service() {
     @Volatile private var provider = "NONE"
     @Volatile private var registeredAtMs = -1L
     @Volatile private var preferPlatformUntilMs = 0L
+    @Volatile private var preferNetworkUntilMs = 0L
     fun isGpsRegistered(): Boolean = promoted && (listener != null || fusedCallback != null)
     fun providerName(): String = provider
     fun registeredAtMs(): Long = registeredAtMs
     fun preferPlatformProvider(durationMs: Long = 3_600_000L) {
-        preferPlatformUntilMs = System.currentTimeMillis() + durationMs
+        preferPlatformUntilMs = SystemClock.elapsedRealtime() + durationMs
+        preferNetworkUntilMs = 0L
+    }
+    fun preferNetworkProvider(durationMs: Long = 180_000L) {
+        preferNetworkUntilMs = SystemClock.elapsedRealtime() + durationMs
+        preferPlatformUntilMs = 0L
+    }
+    fun fallbackTrialExpired(): Boolean = provider != "FUSED_GMS" &&
+        maxOf(preferPlatformUntilMs, preferNetworkUntilMs) in 1L until SystemClock.elapsedRealtime()
+    fun clearFallbackPreference() {
+        preferPlatformUntilMs = 0L
+        preferNetworkUntilMs = 0L
     }
     @Volatile private var listenerGeneration = 0L
     private var diagnostics: DiagnosticRecorder? = null
@@ -115,9 +128,13 @@ class GeopsLocationService : Service() {
                 PackageManager.PERMISSION_GRANTED) return false
             val generation = listenerGeneration + 1
             listenerGeneration = generation
-            if ((System.currentTimeMillis() < preferPlatformUntilMs ||
-                    !registerFused(intervalSeconds, generation, onFix)) &&
-                !registerGps(intervalSeconds, generation, onFix)) return false
+            val now = SystemClock.elapsedRealtime()
+            val registered =
+                (now < preferNetworkUntilMs && registerNetwork(intervalSeconds, generation, onFix)) ||
+                (now < preferPlatformUntilMs && registerGps(intervalSeconds, generation, onFix)) ||
+                registerFused(intervalSeconds, generation, onFix) ||
+                registerGps(intervalSeconds, generation, onFix)
+            if (!registered) return false
             val active = Notification.Builder(this@GeopsLocationService, "geops-tracking")
                 .setContentTitle("GEOPS: ubicación laboral activa")
                 .setContentText("Seguimiento durante horario autorizado")
@@ -187,6 +204,26 @@ class GeopsLocationService : Service() {
                 0f, next, Looper.getMainLooper())
             provider = "GPS_PLATFORM"
             observe(DiagnosticKind.PROVIDER_GPS)
+            true
+        } catch (_: SecurityException) { listener = null; listenerGeneration++; false }
+          catch (_: IllegalArgumentException) { listener = null; listenerGeneration++; false }
+    }
+    private fun registerNetwork(intervalSeconds: Int, generation: Long,
+                                onFix: (Location, Long) -> Unit): Boolean {
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED)
+            return false
+        val location = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        if (!location.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) return false
+        val next = LocationListener { fix ->
+            if (provider == "NETWORK_PLATFORM" && isCurrentListener(generation)) onFix(fix, generation)
+        }
+        return try {
+            listener = next
+            location.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, intervalSeconds * 1000L,
+                0f, next, Looper.getMainLooper())
+            provider = "NETWORK_PLATFORM"
+            observe(DiagnosticKind.PROVIDER_NETWORK)
             true
         } catch (_: SecurityException) { listener = null; listenerGeneration++; false }
           catch (_: IllegalArgumentException) { listener = null; listenerGeneration++; false }
