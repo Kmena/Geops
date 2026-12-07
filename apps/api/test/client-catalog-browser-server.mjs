@@ -140,12 +140,13 @@ const app = createApp({
 if (process.env.GEOPS_W6_R4_RUN === 'visual') {
   app.addHook('onError', (request, _reply, error, done) => {
     if (!(error.statusCode < 500) && !error.validation) {
+      const cause = error.cause instanceof Error ? error.cause : error;
       process.stderr.write(
         `${JSON.stringify({
           id: request.id,
           route: request.routeOptions.url,
-          cause: error.cause instanceof Error ? kindOf(error.cause) : kindOf(error),
-          frames: error.stack
+          cause: kindOf(cause),
+          frames: (process.env.GEOPS_W6_R5_RUN ? cause : error).stack
             ?.split('\n')
             .slice(1, 8)
             .map((line) => line.trim().replaceAll('\\', '/')),

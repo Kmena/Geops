@@ -87,3 +87,12 @@ W5 aporta nueva evidencia a W3 y W4, pero sus criterios de medición integral y 
 | R4-G/H/I/J · Capacidad, ráfagas y worker | [Informe de capacidad y decisiones de promoción](w6-r4-lab-report.md). La calibración física conserva el estado `PENDING_FIELD`. |
 | R4-K · Validación visual | [API real, Chromium y registros de carga por ráfaga](../../output/playwright/spec06-w6-r4/results.json). |
 | R4-L · Estabilidad, recuperación y rollback | [Evidencia del ciclo de imágenes](w6-r4-lab-report.md#rollback-de-imagen-y-recuperación). [Regresiones que conservan los contratos](w6-r4-lab-report.md#regresiones). |
+
+## Trazabilidad W6-R5
+
+| Criterio con el worker apagado | Evidencia |
+| --- | --- |
+| Lecturas del mapa y vista previa | [Ráfagas, causas HTTP y Chromium](w6-r5-lab-report.md#mapa-en-chromium-y-regresiones-de-api). |
+| ACK p95 ≤ 2 s con 25 dispositivos | [Matriz nominal escalonada y simultánea](w6-r5-lab-report.md#matriz-nominal-con-el-worker-apagado) y [prueba continua](w6-r5-lab-report.md#estabilidad-continua-con-el-worker-apagado). |
+| Posiciones, fechas de captura y recibos durables | [Conciliación de ACK y recuperación](w6-r5-lab-report.md#correcciones-e-integridad). |
+| Compatibilidad y reversión | [Reversión de imagen local](w6-r5-lab-report.md#reversión-local-con-el-worker-apagado). |

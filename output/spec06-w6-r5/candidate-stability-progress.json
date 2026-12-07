@@ -1,0 +1,10 @@
+{
+  "started_at": "2026-12-06T21:33:47.545Z",
+  "observed_seconds": 7201.557141599999,
+  "planned_seconds": 7200,
+  "offered": 3000,
+  "acknowledged": 3000,
+  "ack_p95_ms": 5058.532999999996,
+  "http_failures": 26,
+  "map_failures": 4
+}

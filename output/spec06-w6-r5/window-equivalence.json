@@ -1,0 +1,45 @@
+{
+  "method": "Equal UTC windows including DST gap, overlap, exceptions and overnight policies",
+  "checks": [
+    {
+      "time_zone": "UTC",
+      "date": "2026-12-05",
+      "windows": 3
+    },
+    {
+      "time_zone": "America/Guatemala",
+      "date": "2026-12-05",
+      "windows": 3
+    },
+    {
+      "time_zone": "America/New_York",
+      "date": "2026-03-08",
+      "windows": 3
+    },
+    {
+      "time_zone": "America/New_York",
+      "date": "2026-11-01",
+      "windows": 3
+    },
+    {
+      "time_zone": "Europe/Berlin",
+      "date": "2026-10-25",
+      "windows": 3
+    },
+    {
+      "time_zone": "Pacific/Chatham",
+      "date": "2026-04-05",
+      "windows": 3
+    },
+    {
+      "time_zone": "UTC",
+      "date": "2026-12-05",
+      "windows": 3
+    },
+    {
+      "time_zone": "UTC",
+      "date": "2026-12-05",
+      "windows": 2
+    }
+  ]
+}

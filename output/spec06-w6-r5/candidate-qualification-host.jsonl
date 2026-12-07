@@ -1,0 +1,15 @@
+{"available_memory_mib":3792,"average_physical_write_ms":null,"cpu_percent":87,"paging_input_per_s":214,"utc":"2026-12-06T20:34:11.5345942Z","physical_disk_queue":0}
+{"available_memory_mib":3721,"average_physical_write_ms":16.298065352697094,"cpu_percent":27,"paging_input_per_s":240,"utc":"2026-12-06T20:34:22.3165195Z","physical_disk_queue":0}
+{"available_memory_mib":3662,"average_physical_write_ms":0.7224164160401002,"cpu_percent":55,"paging_input_per_s":15,"utc":"2026-12-06T20:34:32.9420413Z","physical_disk_queue":1}
+{"available_memory_mib":3687,"average_physical_write_ms":2.9111742774566474,"cpu_percent":52,"paging_input_per_s":0,"utc":"2026-12-06T20:34:43.5655998Z","physical_disk_queue":1}
+{"available_memory_mib":3532,"average_physical_write_ms":1.8056878125,"cpu_percent":18,"paging_input_per_s":27,"utc":"2026-12-06T20:34:54.1405248Z","physical_disk_queue":1}
+{"available_memory_mib":3258,"average_physical_write_ms":35.99260030395137,"cpu_percent":53,"paging_input_per_s":47,"utc":"2026-12-06T20:35:04.7566128Z","physical_disk_queue":1}
+{"available_memory_mib":3291,"average_physical_write_ms":4.490269943820225,"cpu_percent":49,"paging_input_per_s":0,"utc":"2026-12-06T20:35:15.3670465Z","physical_disk_queue":1}
+{"available_memory_mib":3297,"average_physical_write_ms":7.493302407002187,"cpu_percent":22,"paging_input_per_s":114,"utc":"2026-12-06T20:35:25.9900081Z","physical_disk_queue":2}
+{"available_memory_mib":3281,"average_physical_write_ms":3.5273101639344264,"cpu_percent":69,"paging_input_per_s":0,"utc":"2026-12-06T20:35:36.6231864Z","physical_disk_queue":1}
+{"available_memory_mib":3302,"average_physical_write_ms":15.118226923076922,"cpu_percent":30,"paging_input_per_s":0,"utc":"2026-12-06T20:35:47.2308807Z","physical_disk_queue":1}
+{"available_memory_mib":3141,"average_physical_write_ms":16.784609476309225,"cpu_percent":67,"paging_input_per_s":0,"utc":"2026-12-06T20:35:57.8622698Z","physical_disk_queue":1}
+{"available_memory_mib":3211,"average_physical_write_ms":6.182435640138408,"cpu_percent":33,"paging_input_per_s":27,"utc":"2026-12-06T20:36:08.4583971Z","physical_disk_queue":1}
+{"available_memory_mib":3264,"average_physical_write_ms":6.149812093023256,"cpu_percent":36,"paging_input_per_s":15,"utc":"2026-12-06T20:36:19.0563033Z","physical_disk_queue":2}
+{"available_memory_mib":3237,"average_physical_write_ms":9.318317209302325,"cpu_percent":32,"paging_input_per_s":0,"utc":"2026-12-06T20:36:29.6346461Z","physical_disk_queue":0}
+{"available_memory_mib":3386,"average_physical_write_ms":null,"cpu_percent":49,"paging_input_per_s":63,"utc":"2026-12-06T20:36:40.2252735Z","physical_disk_queue":0}

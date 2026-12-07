@@ -1,0 +1,14 @@
+{
+  "result": "FAIL",
+  "failure": "page.waitForRequest: Timeout 30000ms exceeded while waiting for event \"request\"",
+  "startedAt": "2026-12-06T21:30:20.428Z",
+  "finishedAt": "2026-12-06T21:31:03.682Z",
+  "serverErrors": [
+    {
+      "route": "/v1/admin/devices/0ba4ee75-fd34-412a-88d1-91d66432fa91/locations/preview",
+      "id": "cc9dbe8c-9153-4f48-8afa-7d948478d6aa",
+      "status": 503,
+      "at": "2026-12-06T21:30:38.803Z"
+    }
+  ]
+}

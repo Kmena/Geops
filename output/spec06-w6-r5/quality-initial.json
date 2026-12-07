@@ -1,0 +1,32 @@
+[
+  {
+    "script": "lint",
+    "exit": 0,
+    "log": "lint.log"
+  },
+  {
+    "script": "typecheck",
+    "exit": 0,
+    "log": "typecheck.log"
+  },
+  {
+    "script": "test",
+    "exit": 1,
+    "log": "test-initial.log"
+  },
+  {
+    "script": "contracts:check",
+    "exit": 0,
+    "log": "contracts-check.log"
+  },
+  {
+    "script": "security:scan",
+    "exit": 0,
+    "log": "security-scan.log"
+  },
+  {
+    "script": "build",
+    "exit": 0,
+    "log": "build.log"
+  }
+]

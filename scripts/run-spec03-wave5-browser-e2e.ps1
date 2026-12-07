@@ -2,7 +2,8 @@
 # Everything runs on loopback and uses a temporary, synthetic database inside a volume-free container.
 param([switch]$OnlyR1, [switch]$OnlyR2, [switch]$WithW5, [switch]$WithW6, [switch]$WithW6R1,
   [switch]$W6R3Evidence, [switch]$W6R4Evidence, [switch]$W6R4Functional,
-  [switch]$W6R4CoalesceAuth)
+  [switch]$W6R4CoalesceAuth, [switch]$W6R5Evidence, [switch]$W6R5Settled)
+$W6R4Evidence = $W6R4Evidence -or $W6R5Evidence
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec03-e2e-$PID"
@@ -26,10 +27,10 @@ $containerStarted = $false
 $browserStarted = $false
 $cliLocationPushed = $false
 $loadProcess = $null
-$r4RelativeEvidence = if ($W6R4Functional) { 'output/playwright/spec06-w6-r4/functional' } elseif ($W6R4CoalesceAuth) { 'output/playwright/spec06-w6-r4/coalesced-auth' } else { 'output/playwright/spec06-w6-r4' }
+$r4RelativeEvidence = if ($W6R5Settled) { 'output/playwright/spec06-w6-r5/settled' } elseif ($W6R5Evidence) { 'output/playwright/spec06-w6-r5' } elseif ($W6R4Functional) { 'output/playwright/spec06-w6-r4/functional' } elseif ($W6R4CoalesceAuth) { 'output/playwright/spec06-w6-r4/coalesced-auth' } else { 'output/playwright/spec06-w6-r4' }
 $r4Evidence = Join-Path $root $r4RelativeEvidence
 $r4Environment = @{}
-foreach ($name in @('GEOPS_W6_R4_RUN','GEOPS_W6_R4_VISUAL_DIR','GEOPS_W6_R4_COALESCE_AUTH','GEOPS_W6_R2','GEOPS_COMMERCIAL_AUTO_EVALUATION')) {
+foreach ($name in @('GEOPS_W6_R4_RUN','GEOPS_W6_R5_RUN','GEOPS_W6_R5_VISUAL_SETTLED','GEOPS_W6_R4_VISUAL_DIR','GEOPS_W6_R4_COALESCE_AUTH','GEOPS_W6_R2','GEOPS_COMMERCIAL_AUTO_EVALUATION')) {
   $r4Environment[$name] = [Environment]::GetEnvironmentVariable($name,'Process')
 }
 
@@ -78,6 +79,8 @@ try {
   if ($W6R4Evidence -and ($W6R3Evidence -or (-not $WithW6R1 -and -not ($OnlyR2 -and $W6R4Functional)))) { throw 'Choose an R4 visual scenario.' }
   if ($W6R4Functional -and -not $W6R4Evidence) { throw 'W6R4Functional requires W6R4Evidence.' }
   if ($W6R4CoalesceAuth -and (-not $W6R4Evidence -or $W6R4Functional)) { throw 'W6R4CoalesceAuth requires the R4 workload.' }
+  if ($W6R5Evidence -and (-not $WithW6R1 -or $W6R4Functional -or $W6R4CoalesceAuth)) { throw 'Choose a single R5 visual workload.' }
+  if ($W6R5Settled -and -not $W6R5Evidence) { throw 'W6R5Settled requires W6R5Evidence.' }
   foreach ($port in @(3500, 3501)) { Assert-PortFree $port }
   & docker image inspect 'postgis/postgis:18-3.6' *> $null
   if ($LASTEXITCODE -ne 0) { throw 'The PostGIS image is not cached locally.' }
@@ -136,6 +139,10 @@ try {
   $node = (Get-Command node).Source
   if ($W6R4Evidence) {
     $env:GEOPS_W6_R4_RUN = 'visual'
+    if ($W6R5Evidence) {
+      $env:GEOPS_W6_R5_RUN = 'visual'
+      $env:GEOPS_W6_R5_VISUAL_SETTLED = if ($W6R5Settled) { '1' } else { '0' }
+    }
     $env:GEOPS_W6_R4_VISUAL_DIR = $cliDirectory
     $env:GEOPS_W6_R4_COALESCE_AUTH = if ($W6R4CoalesceAuth) { '1' } else { '0' }
     $env:GEOPS_W6_R2 = '1'
@@ -253,7 +260,7 @@ async (page) => {
           Start-Sleep -Milliseconds 250
         }
         if (-not (Test-Path -LiteralPath $readyPath)) { throw 'Chromium GPS workload seed timed out.' }
-        Write-Output "W6-R4 synchronized GPS burst scheduled at $(Get-Content -LiteralPath $readyPath)"
+        Write-Output "Synchronized GPS burst scheduled at $(Get-Content -LiteralPath $readyPath)"
       }
       $output = & npx --offline --yes --package '@playwright/cli@0.1.22' playwright-cli "-s=$browser" --raw run-code --filename $runFile
       if ($LASTEXITCODE -ne 0) { throw "W6-R1 browser scenario failed: $output" }

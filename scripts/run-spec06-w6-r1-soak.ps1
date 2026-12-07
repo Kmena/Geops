@@ -50,14 +50,50 @@ public sealed class GeopsSoakPowerRequest : IDisposable {
 
 $began = Get-Date
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-if ($env:GEOPS_W6_R4_RUN -and $env:GEOPS_W6_R4_RUN -notmatch '^[a-z0-9-]{1,64}$') { throw 'Invalid R4 run label.' }
-$evidence = Join-Path $root $(if ($env:GEOPS_W6_R4_RUN) { 'output/spec06-w6-r4' } elseif ($CapacityRevision) { 'output/spec06-w6-r3' } elseif ($CapacityPlan) { 'output/spec06-w6-r2' } else { 'output/spec06-w6-r1' })
+$labRun = if ($env:GEOPS_W6_R5_RUN) { $env:GEOPS_W6_R5_RUN } else { $env:GEOPS_W6_R4_RUN }
+if ($labRun -and $labRun -notmatch '^[a-z0-9-]{1,64}$') { throw 'Invalid lab run label.' }
+$evidence = Join-Path $root $(if ($env:GEOPS_W6_R5_RUN) { 'output/spec06-w6-r5' } elseif ($labRun) { 'output/spec06-w6-r4' } elseif ($CapacityRevision) { 'output/spec06-w6-r3' } elseif ($CapacityPlan) { 'output/spec06-w6-r2' } else { 'output/spec06-w6-r1' })
 New-Item -ItemType Directory -Force -Path $evidence | Out-Null
 $scheme = (powercfg /getactivescheme | Out-String).Trim()
 $power = [GeopsSoakPowerRequest]::new()
+$hostSampler = $null
 $runCompleted = $false
 try {
   Write-Output "Temporary Windows system sleep request acquired for isolated capacity validation (PID $PID)."
+  if ($env:GEOPS_W6_R5_RUN) {
+    $hostTrace = Join-Path $evidence "$labRun-host.jsonl"
+    [IO.File]::WriteAllText($hostTrace, '')
+    $hostSampler = Start-ThreadJob -ArgumentList $hostTrace -ScriptBlock {
+      param($tracePath)
+      $prior = $null
+      while ($true) {
+        try {
+          $cpu = Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction Stop
+          $memory = Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory -ErrorAction Stop
+          $disk = Get-CimInstance Win32_PerfRawData_PerfDisk_PhysicalDisk -Filter "Name='_Total'" -ErrorAction Stop
+          $averageWrite = $null
+          if ($prior -and $disk.AvgDiskSecPerWrite_Base -gt $prior.AvgDiskSecPerWrite_Base -and
+              $disk.AvgDiskSecPerWrite -ge $prior.AvgDiskSecPerWrite -and $disk.Frequency_PerfTime -gt 0) {
+            $averageWrite = 1000.0 * ($disk.AvgDiskSecPerWrite - $prior.AvgDiskSecPerWrite) /
+              $disk.Frequency_PerfTime / ($disk.AvgDiskSecPerWrite_Base - $prior.AvgDiskSecPerWrite_Base)
+          }
+          $sample = @{
+            utc = [DateTime]::UtcNow.ToString('o')
+            cpu_percent = $cpu.PercentProcessorTime
+            available_memory_mib = $memory.AvailableMBytes
+            paging_input_per_s = $memory.PagesInputPersec
+            physical_disk_queue = $disk.CurrentDiskQueueLength
+            average_physical_write_ms = $averageWrite
+          }
+          $prior = $disk
+        } catch {
+          $sample = @{ utc = [DateTime]::UtcNow.ToString('o'); error = $_.Exception.GetType().Name }
+        }
+        [IO.File]::AppendAllText($tracePath, (ConvertTo-Json -Compress $sample) + "`n")
+        Start-Sleep -Seconds 10
+      }
+    }
+  }
   if ($CapacityPlan) {
     $capacityArgs = @{ CapacityPlan = $CapacityPlan; CapacityCases = $CapacityCases }
     if ($CapacityRevision) { $capacityArgs.CapacityRevision = $CapacityRevision }
@@ -67,6 +103,10 @@ try {
   }
   $runCompleted = $true
 } finally {
+  if ($hostSampler) {
+    Stop-Job -Job $hostSampler
+    Remove-Job -Job $hostSampler
+  }
   $power.Dispose()
   $filter = @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = @(42,506); StartTime = $began }
   $powerEvents = @(Get-WinEvent -FilterHashtable $filter -ErrorAction SilentlyContinue |
@@ -79,6 +119,6 @@ try {
     active_power_scheme_unchanged = $unchanged
     kernel_sleep_events = $powerEvents
     runner_completed = $runCompleted
-  } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence $(if ($env:GEOPS_W6_R4_RUN) { "$env:GEOPS_W6_R4_RUN-windows.json" } elseif ($CapacityRevision) { "$CapacityRevision-windows.json" } elseif ($CapacityPlan) { "$CapacityPlan-windows.json" } else { 'soak-windows.json' }))
+  } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence $(if ($labRun) { "$labRun-windows.json" } elseif ($CapacityRevision) { "$CapacityRevision-windows.json" } elseif ($CapacityPlan) { "$CapacityPlan-windows.json" } else { 'soak-windows.json' }))
 }
 if ($powerEvents.Count) { throw 'Windows reported a sleep or standby event during the soak.' }

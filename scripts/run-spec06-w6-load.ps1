@@ -1,7 +1,7 @@
 # Run the signed GPS comparison, or the timed mixed soak, in isolated PostGIS.
 param([ValidateRange(1,10)][int]$Rounds = 2, [ValidateRange(0,14400)][int]$SoakSeconds = 0,
   [ValidatePattern('^(1|10|25|50|100)(,(1|10|25|50|100))*$')][string]$Targets = '1,10,25,50,100',
-  [switch]$Resilience, [switch]$Tuned, [switch]$R1, [switch]$Mixed, [switch]$R4Regressions,
+  [switch]$Resilience, [switch]$Tuned, [switch]$R1, [switch]$Mixed, [switch]$R4Regressions, [switch]$R5Regressions,
   [ValidateSet('all','smoke','nominal','growth-stress','reconnection','remaining','recheck','continuous')][string]$CapacityPlan,
   [string]$CapacityCases,
   [ValidateSet('baseline','candidate','candidate-admission','candidate-smoke','candidate-soak','candidate-scale')][string]$CapacityRevision,
@@ -12,7 +12,7 @@ if (($CapacityPlan -eq 'recheck') -ne [bool]$CapacityCases) {
   throw 'CapacityCases is required for recheck and applies only to that plan.'
 }
 if ($CapacityRevision -and -not $CapacityPlan) { throw 'CapacityRevision requires CapacityPlan.' }
-if ($R4Regressions -and ($CapacityPlan -or $Resilience -or $SoakSeconds)) { throw 'Select the R4 regression run alone.' }
+if (($R4Regressions -or $R5Regressions) -and ($CapacityPlan -or $Resilience -or $SoakSeconds -or ($R4Regressions -and $R5Regressions))) { throw 'Select one regression run alone.' }
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec06-w6-load-$PID"
 $db = "geops_verify_$(Get-Date -Format 'yyyyMMddHHmmss')"
@@ -37,7 +37,7 @@ try {
   $lifecycle = @()
   if (-not $Resilience) { $lifecycle += '--rm' }
   $postgresTelemetry = @()
-  if ($env:GEOPS_W6_R4_RUN) {
+  if ($env:GEOPS_W6_R4_RUN -or $env:GEOPS_W6_R5_RUN) {
     $postgresTelemetry = @('-c','track_io_timing=on','-c','track_wal_io_timing=on')
   }
   docker run @lifecycle --name $container --cpus 1 --memory 1g -e POSTGRES_PASSWORD=synthetic-only -e PGCTLTIMEOUT=300 -p '127.0.0.1::5432' -d 'postgis/postgis:18-3.6' @postgresTelemetry | Out-Null
@@ -72,7 +72,20 @@ try {
   Remove-Item Env:GEOPS_W6_R2_ROLE -ErrorAction SilentlyContinue
   node --import tsx apps/api/test/client-catalog.integration.mjs
   node --import tsx apps/api/test/spec06-r2-extra-visits.integration.mjs
-  if ($R4Regressions) {
+  if ($R5Regressions) {
+    $outputFolder = 'output/spec06-w6-r5'
+    New-Item -ItemType Directory -Force -Path $outputFolder | Out-Null
+    $results = foreach ($test in 'gps-policy','gps-mixed','gps-operations','gps-events') {
+      $PSNativeCommandUseErrorActionPreference = $false
+      $output = & node --import tsx "apps/api/test/$test.integration.mjs" 2>&1
+      $exit = $LASTEXITCODE
+      $PSNativeCommandUseErrorActionPreference = $true
+      $output | Out-Host
+      @{ test=$test; exit=$exit; summary=@($output | Select-Object -Last 10 | ForEach-Object { "$_" }) }
+    }
+    ConvertTo-Json -InputObject @($results) -Depth 4 | Set-Content -LiteralPath "$outputFolder/postgis-regressions.json"
+    if (@($results | Where-Object exit -NE 0).Count) { throw 'One or more W6-R5 PostGIS regressions failed.' }
+  } elseif ($R4Regressions) {
     # The R2 commercial fixture grants permissions and creates routes. Use a second
     # disposable database for SPEC-03 suites that assert the state before those grants.
     $commercialUrl = $env:DATABASE_URL

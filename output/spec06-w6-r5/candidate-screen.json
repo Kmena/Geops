@@ -1,0 +1,5052 @@
+{
+  "mode": "recheck",
+  "run": "candidate-screen",
+  "capture_s": 60,
+  "sync_s": 300,
+  "worker": {
+    "scanLimit": 100,
+    "jobLimit": 1,
+    "debounce_s": 60,
+    "tick_s": 5
+  },
+  "transport": "Signed v3 API (v2 fallback in smoke), synthetic captures, 300 s regular cadence. Tagged jitter phases offer one burst of 600 s batches.",
+  "started_utc": "2026-12-06T20:30:31.678Z",
+  "phases": [
+    {
+      "scenario": "audit",
+      "count": 25,
+      "supervisors": 3,
+      "sites": 650,
+      "seconds": 24,
+      "mode": "synchronized",
+      "active": false,
+      "movement": "stationary",
+      "phase_started_utc": "2026-12-06T20:30:37.943Z",
+      "wall_monotonic_delta_s": 0.00013259999999718275,
+      "largest_resource_gap_s": 16.881424199999998,
+      "offered_batches": 25,
+      "offered_positions": 125,
+      "accepted": 125,
+      "persisted": 125,
+      "durable_without_ack": 0,
+      "unpersisted_offered": 0,
+      "persist_backlog": 125,
+      "errors": [
+        "gps_500",
+        "gps_500",
+        "gps_500",
+        "gps_500",
+        "gps_500",
+        "gps_500",
+        "gps_500",
+        "gps_500",
+        "gps_500",
+        "gps_500",
+        "preview_503"
+      ],
+      "delivery_integrity": true,
+      "effective_retries": 10,
+      "replay_retries": 0,
+      "intentional_receipt_replays": 1,
+      "duplicates_reported_on_repacked_batch": 0,
+      "during_window_positions_per_s": 5.208333333333333,
+      "requests_per_s": 1.0416666666666667,
+      "ack_ms": {
+        "n": 25,
+        "p50": 6829.382,
+        "p95": 7588.587599999999,
+        "p99": null,
+        "max": 7597.276900000001
+      },
+      "all_attempts_ms": {
+        "n": 36,
+        "p50": 4431.5206,
+        "p95": 7588.587599999999,
+        "p99": null,
+        "max": 7597.276900000001
+      },
+      "first_attempt_ms": {
+        "n": 26,
+        "p50": 6682.581,
+        "p95": 7588.587599999999,
+        "p99": null,
+        "max": 7597.276900000001
+      },
+      "failed_attempt_ms": {
+        "n": 10,
+        "p50": 4297.9490000000005,
+        "p95": null,
+        "p99": null,
+        "max": 4871.0664000000015
+      },
+      "undelivered_batches": 0,
+      "reconnect_ack_ms": null,
+      "control_ack_ms": {
+        "n": 25,
+        "p50": 6829.382,
+        "p95": 7588.587599999999,
+        "p99": null,
+        "max": 7597.276900000001
+      },
+      "generator_queue_ms": {
+        "n": 25,
+        "p50": 61.59619999999995,
+        "p95": 91.64279999999962,
+        "p99": null,
+        "max": 93.82010000000082
+      },
+      "offered_to_complete_ms": {
+        "n": 25,
+        "p50": 7665.249100000001,
+        "p95": 10878.484499999999,
+        "p99": null,
+        "max": 12907.849900000001
+      },
+      "api_ms": {
+        "n": 51,
+        "p50": 4359.388800000001,
+        "p95": 7522.030100000001,
+        "p99": null,
+        "max": 10137.3734
+      },
+      "pool_ms": {
+        "n": 51,
+        "p50": 3700.5503,
+        "p95": 5658.497599999999,
+        "p99": null,
+        "max": 8701.7719
+      },
+      "sql_ms": {
+        "n": 51,
+        "p50": 1236.4815000000017,
+        "p95": 2667.647799999999,
+        "p99": null,
+        "max": 2692.069499999998
+      },
+      "commit_ms": {
+        "n": 51,
+        "p50": 195.73430000000008,
+        "p95": 452.00890000000254,
+        "p99": null,
+        "max": 456.8543000000009
+      },
+      "cartography_ms": {
+        "catalog": {
+          "n": 6,
+          "p50": 2423.541299999999,
+          "p95": null,
+          "p99": null,
+          "max": 4582.6973
+        },
+        "preview": {
+          "n": 3,
+          "p50": 10020.917899999999,
+          "p95": null,
+          "p99": null,
+          "max": 10199.6508
+        },
+        "commercial": {
+          "n": 3,
+          "p50": 2269.8158999999996,
+          "p95": null,
+          "p99": null,
+          "max": 2438.3315999999995
+        },
+        "compliance": {
+          "n": 3,
+          "p50": 2637.7097000000012,
+          "p95": null,
+          "p99": null,
+          "max": 2638.5056999999997
+        }
+      },
+      "api_cpu_cores": 0.07235267470053111,
+      "worker_cpu_cores": null,
+      "recovery_s": null,
+      "outage_expected_positions": null,
+      "outage_positions_committed": null,
+      "control_position_count": null,
+      "drained": false,
+      "drain_s": 0,
+      "commercial": [],
+      "workerTicks": [],
+      "resources": [
+        {
+          "seconds": 2.4846900000000005,
+          "api": {
+            "cpu": {
+              "user": 1968000,
+              "system": 703000
+            },
+            "rss_mib": 81.265625,
+            "pool_waiting": 0,
+            "pool_connections": 1,
+            "pool_active": 0
+          },
+          "postgres": {
+            "cpu": "2.36%",
+            "memory": "116.1MiB / 1GiB",
+            "io": "0B / 0B"
+          },
+          "worker": null,
+          "database_connections": 5,
+          "active_connections": 3,
+          "oldest_transaction_s": 0.113589,
+          "oldest_active_query_s": 0.112717,
+          "oldest_lock_wait_s": 0,
+          "waiting_on_lock": 0,
+          "postgres_counters": {
+            "blks_read": 140,
+            "blks_hit": 325035,
+            "tup_inserted": 29390,
+            "tup_updated": 1024,
+            "tup_deleted": 187,
+            "wal_bytes": 98130184,
+            "wal_write_ms": 86.039,
+            "wal_sync_ms": 48231.46400000001,
+            "relation_write_ms": 37.283,
+            "relation_sync_ms": 15289.521,
+            "wal_sync_operations": 272
+          },
+          "active_pg_waits": [
+            {
+              "wait_event": "WalSync",
+              "connections": 1,
+              "wait_event_type": "IO"
+            },
+            {
+              "wait_event": "WALWrite",
+              "connections": 1,
+              "wait_event_type": "LWLock"
+            }
+          ],
+          "queue": []
+        },
+        {
+          "seconds": 19.3661142,
+          "api": {
+            "cpu": {
+              "user": 3390000,
+              "system": 921000
+            },
+            "rss_mib": 86.421875,
+            "pool_waiting": 0,
+            "pool_connections": 5,
+            "pool_active": 0
+          },
+          "postgres": {
+            "cpu": "11.64%",
+            "memory": "126MiB / 1GiB",
+            "io": "0B / 0B"
+          },
+          "worker": null,
+          "database_connections": 6,
+          "active_connections": 1,
+          "oldest_transaction_s": 0.14135,
+          "oldest_active_query_s": 0.14135,
+          "oldest_lock_wait_s": 0,
+          "waiting_on_lock": 0,
+          "postgres_counters": {
+            "blks_read": 149,
+            "blks_hit": 401829,
+            "tup_inserted": 30955,
+            "tup_updated": 1676,
+            "tup_deleted": 187,
+            "wal_bytes": 101105568,
+            "wal_write_ms": 109.35900000000001,
+            "wal_sync_ms": 59352.585,
+            "relation_write_ms": 38.724000000000004,
+            "relation_sync_ms": 15289.521,
+            "wal_sync_operations": 328
+          },
+          "active_pg_waits": [
+            {
+              "wait_event": "WalSync",
+              "connections": 1,
+              "wait_event_type": "IO"
+            }
+          ],
+          "queue": []
+        },
+        {
+          "seconds": 25.5937182,
+          "api": {
+            "cpu": {
+              "user": 3406000,
+              "system": 937000
+            },
+            "rss_mib": 86.63671875,
+            "pool_waiting": 0,
+            "pool_connections": 0,
+            "pool_active": 0
+          },
+          "postgres": {
+            "cpu": "0.01%",
+            "memory": "94.97MiB / 1GiB",
+            "io": "0B / 0B"
+          },
+          "worker": null,
+          "database_connections": 0,
+          "active_connections": 0,
+          "oldest_transaction_s": 0,
+          "oldest_active_query_s": 0,
+          "oldest_lock_wait_s": 0,
+          "waiting_on_lock": 0,
+          "postgres_counters": {
+            "blks_read": 149,
+            "blks_hit": 416266,
+            "tup_inserted": 31145,
+            "tup_updated": 1874,
+            "tup_deleted": 204,
+            "wal_bytes": 101424704,
+            "wal_write_ms": 110.659,
+            "wal_sync_ms": 63792.524000000005,
+            "relation_write_ms": 38.724000000000004,
+            "relation_sync_ms": 15289.521,
+            "wal_sync_operations": 355
+          },
+          "active_pg_waits": [],
+          "queue": []
+        }
+      ],
+      "requestSamples": [
+        {
+          "batch": "28c3f66d-cbd2-3b6a-89e8-50fd84bbfe12",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 38.27809999999954,
+          "ack_ms": 6502.662200000001,
+          "offered_to_complete_ms": 6543.6975999999995,
+          "completed_at_s": 6.5436976,
+          "replay_verified": null
+        },
+        {
+          "batch": "1a9ed8cc-ef4f-3ce8-b8a8-3de7bac543f0",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 44.46470000000045,
+          "ack_ms": 6682.581,
+          "offered_to_complete_ms": 6727.6101,
+          "completed_at_s": 6.7276101,
+          "replay_verified": null
+        },
+        {
+          "batch": "ee710eba-5444-3f47-945e-eb44ca3aa2ef",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 48.09439999999995,
+          "ack_ms": 6839.419900000001,
+          "offered_to_complete_ms": 6888.1438,
+          "completed_at_s": 6.8881438,
+          "replay_verified": null
+        },
+        {
+          "batch": "c49564d2-9b9d-3005-a1ab-4e3ce9b1ae14",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 59.562700000000405,
+          "ack_ms": 6829.382,
+          "offered_to_complete_ms": 6889.385,
+          "completed_at_s": 6.889385,
+          "replay_verified": null
+        },
+        {
+          "batch": "34d32b68-604c-308c-8d62-4369e4071cb5",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 50.96910000000025,
+          "ack_ms": 6838.9997,
+          "offered_to_complete_ms": 6890.6502,
+          "completed_at_s": 6.8906502,
+          "replay_verified": null
+        },
+        {
+          "batch": "f4970b3e-e3c2-38c0-85fc-daae3a52c611",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 57.742200000000594,
+          "ack_ms": 6833.836299999999,
+          "offered_to_complete_ms": 6891.9985,
+          "completed_at_s": 6.8919985,
+          "replay_verified": null
+        },
+        {
+          "batch": "635f2ddd-8fef-302c-b844-b34e1a96ace1",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 63.74699999999939,
+          "ack_ms": 7023.731400000001,
+          "offered_to_complete_ms": 7087.918299999999,
+          "completed_at_s": 7.087918299999999,
+          "replay_verified": null
+        },
+        {
+          "batch": "936cb05e-ed8b-350d-85da-52ac6302785b",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 80.27709999999934,
+          "ack_ms": 7207.345300000001,
+          "offered_to_complete_ms": 7288.254800000001,
+          "completed_at_s": 7.288254800000001,
+          "replay_verified": null
+        },
+        {
+          "batch": "d103220c-1ace-38b2-85fc-4a3848a8f69e",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 61.59619999999995,
+          "ack_ms": 7227.7101999999995,
+          "offered_to_complete_ms": 7289.817999999999,
+          "completed_at_s": 7.2898179999999995,
+          "replay_verified": null
+        },
+        {
+          "batch": "8f30077e-17f8-3e8e-9bc8-b9bc4a0081e3",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 54.64819999999963,
+          "ack_ms": 7235.811299999999,
+          "offered_to_complete_ms": 7291.2592,
+          "completed_at_s": 7.291259200000001,
+          "replay_verified": null
+        },
+        {
+          "batch": "e001fa3a-d10b-35c4-8d57-f1ad472fa180",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 72.9423999999999,
+          "ack_ms": 7218.6227,
+          "offered_to_complete_ms": 7292.3668,
+          "completed_at_s": 7.2923668,
+          "replay_verified": null
+        },
+        {
+          "batch": "d452452f-7d7a-31cc-b3b3-f3040abbd95e",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 65.61080000000038,
+          "ack_ms": 7399.98,
+          "offered_to_complete_ms": 7466.000599999999,
+          "completed_at_s": 7.466000599999999,
+          "replay_verified": null
+        },
+        {
+          "batch": "52e35de3-d767-3af9-bcff-5aaa28e98312",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 85.92430000000058,
+          "ack_ms": 7578.731400000001,
+          "offered_to_complete_ms": 7665.249100000001,
+          "completed_at_s": 7.6652491000000005,
+          "replay_verified": null
+        },
+        {
+          "batch": "c2f744b3-d790-3172-a90f-4d8d04f05b9c",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 76.6931999999997,
+          "ack_ms": 7588.587599999999,
+          "offered_to_complete_ms": 7665.934499999999,
+          "completed_at_s": 7.6659345,
+          "replay_verified": null
+        },
+        {
+          "batch": "c3ca7978-8e02-37ad-8b0a-b2645115a606",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 68.59020000000055,
+          "ack_ms": 7597.276900000001,
+          "offered_to_complete_ms": 7666.4668,
+          "completed_at_s": 7.6664668,
+          "replay_verified": null
+        },
+        {
+          "batch": "8f3d09b1-1605-334d-b595-7a2b0b242538",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 83.03449999999975,
+          "ack_ms": 3684.4383000000016,
+          "offered_to_complete_ms": 9742.279299999998,
+          "completed_at_s": 9.742279299999998,
+          "replay_verified": null
+        },
+        {
+          "batch": "efac3a63-280d-3f56-ad24-b721a36de672",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 93.82010000000082,
+          "ack_ms": 3901.066999999999,
+          "offered_to_complete_ms": 10297.445899999999,
+          "completed_at_s": 10.2974459,
+          "replay_verified": null
+        },
+        {
+          "batch": "bb094ca2-cb88-3380-afd8-6798e4b531e6",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 88.41660000000047,
+          "ack_ms": 4239.416299999999,
+          "offered_to_complete_ms": 10299.052,
+          "completed_at_s": 10.299052,
+          "replay_verified": null
+        },
+        {
+          "batch": "7c5d930e-8879-32f5-b8e5-6b2e324c5660",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 20.985000000000582,
+          "ack_ms": 3905.2298999999985,
+          "offered_to_complete_ms": 12907.849900000001,
+          "completed_at_s": 12.9078499,
+          "replay_verified": true
+        },
+        {
+          "batch": "80c67419-1791-3a66-a29e-c8c8760071ac",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 91.64279999999962,
+          "ack_ms": 4273.916799999999,
+          "offered_to_complete_ms": 10487.886600000002,
+          "completed_at_s": 10.487886600000001,
+          "replay_verified": null
+        },
+        {
+          "batch": "1f922c7b-a584-34a9-a9cb-d96eee96b03c",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 90.17499999999927,
+          "ack_ms": 4431.5206,
+          "offered_to_complete_ms": 10643.663799999998,
+          "completed_at_s": 10.643663799999999,
+          "replay_verified": null
+        },
+        {
+          "batch": "b6eb1da6-0f9f-3386-8d47-6dc29526c611",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 30.636399999999412,
+          "ack_ms": 3894.424499999999,
+          "offered_to_complete_ms": 10644.177500000002,
+          "completed_at_s": 10.644177500000001,
+          "replay_verified": null
+        },
+        {
+          "batch": "d146591b-9910-3ac7-aea0-d3422ada8a47",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 27.212799999999334,
+          "ack_ms": 4247.231900000001,
+          "offered_to_complete_ms": 10645.248899999999,
+          "completed_at_s": 10.645248899999999,
+          "replay_verified": null
+        },
+        {
+          "batch": "5077469a-db6c-3753-b5d3-c72554fae835",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 34.14019999999982,
+          "ack_ms": 3897.593499999999,
+          "offered_to_complete_ms": 10645.911100000001,
+          "completed_at_s": 10.645911100000001,
+          "replay_verified": null
+        },
+        {
+          "batch": "df804802-6c07-3de6-8bd7-3b4bd9f5e164",
+          "version": 3,
+          "positions": 5,
+          "repeated_events": 0,
+          "reconnect": false,
+          "generator_queue_ms": 41.10950000000048,
+          "ack_ms": 3962.876000000002,
+          "offered_to_complete_ms": 10878.484499999999,
+          "completed_at_s": 10.878484499999999,
+          "replay_verified": null
+        }
+      ],
+      "apiRequests": [
+        {
+          "started": 6379.5898,
+          "statements": 5,
+          "sql_ms": 81.0042999999987,
+          "sql": {
+            "geops_operating_tenant": {
+              "count": 2,
+              "total_ms": 8.358700000000681,
+              "max_ms": 5.228000000000975
+            },
+            "agent_device_link": {
+              "count": 1,
+              "total_ms": 3.894899999999325,
+              "max_ms": 3.894899999999325
+            },
+            "route_assignment": {
+              "count": 1,
+              "total_ms": 6.066399999999703,
+              "max_ms": 6.066399999999703
+            },
+            "commercial_extra_visit_current": {
+              "count": 1,
+              "total_ms": 62.684299999998984,
+              "max_ms": 62.684299999998984
+            }
+          },
+          "pg_pool_ms": 1726.2217,
+          "commit_ms": 0,
+          "auth_ms": 0,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.02540000000044529,
+          "batch": null,
+          "id": "19e9ae3c-2c43-40fa-86b9-b539d7d1e3a9",
+          "route": "/v1/admin/commercial-extra-visits",
+          "gps": false,
+          "serialize_at": 8497.6835,
+          "status": 200,
+          "api_ms": 2119.762200000001
+        },
+        {
+          "started": 6380.2681,
+          "statements": 2,
+          "sql_ms": 48.206599999999526,
+          "sql": {
+            "geops_operating_tenant": {
+              "count": 1,
+              "total_ms": 31.816399999999703,
+              "max_ms": 31.816399999999703
+            },
+            "client_site": {
+              "count": 1,
+              "total_ms": 16.390199999999822,
+              "max_ms": 16.390199999999822
+            }
+          },
+          "pg_pool_ms": 1806.0964000000004,
+          "commit_ms": 0,
+          "auth_ms": 0,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 1.5850999999984197,
+          "batch": null,
+          "id": "f8a9443c-2034-44e1-a275-a6aa9d174a53",
+          "route": "/v1/admin/catalog-map/sites",
+          "gps": false,
+          "serialize_at": 8548.4783,
+          "status": 200,
+          "api_ms": 2171.9790000000003
+        },
+        {
+          "started": 6373.816,
+          "statements": 5,
+          "sql_ms": 27.73449999999866,
+          "sql": {
+            "geops_operating_tenant": {
+              "count": 2,
+              "total_ms": 5.856699999998455,
+              "max_ms": 3.132499999999709
+            },
+            "agent_device_link": {
+              "count": 1,
+              "total_ms": 2.120999999999185,
+              "max_ms": 2.120999999999185
+            },
+            "route_assignment": {
+              "count": 1,
+              "total_ms": 1.8968000000004395,
+              "max_ms": 1.8968000000004395
+            },
+            "commercial_extra_visit_current": {
+              "count": 1,
+              "total_ms": 17.860000000000582,
+              "max_ms": 17.860000000000582
+            }
+          },
+          "pg_pool_ms": 1860.0277999999998,
+          "commit_ms": 0,
+          "auth_ms": 0,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.019500000000334694,
+          "batch": null,
+          "id": "7488e7cb-ab83-4b76-91d0-e506f6555c7f",
+          "route": "/v1/admin/commercial-extra-visits",
+          "gps": false,
+          "serialize_at": 8580.8913,
+          "status": 200,
+          "api_ms": 2207.9659
+        },
+        {
+          "started": 6375.3418,
+          "statements": 2,
+          "sql_ms": 73.40509999999995,
+          "sql": {
+            "geops_operating_tenant": {
+              "count": 1,
+              "total_ms": 3.3227999999999156,
+              "max_ms": 3.3227999999999156
+            },
+            "client_site": {
+              "count": 1,
+              "total_ms": 70.08230000000003,
+              "max_ms": 70.08230000000003
+            }
+          },
+          "pg_pool_ms": 1895.7401,
+          "commit_ms": 0,
+          "auth_ms": 0,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 1.1583000000009633,
+          "batch": null,
+          "id": "13913fcc-4a75-4b02-bd1d-1d307a952629",
+          "route": "/v1/admin/catalog-map/sites",
+          "gps": false,
+          "serialize_at": 8662.5536,
+          "status": 200,
+          "api_ms": 2289.7762000000002
+        },
+        {
+          "started": 6378.2798,
+          "statements": 2,
+          "sql_ms": 68.87209999999868,
+          "sql": {
+            "geops_operating_tenant": {
+              "count": 1,
+              "total_ms": 2.9002999999993335,
+              "max_ms": 2.9002999999993335
+            },
+            "client_site": {
+              "count": 1,
+              "total_ms": 65.97179999999935,
+              "max_ms": 65.97179999999935
+            }
+          },
+          "pg_pool_ms": 1969.1353999999992,
+          "commit_ms": 0,
+          "auth_ms": 0,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 1.5622000000003027,
+          "batch": null,
+          "id": "fe38c2b6-f36c-4976-9eb3-fb26812133de",
+          "route": "/v1/admin/catalog-map/sites",
+          "gps": false,
+          "serialize_at": 8734.9833,
+          "status": 200,
+          "api_ms": 2359.5262000000002
+        },
+        {
+          "started": 6377.0688,
+          "statements": 5,
+          "sql_ms": 160.66549999999916,
+          "sql": {
+            "geops_operating_tenant": {
+              "count": 2,
+              "total_ms": 5.244800000000396,
+              "max_ms": 3.4706999999998516
+            },
+            "agent_device_link": {
+              "count": 1,
+              "total_ms": 2.066999999999098,
+              "max_ms": 2.066999999999098
+            },
+            "route_assignment": {
+              "count": 1,
+              "total_ms": 7.73070000000007,
+              "max_ms": 7.73070000000007
+            },
+            "commercial_extra_visit_current": {
+              "count": 1,
+              "total_ms": 145.6229999999996,
+              "max_ms": 145.6229999999996
+            }
+          },
+          "pg_pool_ms": 1896.4261999999999,
+          "commit_ms": 0,
+          "auth_ms": 0,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.02629999999953725,
+          "batch": null,
+          "id": "1763504a-6b91-40f6-8546-1ff81b94f02b",
+          "route": "/v1/admin/commercial-extra-visits",
+          "gps": false,
+          "serialize_at": 8751.3128,
+          "status": 200,
+          "api_ms": 2375.242800000001
+        },
+        {
+          "started": 6379.9155,
+          "statements": 7,
+          "sql_ms": 352.60009999999784,
+          "sql": {
+            "geops_operating_tenant": {
+              "count": 1,
+              "total_ms": 5.032600000000457,
+              "max_ms": 5.032600000000457
+            },
+            "admin_permission": {
+              "count": 2,
+              "total_ms": 4.706699999998818,
+              "max_ms": 2.5234999999993306
+            },
+            "agent_device_link": {
+              "count": 1,
+              "total_ms": 14.399900000000343,
+              "max_ms": 14.399900000000343
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.5829999999987194,
+              "max_ms": 2.5829999999987194
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 84.3742000000002,
+              "max_ms": 84.3742000000002
+            },
+            "audit_event": {
+              "count": 1,
+              "total_ms": 241.5036999999993,
+              "max_ms": 241.5036999999993
+            }
+          },
+          "pg_pool_ms": 1727.5054,
+          "commit_ms": 0,
+          "auth_ms": 0,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.11820000000079744,
+          "batch": null,
+          "id": "65ad6feb-e55d-469e-b31a-303872733806",
+          "route": "/v1/admin/compliance",
+          "gps": false,
+          "serialize_at": 8774.5741,
+          "status": 200,
+          "api_ms": 2395.2221999999992
+        },
+        {
+          "started": 6374.6257,
+          "statements": 7,
+          "sql_ms": 367.03690000000097,
+          "sql": {
+            "geops_operating_tenant": {
+              "count": 1,
+              "total_ms": 3.1633999999994558,
+              "max_ms": 3.1633999999994558
+            },
+            "admin_permission": {
+              "count": 2,
+              "total_ms": 5.986000000000786,
+              "max_ms": 3.1103000000002794
+            },
+            "agent_device_link": {
+              "count": 1,
+              "total_ms": 7.029099999999744,
+              "max_ms": 7.029099999999744
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 1.4636000000009517,
+              "max_ms": 1.4636000000009517
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 4.809699999999793,
+              "max_ms": 4.809699999999793
+            },
+            "audit_event": {
+              "count": 1,
+              "total_ms": 344.58510000000024,
+              "max_ms": 344.58510000000024
+            }
+          },
+          "pg_pool_ms": 1888.0995999999996,
+          "commit_ms": 0,
+          "auth_ms": 0,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.18130000000019209,
+          "batch": null,
+          "id": "d3249676-3570-4bb0-bac8-658f27cefecb",
+          "route": "/v1/admin/compliance",
+          "gps": false,
+          "serialize_at": 8949.4125,
+          "status": 200,
+          "api_ms": 2575.456800000001
+        },
+        {
+          "started": 6377.6305,
+          "statements": 7,
+          "sql_ms": 358.59550000000127,
+          "sql": {
+            "geops_operating_tenant": {
+              "count": 1,
+              "total_ms": 2.8379000000004453,
+              "max_ms": 2.8379000000004453
+            },
+            "admin_permission": {
+              "count": 2,
+              "total_ms": 4.813699999998789,
+              "max_ms": 3.473599999999351
+            },
+            "agent_device_link": {
+              "count": 1,
+              "total_ms": 13.058800000000701,
+              "max_ms": 13.058800000000701
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 21.18790000000081,
+              "max_ms": 21.18790000000081
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 113.35100000000057,
+              "max_ms": 113.35100000000057
+            },
+            "audit_event": {
+              "count": 1,
+              "total_ms": 203.34619999999995,
+              "max_ms": 203.34619999999995
+            }
+          },
+          "pg_pool_ms": 1897.6236000000008,
+          "commit_ms": 0,
+          "auth_ms": 0,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.2014000000017404,
+          "batch": null,
+          "id": "aa634f47-691e-4d37-834a-76b31cac9bf4",
+          "route": "/v1/admin/compliance",
+          "gps": false,
+          "serialize_at": 8951.0153,
+          "status": 200,
+          "api_ms": 2574.1786999999995
+        },
+        {
+          "started": 6364.1645,
+          "statements": 2,
+          "sql_ms": 376.03839999999946,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 5.155499999999847,
+              "max_ms": 5.155499999999847
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 370.8828999999996,
+              "max_ms": 370.8828999999996
+            }
+          },
+          "pg_pool_ms": 3506.9975000000004,
+          "commit_ms": 0,
+          "auth_ms": 3885.4818000000005,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.03840000000127475,
+          "batch": "8f3d09b1-1605-334d-b595-7a2b0b242538",
+          "id": "5c3dbe7b-fdfe-4a7c-a420-79ef068d3533",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 10257.0891,
+          "status": 500,
+          "api_ms": 3893.6937000000007
+        },
+        {
+          "started": 6365.8392,
+          "statements": 2,
+          "sql_ms": 375.47210000000086,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 5.218499999999949,
+              "max_ms": 5.218499999999949
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 370.2536000000009,
+              "max_ms": 370.2536000000009
+            }
+          },
+          "pg_pool_ms": 3514.3473000000004,
+          "commit_ms": 0,
+          "auth_ms": 3891.8384000000005,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.02019999999902211,
+          "batch": "bb094ca2-cb88-3380-afd8-6798e4b531e6",
+          "id": "9605325a-3393-49da-9d2b-70d6b9bd58b8",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 10258.6455,
+          "status": 500,
+          "api_ms": 3893.314699999999
+        },
+        {
+          "started": 6368.2144,
+          "statements": 2,
+          "sql_ms": 348.9829000000009,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 4.85819999999967,
+              "max_ms": 4.85819999999967
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 344.1247000000012,
+              "max_ms": 344.1247000000012
+            }
+          },
+          "pg_pool_ms": 3699.380500000001,
+          "commit_ms": 0,
+          "auth_ms": 4050.843,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.023999999999432475,
+          "batch": "1f922c7b-a584-34a9-a9cb-d96eee96b03c",
+          "id": "cd777b55-18a9-4458-8046-d42881197134",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 10420.3466,
+          "status": 500,
+          "api_ms": 4052.5271000000002
+        },
+        {
+          "started": 6369.7478,
+          "statements": 2,
+          "sql_ms": 348.8693000000003,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 4.724600000000464,
+              "max_ms": 4.724600000000464
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 344.14469999999983,
+              "max_ms": 344.14469999999983
+            }
+          },
+          "pg_pool_ms": 3700.5503,
+          "commit_ms": 0,
+          "auth_ms": 4050.6650999999993,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.013199999999415013,
+          "batch": "80c67419-1791-3a66-a29e-c8c8760071ac",
+          "id": "99abde44-286a-4b33-b7a5-2f46186b6bf0",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 10421.116,
+          "status": 500,
+          "api_ms": 4051.749999999999
+        },
+        {
+          "started": 6378.8313,
+          "statements": 2,
+          "sql_ms": 256.120100000001,
+          "sql": {
+            "admin_session": {
+              "count": 1,
+              "total_ms": 252.7416000000003,
+              "max_ms": 252.7416000000003
+            },
+            "admin_permission": {
+              "count": 1,
+              "total_ms": 3.378500000000713,
+              "max_ms": 3.378500000000713
+            }
+          },
+          "pg_pool_ms": 3783.621800000001,
+          "commit_ms": 0,
+          "auth_ms": 0,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.021899999999732245,
+          "batch": null,
+          "id": "06b63450-1d88-4bb3-a722-6337c72dfe31",
+          "route": "/v1/admin/devices/:device_id/locations/preview",
+          "gps": false,
+          "serialize_at": 10573.4891,
+          "status": 503,
+          "api_ms": 4195.230100000001
+        },
+        {
+          "started": 6243.1249,
+          "statements": 3,
+          "sql_ms": 610.8175000000001,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 13.488100000000486,
+              "max_ms": 13.488100000000486
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 253.3128999999999,
+              "max_ms": 253.3128999999999
+            },
+            "audit_event": {
+              "count": 1,
+              "total_ms": 344.0164999999997,
+              "max_ms": 344.0164999999997
+            }
+          },
+          "pg_pool_ms": 3736.8439000000017,
+          "commit_ms": 0,
+          "auth_ms": 2342.8044999999993,
+          "quota_ms": 2011.587300000001,
+          "persist_ms": 0,
+          "serialize_ms": 0.018899999999121064,
+          "batch": "7c5d930e-8879-32f5-b8e5-6b2e324c5660",
+          "id": "3c9150bf-01c1-40bd-8ffd-e12797803085",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 10606.0418,
+          "status": 500,
+          "api_ms": 4363.3795
+        },
+        {
+          "started": 6370.5836,
+          "statements": 2,
+          "sql_ms": 350.8832000000011,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 4.207400000000234,
+              "max_ms": 4.207400000000234
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 346.6758000000009,
+              "max_ms": 346.6758000000009
+            }
+          },
+          "pg_pool_ms": 3883.1628,
+          "commit_ms": 0,
+          "auth_ms": 4235.793600000001,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.025499999999738066,
+          "batch": "efac3a63-280d-3f56-ad24-b721a36de672",
+          "id": "3424a217-30f5-441a-b4ac-40cb2cc10925",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 10607.0107,
+          "status": 500,
+          "api_ms": 4236.8141
+        },
+        {
+          "started": 6248.739,
+          "statements": 3,
+          "sql_ms": 574.9099000000015,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 10.615099999999984,
+              "max_ms": 10.615099999999984
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 217.84619999999995,
+              "max_ms": 217.84619999999995
+            },
+            "audit_event": {
+              "count": 1,
+              "total_ms": 346.44860000000153,
+              "max_ms": 346.44860000000153
+            }
+          },
+          "pg_pool_ms": 3779.930199999998,
+          "commit_ms": 0,
+          "auth_ms": 2340.034700000001,
+          "quota_ms": 2017.5935000000009,
+          "persist_ms": 0,
+          "serialize_ms": 0.01419999999961874,
+          "batch": "d146591b-9910-3ac7-aea0-d3422ada8a47",
+          "id": "4b4af2a6-6c44-43e5-8a1f-7a4f22afd63f",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 10607.7543,
+          "status": 500,
+          "api_ms": 4359.388800000001
+        },
+        {
+          "started": 6337.8267,
+          "statements": 3,
+          "sql_ms": 552.4085000000005,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 6.881000000000313,
+              "max_ms": 6.881000000000313
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 335.6113000000005,
+              "max_ms": 335.6113000000005
+            },
+            "audit_event": {
+              "count": 1,
+              "total_ms": 209.91619999999966,
+              "max_ms": 209.91619999999966
+            }
+          },
+          "pg_pool_ms": 4061.7256000000016,
+          "commit_ms": 0,
+          "auth_ms": 2605.9973,
+          "quota_ms": 2011.3071,
+          "persist_ms": 0,
+          "serialize_ms": 0.018200000000433647,
+          "batch": "5077469a-db6c-3753-b5d3-c72554fae835",
+          "id": "569ecda8-a34a-4c77-821a-1e586afb59a1",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 10956.6651,
+          "status": 500,
+          "api_ms": 4619.360700000001
+        },
+        {
+          "started": 6331.8705,
+          "statements": 3,
+          "sql_ms": 537.0943000000007,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 7.144500000000335,
+              "max_ms": 7.144500000000335
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 335.5177999999996,
+              "max_ms": 335.5177999999996
+            },
+            "audit_event": {
+              "count": 1,
+              "total_ms": 194.4320000000007,
+              "max_ms": 194.4320000000007
+            }
+          },
+          "pg_pool_ms": 4084.6848,
+          "commit_ms": 0,
+          "auth_ms": 2613.0867,
+          "quota_ms": 2011.5293999999994,
+          "persist_ms": 0,
+          "serialize_ms": 0.016399999998611747,
+          "batch": "b6eb1da6-0f9f-3386-8d47-6dc29526c611",
+          "id": "62684a95-2b25-4d6f-bf53-716cd2550754",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 10957.7867,
+          "status": 500,
+          "api_ms": 4626.313300000001
+        },
+        {
+          "started": 6344.8622,
+          "statements": 3,
+          "sql_ms": 689.876299999999,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 4.335999999999331,
+              "max_ms": 4.335999999999331
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 342.5693000000001,
+              "max_ms": 342.5693000000001
+            },
+            "audit_event": {
+              "count": 1,
+              "total_ms": 342.97099999999955,
+              "max_ms": 342.97099999999955
+            }
+          },
+          "pg_pool_ms": 4087.6402,
+          "commit_ms": 0,
+          "auth_ms": 2772.4929999999995,
+          "quota_ms": 2008.8279999999995,
+          "persist_ms": 0,
+          "serialize_ms": 0.03019999999924039,
+          "batch": "df804802-6c07-3de6-8bd7-3b4bd9f5e164",
+          "id": "176638a1-9245-4d14-852d-3143d66b9e3b",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 11127.3567,
+          "status": 500,
+          "api_ms": 4783.1494
+        },
+        {
+          "started": 6341.6137,
+          "statements": 35,
+          "sql_ms": 1414.014099999994,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 9.986399999999776,
+              "max_ms": 9.986399999999776
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 366.52070000000003,
+              "max_ms": 366.52070000000003
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 354.3287,
+              "max_ms": 352.4444999999996
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 384.3778999999995,
+              "max_ms": 384.3778999999995
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 1.853900000000067,
+              "max_ms": 1.853900000000067
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 1.9992000000002008,
+              "max_ms": 1.9992000000002008
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 2.862300000000687,
+              "max_ms": 2.862300000000687
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.557600000000093,
+              "max_ms": 2.557600000000093
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 4.886099999999715,
+              "max_ms": 3.20299999999952
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 3.6075000000000728,
+              "max_ms": 1.997400000000198
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 3.4385999999994965,
+              "max_ms": 3.4385999999994965
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 3.4895999999989726,
+              "max_ms": 3.4895999999989726
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 5.004300000000512,
+              "max_ms": 5.004300000000512
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 4.791299999998955,
+              "max_ms": 3.006199999999808
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 17.068999999997686,
+              "max_ms": 6.839899999999034
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 11.915399999999863,
+              "max_ms": 3.362199999999575
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 16.46099999999751,
+              "max_ms": 6.14049999999952
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.6041000000004715,
+              "max_ms": 2.6041000000004715
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 216.26050000000032,
+              "max_ms": 216.26050000000032
+            }
+          },
+          "pg_pool_ms": 4942.472100000001,
+          "commit_ms": 216.26050000000032,
+          "auth_ms": 2961.3167999999996,
+          "quota_ms": 2305.2361,
+          "persist_ms": 1146.1080999999995,
+          "serialize_ms": 0.02570000000014261,
+          "batch": "28c3f66d-cbd2-3b6a-89e8-50fd84bbfe12",
+          "id": "0ac8249b-164f-4f38-a196-8ec73fb5aff6",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 12756.1638,
+          "status": 200,
+          "api_ms": 6415.4313999999995
+        },
+        {
+          "started": 6346.7412,
+          "statements": 35,
+          "sql_ms": 1449.1646,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 5.469300000000658,
+              "max_ms": 5.469300000000658
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 337.8258999999998,
+              "max_ms": 337.8258999999998
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 361.0114999999987,
+              "max_ms": 359.27829999999994
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 386.47570000000087,
+              "max_ms": 386.47570000000087
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 1.5146999999997206,
+              "max_ms": 1.5146999999997206
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 1.13379999999961,
+              "max_ms": 1.13379999999961
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 2.5257999999994354,
+              "max_ms": 2.5257999999994354
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.4233000000003813,
+              "max_ms": 2.4233000000003813
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 5.044299999999566,
+              "max_ms": 2.789699999999357
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 4.952900000002046,
+              "max_ms": 2.535600000001068
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 3.371399999999994,
+              "max_ms": 3.371399999999994
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 2.4596999999994296,
+              "max_ms": 2.4596999999994296
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 3.2832999999991443,
+              "max_ms": 3.2832999999991443
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 3.75840000000062,
+              "max_ms": 1.9073000000007596
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 15.150399999998626,
+              "max_ms": 4.422800000000279
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 12.54410000000098,
+              "max_ms": 3.341200000000754
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 14.919200000000274,
+              "max_ms": 3.5095000000001164
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 1.6795000000001892,
+              "max_ms": 1.6795000000001892
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 283.6214,
+              "max_ms": 283.6214
+            }
+          },
+          "pg_pool_ms": 5129.4925,
+          "commit_ms": 283.6214,
+          "auth_ms": 2956.7212,
+          "quota_ms": 2306.9109000000008,
+          "persist_ms": 1331.3913000000011,
+          "serialize_ms": 0.012600000000020373,
+          "batch": "1a9ed8cc-ef4f-3ce8-b8a8-3de7bac543f0",
+          "id": "689d05d5-4a04-4d93-80f4-6247c812c5dc",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 12942.8973,
+          "status": 200,
+          "api_ms": 6596.5419
+        },
+        {
+          "started": 6348.8176,
+          "statements": 35,
+          "sql_ms": 1420.5443000000032,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 5.180100000000493,
+              "max_ms": 5.180100000000493
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 337.1863999999996,
+              "max_ms": 337.1863999999996
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 362.15879999999925,
+              "max_ms": 360.15929999999935
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 387.53750000000036,
+              "max_ms": 387.53750000000036
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 2.477999999999156,
+              "max_ms": 2.477999999999156
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 2.159700000000157,
+              "max_ms": 2.159700000000157
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 2.2427000000006956,
+              "max_ms": 2.2427000000006956
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.1912000000011176,
+              "max_ms": 2.1912000000011176
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 5.244799999998577,
+              "max_ms": 2.711699999999837
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 4.829700000002049,
+              "max_ms": 2.8065000000005966
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 1.923899999999776,
+              "max_ms": 1.923899999999776
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 2.3773000000001048,
+              "max_ms": 2.3773000000001048
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 4.383900000000722,
+              "max_ms": 4.383900000000722
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 5.262000000000626,
+              "max_ms": 2.65270000000055
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 17.139900000001944,
+              "max_ms": 5.092599999999948
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 34.06819999999789,
+              "max_ms": 8.138299999998708
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 29.614800000001196,
+              "max_ms": 9.238499999999476
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.6934999999994034,
+              "max_ms": 2.6934999999994034
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 211.8719000000001,
+              "max_ms": 211.8719000000001
+            }
+          },
+          "pg_pool_ms": 5314.374599999999,
+          "commit_ms": 211.8719000000001,
+          "auth_ms": 2956.6279999999997,
+          "quota_ms": 2306.7970000000005,
+          "persist_ms": 1489.4025000000001,
+          "serialize_ms": 0.030399999999644933,
+          "batch": "ee710eba-5444-3f47-945e-eb44ca3aa2ef",
+          "id": "d64d4281-ec4c-4cae-9858-27eb3f94b1e0",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 13102.6423,
+          "status": 200,
+          "api_ms": 6754.6021
+        },
+        {
+          "started": 6355.7259,
+          "statements": 35,
+          "sql_ms": 1581.2941000000028,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 4.51510000000053,
+              "max_ms": 4.51510000000053
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 504.9434000000001,
+              "max_ms": 504.9434000000001
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 348.69700000000194,
+              "max_ms": 347.34100000000035
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 394.623599999999,
+              "max_ms": 394.623599999999
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 1.9857000000010885,
+              "max_ms": 1.9857000000010885
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 2.14049999999952,
+              "max_ms": 2.14049999999952
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 2.2419000000008964,
+              "max_ms": 2.2419000000008964
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.6437999999998283,
+              "max_ms": 2.6437999999998283
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 5.675900000000183,
+              "max_ms": 3.138600000000224
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 5.017299999999523,
+              "max_ms": 2.6093999999993684
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 1.9298999999991793,
+              "max_ms": 1.9298999999991793
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 2.6820999999999913,
+              "max_ms": 2.6820999999999913
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 5.324399999999514,
+              "max_ms": 5.324399999999514
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 8.347999999999956,
+              "max_ms": 5.733099999999467
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 36.3703000000005,
+              "max_ms": 8.293299999999363
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 15.753700000001118,
+              "max_ms": 4.352399999999761
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 23.663000000000466,
+              "max_ms": 6.6341999999986
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.649199999999837,
+              "max_ms": 2.649199999999837
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 212.08929999999964,
+              "max_ms": 212.08929999999964
+            }
+          },
+          "pg_pool_ms": 5147.6106,
+          "commit_ms": 212.08929999999964,
+          "auth_ms": 3109.048599999999,
+          "quota_ms": 2340.234400000001,
+          "persist_ms": 1297.9152000000013,
+          "serialize_ms": 0.025299999999333522,
+          "batch": "c49564d2-9b9d-3005-a1ab-4e3ce9b1ae14",
+          "id": "2a0c08bf-8176-4e2e-8d13-2e023da85434",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 13103.7883,
+          "status": 200,
+          "api_ms": 6748.688499999999
+        },
+        {
+          "started": 6351.6145,
+          "statements": 35,
+          "sql_ms": 1445.8352999999997,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 5.200199999999313,
+              "max_ms": 5.200199999999313
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 364.8246000000008,
+              "max_ms": 364.8246000000008
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 357.65790000000015,
+              "max_ms": 355.40200000000004
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 387.03249999999935,
+              "max_ms": 387.03249999999935
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 3.1829999999990832,
+              "max_ms": 3.1829999999990832
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 2.1111999999993714,
+              "max_ms": 2.1111999999993714
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 1.9817999999995664,
+              "max_ms": 1.9817999999995664
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 1.7595999999994092,
+              "max_ms": 1.7595999999994092
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 6.903200000000652,
+              "max_ms": 3.5790000000015425
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 6.4003000000011525,
+              "max_ms": 3.977100000000064
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 2.194499999999607,
+              "max_ms": 2.194499999999607
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 1.3118999999987864,
+              "max_ms": 1.3118999999987864
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 2.9930999999996857,
+              "max_ms": 2.9930999999996857
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 6.305599999999686,
+              "max_ms": 4.201499999999214
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 15.692399999999907,
+              "max_ms": 3.6278000000002066
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 16.784600000004502,
+              "max_ms": 7.071600000001126
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 41.808099999998376,
+              "max_ms": 10.435199999999895
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 1.8070999999999913,
+              "max_ms": 1.8070999999999913
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 219.88370000000032,
+              "max_ms": 219.88370000000032
+            }
+          },
+          "pg_pool_ms": 5287.317800000002,
+          "commit_ms": 219.88370000000032,
+          "auth_ms": 2952.384899999999,
+          "quota_ms": 2306.9073000000008,
+          "persist_ms": 1492.5229,
+          "serialize_ms": 0.027299999999740976,
+          "batch": "34d32b68-604c-308c-8d62-4369e4071cb5",
+          "id": "4059b6bf-f403-413e-aa15-99c62a26ddf6",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 13104.8387,
+          "status": 200,
+          "api_ms": 6753.936600000001
+        },
+        {
+          "started": 6354.8098,
+          "statements": 35,
+          "sql_ms": 1571.7779999999957,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 5.048699999999371,
+              "max_ms": 5.048699999999371
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 506.02790000000005,
+              "max_ms": 506.02790000000005
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 337.5151999999998,
+              "max_ms": 336.21229999999923
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 391.0498000000007,
+              "max_ms": 391.0498000000007
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 1.5989000000008673,
+              "max_ms": 1.5989000000008673
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 2.2687000000005355,
+              "max_ms": 2.2687000000005355
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 2.149600000000646,
+              "max_ms": 2.149600000000646
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 3.093399999999747,
+              "max_ms": 3.093399999999747
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 4.890400000000227,
+              "max_ms": 2.6090000000003783
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 5.2968999999993684,
+              "max_ms": 2.714700000000448
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 2.0270000000000437,
+              "max_ms": 2.0270000000000437
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 3.462599999998929,
+              "max_ms": 3.462599999998929
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 2.970099999998638,
+              "max_ms": 2.970099999998638
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 5.193799999999101,
+              "max_ms": 3.0090000000000146
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 28.327299999999013,
+              "max_ms": 7.444900000000416
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 29.972899999998845,
+              "max_ms": 7.683000000000902
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 25.474099999999453,
+              "max_ms": 7.541400000000067
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 1.9901000000008935,
+              "max_ms": 1.9901000000008935
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 213.42059999999947,
+              "max_ms": 213.42059999999947
+            }
+          },
+          "pg_pool_ms": 5162.791499999998,
+          "commit_ms": 213.42059999999947,
+          "auth_ms": 3284.5776000000005,
+          "quota_ms": 2363.3595000000005,
+          "persist_ms": 1102.661900000001,
+          "serialize_ms": 0.037299999999959255,
+          "batch": "f4970b3e-e3c2-38c0-85fc-daae3a52c611",
+          "id": "177a1976-5aad-4d64-8281-247e67eb32f7",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 13106.1582,
+          "status": 200,
+          "api_ms": 6751.710400000001
+        },
+        {
+          "started": 8669.8774,
+          "statements": 2,
+          "sql_ms": 13.682800000002317,
+          "sql": {
+            "geops_operating_tenant": {
+              "count": 1,
+              "total_ms": 2.9266000000006898,
+              "max_ms": 2.9266000000006898
+            },
+            "client_site": {
+              "count": 1,
+              "total_ms": 10.756200000001627,
+              "max_ms": 10.756200000001627
+            }
+          },
+          "pg_pool_ms": 2721.9565000000002,
+          "commit_ms": 0,
+          "auth_ms": 0,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.28989999999976135,
+          "batch": null,
+          "id": "1b1ff45f-3532-4909-9a9a-d657f808ffc6",
+          "route": "/v1/admin/catalog-map/sites",
+          "gps": false,
+          "serialize_at": 13128.1195,
+          "status": 200,
+          "api_ms": 4459.5291
+        },
+        {
+          "started": 8559.4144,
+          "statements": 3,
+          "sql_ms": 407.9303,
+          "sql": {
+            "admin_session": {
+              "count": 1,
+              "total_ms": 397.2572,
+              "max_ms": 397.2572
+            },
+            "geops_operating_tenant": {
+              "count": 1,
+              "total_ms": 2.9390999999995984,
+              "max_ms": 2.9390999999995984
+            },
+            "client_site": {
+              "count": 1,
+              "total_ms": 7.734000000000378,
+              "max_ms": 7.734000000000378
+            }
+          },
+          "pg_pool_ms": 3986.6229999999996,
+          "commit_ms": 0,
+          "auth_ms": 0,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.1801999999988766,
+          "batch": null,
+          "id": "b1091f13-8ebb-4469-ad98-ce22a75d9094",
+          "route": "/v1/admin/catalog-map/sites",
+          "gps": false,
+          "serialize_at": 13139.9084,
+          "status": 200,
+          "api_ms": 4581.0926
+        },
+        {
+          "started": 6358.2408,
+          "statements": 35,
+          "sql_ms": 1568.1019000000006,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 3.810899999999492,
+              "max_ms": 3.810899999999492
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 491.2417999999998,
+              "max_ms": 491.2417999999998
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 336.41530000000057,
+              "max_ms": 334.0691000000006
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 392.78030000000035,
+              "max_ms": 392.78030000000035
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 1.1325999999990017,
+              "max_ms": 1.1325999999990017
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 1.1427999999996246,
+              "max_ms": 1.1427999999996246
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 1.3379000000004453,
+              "max_ms": 1.3379000000004453
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.112199999999575,
+              "max_ms": 2.112199999999575
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 3.956500000000233,
+              "max_ms": 2.0213000000003376
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 3.9694999999992433,
+              "max_ms": 2.3884999999991123
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 2.1225000000013097,
+              "max_ms": 2.1225000000013097
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 1.4261999999998807,
+              "max_ms": 1.4261999999998807
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 2.90099999999984,
+              "max_ms": 2.90099999999984
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 4.040199999999459,
+              "max_ms": 2.0992000000005646
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 14.477399999999761,
+              "max_ms": 4.003099999999904
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 11.077300000002651,
+              "max_ms": 2.5205000000005384
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 11.388099999998303,
+              "max_ms": 3.038199999999051
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.427800000001298,
+              "max_ms": 2.427800000001298
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 280.34159999999974,
+              "max_ms": 280.34159999999974
+            }
+          },
+          "pg_pool_ms": 5359.4193,
+          "commit_ms": 280.34159999999974,
+          "auth_ms": 3280.6288000000004,
+          "quota_ms": 2364.9848,
+          "persist_ms": 1297.7911999999997,
+          "serialize_ms": 0.02629999999953725,
+          "batch": "635f2ddd-8fef-302c-b844-b34e1a96ace1",
+          "id": "b63c3f79-b2c8-4117-a32f-3333ab1b8965",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 13302.2443,
+          "status": 200,
+          "api_ms": 6944.405500000001
+        },
+        {
+          "started": 8741.6225,
+          "statements": 2,
+          "sql_ms": 9.373300000001109,
+          "sql": {
+            "geops_operating_tenant": {
+              "count": 1,
+              "total_ms": 2.725300000000061,
+              "max_ms": 2.725300000000061
+            },
+            "client_site": {
+              "count": 1,
+              "total_ms": 6.648000000001048,
+              "max_ms": 6.648000000001048
+            }
+          },
+          "pg_pool_ms": 2915.157500000001,
+          "commit_ms": 0,
+          "auth_ms": 0,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.36080000000038126,
+          "batch": null,
+          "id": "73712547-3d63-4d39-8660-0557f7eb2de6",
+          "route": "/v1/admin/catalog-map/sites",
+          "gps": false,
+          "serialize_at": 13314.8985,
+          "status": 200,
+          "api_ms": 4574.418800000001
+        },
+        {
+          "started": 6363.6058,
+          "statements": 35,
+          "sql_ms": 2692.069499999998,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 5.061399999999594,
+              "max_ms": 5.061399999999594
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 359.4255999999996,
+              "max_ms": 359.4255999999996
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 1585.9642999999996,
+              "max_ms": 1583.5962
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 395.96359999999913,
+              "max_ms": 395.96359999999913
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 4.061499999999796,
+              "max_ms": 4.061499999999796
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 5.262000000000626,
+              "max_ms": 5.262000000000626
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 2.7358000000003813,
+              "max_ms": 2.7358000000003813
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 4.692600000000311,
+              "max_ms": 4.692600000000311
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 7.189699999998993,
+              "max_ms": 4.844999999999345
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 6.193699999999808,
+              "max_ms": 3.9742999999998574
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 3.2991000000001804,
+              "max_ms": 3.2991000000001804
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 7.17410000000018,
+              "max_ms": 7.17410000000018
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 5.672200000000885,
+              "max_ms": 5.672200000000885
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 6.201600000000326,
+              "max_ms": 3.611000000000786
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 27.920599999999467,
+              "max_ms": 11.107900000000882
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 13.29149999999936,
+              "max_ms": 2.8553999999985535
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 16.64129999999932,
+              "max_ms": 5.241100000001097
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 1.7060999999994237,
+              "max_ms": 1.7060999999994237
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 233.6128000000008,
+              "max_ms": 233.6128000000008
+            }
+          },
+          "pg_pool_ms": 4428.8441,
+          "commit_ms": 233.6128000000008,
+          "auth_ms": 4860.246499999999,
+          "quota_ms": 1178.157299999999,
+          "persist_ms": 1100.1646,
+          "serialize_ms": 0.016200000000026193,
+          "batch": "936cb05e-ed8b-350d-85da-52ac6302785b",
+          "id": "42785db6-136a-4efb-889f-77f2cda99b1c",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 13502.7366,
+          "status": 200,
+          "api_ms": 7139.4628999999995
+        },
+        {
+          "started": 6357.072,
+          "statements": 35,
+          "sql_ms": 1605.6713000000009,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 3.8783999999996013,
+              "max_ms": 3.8783999999996013
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 492.2501000000002,
+              "max_ms": 492.2501000000002
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 337.75720000000183,
+              "max_ms": 334.40930000000117
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 393.2559000000001,
+              "max_ms": 393.2559000000001
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 4.114900000000489,
+              "max_ms": 4.114900000000489
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 2.929500000000189,
+              "max_ms": 2.929500000000189
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 1.9135999999998603,
+              "max_ms": 1.9135999999998603
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.679199999998673,
+              "max_ms": 2.679199999998673
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 5.232999999998356,
+              "max_ms": 3.195799999999508
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 5.620899999999892,
+              "max_ms": 3.403599999999642
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 1.9298999999991793,
+              "max_ms": 1.9298999999991793
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 5.985599999999977,
+              "max_ms": 5.985599999999977
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 6.4835000000002765,
+              "max_ms": 6.4835000000002765
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 5.900799999999435,
+              "max_ms": 3.8640999999988708
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 29.65730000000076,
+              "max_ms": 8.04490000000078
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 19.535299999999552,
+              "max_ms": 6.040199999999459
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 19.37500000000182,
+              "max_ms": 6.243000000000393
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 4.588200000000143,
+              "max_ms": 4.588200000000143
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 262.58300000000054,
+              "max_ms": 262.58300000000054
+            }
+          },
+          "pg_pool_ms": 5519.0707,
+          "commit_ms": 262.58300000000054,
+          "auth_ms": 3282.768500000001,
+          "quota_ms": 2365.9374000000007,
+          "persist_ms": 1497.1300999999985,
+          "serialize_ms": 0.021300000000337604,
+          "batch": "d103220c-1ace-38b2-85fc-4a3848a8f69e",
+          "id": "0067c613-7d98-4fcf-a216-dcec79d8a545",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 13503.8108,
+          "status": 200,
+          "api_ms": 7147.1091
+        },
+        {
+          "started": 6353.7698,
+          "statements": 35,
+          "sql_ms": 1630.010699999997,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 5.012699999999313,
+              "max_ms": 5.012699999999313
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 507.16409999999996,
+              "max_ms": 507.16409999999996
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 337.2589000000007,
+              "max_ms": 334.09820000000036
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 396.2381000000005,
+              "max_ms": 396.2381000000005
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 4.874400000000605,
+              "max_ms": 4.874400000000605
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 2.9896000000007916,
+              "max_ms": 2.9896000000007916
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 1.4474000000009255,
+              "max_ms": 1.4474000000009255
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.6165000000000873,
+              "max_ms": 2.6165000000000873
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 4.304599999999482,
+              "max_ms": 2.1578000000008615
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 3.9210999999977503,
+              "max_ms": 2.0865999999987253
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 2.528999999998632,
+              "max_ms": 2.528999999998632
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 2.7157999999999447,
+              "max_ms": 2.7157999999999447
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 5.990899999998874,
+              "max_ms": 5.990899999998874
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 7.488099999998667,
+              "max_ms": 4.398400000000038
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 24.048799999998664,
+              "max_ms": 5.138600000000224
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 36.70210000000225,
+              "max_ms": 11.742099999999482
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 13.876800000000003,
+              "max_ms": 4.142000000001644
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.75669999999991,
+              "max_ms": 2.75669999999991
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 268.0751,
+              "max_ms": 268.0751
+            }
+          },
+          "pg_pool_ms": 5501.805200000002,
+          "commit_ms": 268.0751,
+          "auth_ms": 3284.1871,
+          "quota_ms": 2366.4267,
+          "persist_ms": 1499.202299999999,
+          "serialize_ms": 0.018500000000130967,
+          "batch": "8f30077e-17f8-3e8e-9bc8-b9bc4a0081e3",
+          "id": "029e5771-9d83-46fc-a29e-9b0557636b42",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 13504.6883,
+          "status": 200,
+          "api_ms": 7151.2335
+        },
+        {
+          "started": 6360.488,
+          "statements": 35,
+          "sql_ms": 1468.3102,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 4.84479999999985,
+              "max_ms": 4.84479999999985
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 335.5605000000005,
+              "max_ms": 335.5605000000005
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 349.1921000000002,
+              "max_ms": 345.72739999999976
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 395.36149999999907,
+              "max_ms": 395.36149999999907
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 3.245500000000902,
+              "max_ms": 3.245500000000902
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 2.182200000001103,
+              "max_ms": 2.182200000001103
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 1.9963000000007014,
+              "max_ms": 1.9963000000007014
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 1.7363000000004831,
+              "max_ms": 1.7363000000004831
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 3.850299999998242,
+              "max_ms": 2.052299999999377
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 4.449199999999109,
+              "max_ms": 2.441399999999703
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 2.056699999999182,
+              "max_ms": 2.056699999999182
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 3.1428000000014435,
+              "max_ms": 3.1428000000014435
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 5.867899999999281,
+              "max_ms": 5.867899999999281
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 7.2630000000008295,
+              "max_ms": 4.713299999999435
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 16.435699999998178,
+              "max_ms": 4.182099999999991
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 33.40980000000127,
+              "max_ms": 11.055000000000291
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 25.02180000000044,
+              "max_ms": 5.681500000000597
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 3.4583999999995285,
+              "max_ms": 3.4583999999995285
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 269.2353999999996,
+              "max_ms": 269.2353999999996
+            }
+          },
+          "pg_pool_ms": 5658.497599999999,
+          "commit_ms": 269.2353999999996,
+          "auth_ms": 3450.5513999999994,
+          "quota_ms": 2389.8315999999995,
+          "persist_ms": 1303.7986,
+          "serialize_ms": 0.01689999999871361,
+          "batch": "e001fa3a-d10b-35c4-8d57-f1ad472fa180",
+          "id": "b9e775de-cd3b-41c7-9c33-0dbed7b4d691",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 13505.3996,
+          "status": 200,
+          "api_ms": 7145.3360999999995
+        },
+        {
+          "started": 6359.0342,
+          "statements": 35,
+          "sql_ms": 2643.566600000002,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 4.167600000000675,
+              "max_ms": 4.167600000000675
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 338.45889999999963,
+              "max_ms": 338.45889999999963
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 1587.2101999999995,
+              "max_ms": 1585.3870000000006
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 368.510400000001,
+              "max_ms": 368.510400000001
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 1.65270000000055,
+              "max_ms": 1.65270000000055
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 2.039700000001176,
+              "max_ms": 2.039700000001176
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 1.2030999999988126,
+              "max_ms": 1.2030999999988126
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 1.4772000000011758,
+              "max_ms": 1.4772000000011758
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 3.301400000000285,
+              "max_ms": 1.9032999999999447
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 3.7487999999993917,
+              "max_ms": 2.102100000000064
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 2.715600000001359,
+              "max_ms": 2.715600000001359
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 2.251699999998891,
+              "max_ms": 2.251699999998891
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 3.0560999999997875,
+              "max_ms": 3.0560999999997875
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 3.155399999999645,
+              "max_ms": 1.9655999999995402
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 13.400999999998021,
+              "max_ms": 3.7132999999994354
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 10.787500000000364,
+              "max_ms": 2.7822999999989406
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 12.111100000001898,
+              "max_ms": 3.0569999999988795
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.1345000000001164,
+              "max_ms": 2.1345000000001164
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 282.1836999999996,
+              "max_ms": 282.1836999999996
+            }
+          },
+          "pg_pool_ms": 4662.091600000002,
+          "commit_ms": 282.1836999999996,
+          "auth_ms": 4865.120999999999,
+          "quota_ms": 1344.9784,
+          "persist_ms": 1111.1904999999988,
+          "serialize_ms": 0.023999999999432475,
+          "batch": "d452452f-7d7a-31cc-b3b3-f3040abbd95e",
+          "id": "cc4ef647-7723-4946-b37e-0f5586f2e763",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 13680.8721,
+          "status": 200,
+          "api_ms": 7322.1736
+        },
+        {
+          "started": 6365.0029,
+          "statements": 35,
+          "sql_ms": 2689.6781999999976,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 5.243499999999585,
+              "max_ms": 5.243499999999585
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 369.3686999999991,
+              "max_ms": 369.3686999999991
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 1600.7254000000012,
+              "max_ms": 1599.5658000000003
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 357.0133000000005,
+              "max_ms": 357.0133000000005
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 2.1908000000003085,
+              "max_ms": 2.1908000000003085
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 3.0493999999998778,
+              "max_ms": 3.0493999999998778
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 3.0151000000005297,
+              "max_ms": 3.0151000000005297
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.250899999999092,
+              "max_ms": 2.250899999999092
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 3.9236999999993714,
+              "max_ms": 2.444900000000416
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 3.369699999999284,
+              "max_ms": 1.9605999999985215
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 1.4899999999997817,
+              "max_ms": 1.4899999999997817
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 2.9675999999999476,
+              "max_ms": 2.9675999999999476
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 3.336699999999837,
+              "max_ms": 3.336699999999837
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 4.745899999999892,
+              "max_ms": 3.479699999999866
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 21.66229999999996,
+              "max_ms": 5.517900000000736
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 13.901499999998123,
+              "max_ms": 3.7397000000000844
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 17.56000000000131,
+              "max_ms": 4.415600000000268
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 1.5424000000002707,
+              "max_ms": 1.5424000000002707
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 272.3212999999996,
+              "max_ms": 272.3212999999996
+            }
+          },
+          "pg_pool_ms": 4808.5238,
+          "commit_ms": 272.3212999999996,
+          "auth_ms": 5045.6212000000005,
+          "quota_ms": 1348.1160999999993,
+          "persist_ms": 1121.152900000001,
+          "serialize_ms": 0.019699999998920248,
+          "batch": "52e35de3-d767-3af9-bcff-5aaa28e98312",
+          "id": "8b8758cd-d22f-464b-9b56-31ed6acaa588",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 13880.4698,
+          "status": 200,
+          "api_ms": 7515.7265
+        },
+        {
+          "started": 6361.5138,
+          "statements": 35,
+          "sql_ms": 2667.647799999999,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 5.158199999999852,
+              "max_ms": 5.158199999999852
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 359.1949000000004,
+              "max_ms": 359.1949000000004
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 1586.892100000001,
+              "max_ms": 1585.2844000000005
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 356.0717000000004,
+              "max_ms": 356.0717000000004
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 3.47229999999945,
+              "max_ms": 3.47229999999945
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 2.7106999999996333,
+              "max_ms": 2.7106999999996333
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 2.6733000000003813,
+              "max_ms": 2.6733000000003813
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 1.977100000000064,
+              "max_ms": 1.977100000000064
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 4.733400000000984,
+              "max_ms": 2.403599999999642
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 4.050800000000891,
+              "max_ms": 2.1476000000002387
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 1.3325999999997293,
+              "max_ms": 1.3325999999997293
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 2.2216000000007625,
+              "max_ms": 2.2216000000007625
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 3.238999999999578,
+              "max_ms": 3.238999999999578
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 3.257900000000518,
+              "max_ms": 1.7787000000007538
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 16.818200000001525,
+              "max_ms": 4.641400000000431
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 21.299699999999575,
+              "max_ms": 5.9870000000009895
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 17.841599999996106,
+              "max_ms": 5.513999999999214
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 1.9249999999992724,
+              "max_ms": 1.9249999999992724
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 272.77769999999873,
+              "max_ms": 272.77769999999873
+            }
+          },
+          "pg_pool_ms": 4834.9827,
+          "commit_ms": 272.77769999999873,
+          "auth_ms": 4863.044000000001,
+          "quota_ms": 1532.3523000000005,
+          "persist_ms": 1123.4066999999995,
+          "serialize_ms": 0.013999999999214197,
+          "batch": "c2f744b3-d790-3172-a90f-4d8d04f05b9c",
+          "id": "8f56aecf-8e44-498b-891b-15bf8b21e0b8",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 13881.0748,
+          "status": 200,
+          "api_ms": 7519.7494
+        },
+        {
+          "started": 6359.7476,
+          "statements": 35,
+          "sql_ms": 2647.015500000006,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 4.633100000000013,
+              "max_ms": 4.633100000000013
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 337.0571,
+              "max_ms": 337.0571
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 1588.2378000000008,
+              "max_ms": 1586.4395000000004
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 358.5727999999999,
+              "max_ms": 358.5727999999999
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 2.000500000000102,
+              "max_ms": 2.000500000000102
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 2.175599999998667,
+              "max_ms": 2.175599999998667
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 2.208099999999831,
+              "max_ms": 2.208099999999831
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.306800000000294,
+              "max_ms": 2.306800000000294
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 4.046900000001187,
+              "max_ms": 2.449399999999514
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 5.532100000002174,
+              "max_ms": 3.618400000001202
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 1.5267999999996391,
+              "max_ms": 1.5267999999996391
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 1.2637000000013359,
+              "max_ms": 1.2637000000013359
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 3.541900000000169,
+              "max_ms": 3.541900000000169
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 3.639100000000326,
+              "max_ms": 1.9681000000000495
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 12.598000000001775,
+              "max_ms": 2.818600000000515
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 16.214099999999235,
+              "max_ms": 4.498999999999796
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 23.133200000002034,
+              "max_ms": 7.329499999999825
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 1.8760999999994965,
+              "max_ms": 1.8760999999994965
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 276.4517999999989,
+              "max_ms": 276.4517999999989
+            }
+          },
+          "pg_pool_ms": 4856.530299999999,
+          "commit_ms": 276.4517999999989,
+          "auth_ms": 4864.582899999999,
+          "quota_ms": 1533.559799999999,
+          "persist_ms": 1122.9403000000002,
+          "serialize_ms": 0.021000000000640284,
+          "batch": "c3ca7978-8e02-37ad-8b0a-b2645115a606",
+          "id": "3cb53ad3-4dde-4977-9776-b775d49fec03",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 13881.5355,
+          "status": 200,
+          "api_ms": 7522.030100000001
+        },
+        {
+          "started": 12275.5254,
+          "statements": 35,
+          "sql_ms": 1374.9801999999963,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 3.426099999998769,
+              "max_ms": 3.426099999998769
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 366.90569999999934,
+              "max_ms": 366.90569999999934
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 380.58309999999983,
+              "max_ms": 377.96390000000065
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 319.7001999999993,
+              "max_ms": 319.7001999999993
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 1.67029999999977,
+              "max_ms": 1.67029999999977
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 1.9557000000004336,
+              "max_ms": 1.9557000000004336
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 2.1204999999990832,
+              "max_ms": 2.1204999999990832
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.289600000000064,
+              "max_ms": 2.289600000000064
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 4.488400000000183,
+              "max_ms": 2.4376999999985856
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 4.546599999999671,
+              "max_ms": 2.712999999999738
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 1.5734000000011292,
+              "max_ms": 1.5734000000011292
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 3.095499999999447,
+              "max_ms": 3.095499999999447
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 3.2686000000012427,
+              "max_ms": 3.2686000000012427
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 4.809299999998984,
+              "max_ms": 2.473099999999249
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 13.143899999999121,
+              "max_ms": 2.9483000000000175
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 11.404499999998734,
+              "max_ms": 3.019399999999223
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 13.037099999999555,
+              "max_ms": 2.750799999999799
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.440500000000611,
+              "max_ms": 2.440500000000611
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 234.52120000000104,
+              "max_ms": 234.52120000000104
+            }
+          },
+          "pg_pool_ms": 2288.928600000001,
+          "commit_ms": 234.52120000000104,
+          "auth_ms": 2372.4242000000013,
+          "quota_ms": 664.2405999999992,
+          "persist_ms": 643.4332000000013,
+          "serialize_ms": 0.029399999999441206,
+          "batch": "8f3d09b1-1605-334d-b595-7a2b0b242538",
+          "id": "2acbd8dc-b0a2-412e-844e-1274ec39a282",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 15956.4133,
+          "status": 200,
+          "api_ms": 3681.5373999999993
+        },
+        {
+          "started": 6372.0685,
+          "statements": 9,
+          "sql_ms": 1219.693500000003,
+          "sql": {
+            "admin_session": {
+              "count": 2,
+              "total_ms": 657.4719999999998,
+              "max_ms": 396.5232999999989
+            },
+            "admin_permission": {
+              "count": 2,
+              "total_ms": 6.280300000002171,
+              "max_ms": 4.403900000001158
+            },
+            "gps_data_tenant_access": {
+              "count": 1,
+              "total_ms": 4.790499999999156,
+              "max_ms": 4.790499999999156
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 15.491800000001604,
+              "max_ms": 15.491800000001604
+            },
+            "position_event": {
+              "count": 1,
+              "total_ms": 7.1924999999992,
+              "max_ms": 7.1924999999992
+            },
+            "agent_device_link": {
+              "count": 1,
+              "total_ms": 3.4932000000007974,
+              "max_ms": 3.4932000000007974
+            },
+            "audit_event": {
+              "count": 1,
+              "total_ms": 524.9732000000004,
+              "max_ms": 524.9732000000004
+            }
+          },
+          "pg_pool_ms": 8605.5258,
+          "commit_ms": 0,
+          "auth_ms": 0,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 1.1259999999983847,
+          "batch": null,
+          "id": "0b42ab43-b893-4545-b9f5-6166cb424f89",
+          "route": "/v1/admin/devices/:device_id/locations/preview",
+          "gps": false,
+          "serialize_at": 16329.6915,
+          "status": 200,
+          "api_ms": 9959.548599999998
+        },
+        {
+          "started": 12614.7389,
+          "statements": 35,
+          "sql_ms": 1595.3227000000043,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 4.48910000000069,
+              "max_ms": 4.48910000000069
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 382.28700000000026,
+              "max_ms": 382.28700000000026
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 345.6280999999999,
+              "max_ms": 344.54799999999886
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 321.84209999999985,
+              "max_ms": 321.84209999999985
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 1.621499999999287,
+              "max_ms": 1.621499999999287
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 1.9373000000014144,
+              "max_ms": 1.9373000000014144
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 2.030000000000655,
+              "max_ms": 2.030000000000655
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 3.2809999999990396,
+              "max_ms": 3.2809999999990396
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 4.405700000001161,
+              "max_ms": 2.2208000000009633
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 3.140400000000227,
+              "max_ms": 1.601199999999153
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 2.084099999998216,
+              "max_ms": 2.084099999998216
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 2.878099999999904,
+              "max_ms": 2.878099999999904
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 2.8184999999994034,
+              "max_ms": 2.8184999999994034
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 6.653100000001359,
+              "max_ms": 4.432600000000093
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 20.111500000000888,
+              "max_ms": 5.7387000000017
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 19.38210000000072,
+              "max_ms": 4.902200000000448
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 17.404099999997925,
+              "max_ms": 4.707500000000437
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 1.3201000000008207,
+              "max_ms": 1.3201000000008207
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 452.00890000000254,
+              "max_ms": 452.00890000000254
+            }
+          },
+          "pg_pool_ms": 2286.1391999999996,
+          "commit_ms": 452.00890000000254,
+          "auth_ms": 2376.642899999999,
+          "quota_ms": 643.9570999999996,
+          "persist_ms": 876.5262999999995,
+          "serialize_ms": 0.028300000001763692,
+          "batch": "efac3a63-280d-3f56-ad24-b721a36de672",
+          "id": "7ec63244-0457-49f3-94bf-682d4ad4f0d4",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 16512.353,
+          "status": 200,
+          "api_ms": 3898.236000000001
+        },
+        {
+          "started": 6376.3353,
+          "statements": 9,
+          "sql_ms": 1236.4815000000017,
+          "sql": {
+            "admin_session": {
+              "count": 2,
+              "total_ms": 658.1859000000004,
+              "max_ms": 398.0504000000001
+            },
+            "admin_permission": {
+              "count": 2,
+              "total_ms": 4.160400000000664,
+              "max_ms": 2.512300000000323
+            },
+            "gps_data_tenant_access": {
+              "count": 1,
+              "total_ms": 4.566599999998289,
+              "max_ms": 4.566599999998289
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 5.249300000001313,
+              "max_ms": 5.249300000001313
+            },
+            "position_event": {
+              "count": 1,
+              "total_ms": 2.2633999999998196,
+              "max_ms": 2.2633999999998196
+            },
+            "agent_device_link": {
+              "count": 1,
+              "total_ms": 3.5551999999988766,
+              "max_ms": 3.5551999999988766
+            },
+            "audit_event": {
+              "count": 1,
+              "total_ms": 558.5007000000023,
+              "max_ms": 558.5007000000023
+            }
+          },
+          "pg_pool_ms": 8701.7719,
+          "commit_ms": 0,
+          "auth_ms": 0,
+          "quota_ms": 0,
+          "persist_ms": 0,
+          "serialize_ms": 0.02269999999771244,
+          "batch": null,
+          "id": "59869ca6-2754-404b-a96a-58f9783c5f50",
+          "route": "/v1/admin/devices/:device_id/locations/preview",
+          "gps": false,
+          "serialize_at": 16513.3781,
+          "status": 200,
+          "api_ms": 10137.3734
+        },
+        {
+          "started": 12276.8201,
+          "statements": 35,
+          "sql_ms": 1621.8361000000004,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 2.2551000000003114,
+              "max_ms": 2.2551000000003114
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 398.2402000000002,
+              "max_ms": 398.2402000000002
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 372.34429999999884,
+              "max_ms": 371.2374
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 305.91820000000007,
+              "max_ms": 305.91820000000007
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 1.8372999999992317,
+              "max_ms": 1.8372999999992317
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 1.5982000000003609,
+              "max_ms": 1.5982000000003609
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 1.823099999999613,
+              "max_ms": 1.823099999999613
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.933100000000195,
+              "max_ms": 2.933100000000195
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 5.192399999999907,
+              "max_ms": 2.7106000000003405
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 4.262800000000425,
+              "max_ms": 2.193300000000818
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 2.4228000000002794,
+              "max_ms": 2.4228000000002794
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 2.877700000000914,
+              "max_ms": 2.877700000000914
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 2.8589999999985594,
+              "max_ms": 2.8589999999985594
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 6.783999999999651,
+              "max_ms": 4.53479999999945
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 18.755300000000716,
+              "max_ms": 5.806699999999182
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 17.22439999999915,
+              "max_ms": 6.062399999998888
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 18.522800000000643,
+              "max_ms": 4.500799999999799
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.2175999999999476,
+              "max_ms": 2.2175999999999476
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 453.76780000000144,
+              "max_ms": 453.76780000000144
+            }
+          },
+          "pg_pool_ms": 2598.3084999999974,
+          "commit_ms": 453.76780000000144,
+          "auth_ms": 2543.8338000000003,
+          "quota_ms": 656.6043000000009,
+          "persist_ms": 1036.1754,
+          "serialize_ms": 0.013800000000628643,
+          "batch": "bb094ca2-cb88-3380-afd8-6798e4b531e6",
+          "id": "aac85c22-26b5-4f2a-89b7-78f22f399ece",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 16513.8763,
+          "status": 200,
+          "api_ms": 4237.366599999998
+        },
+        {
+          "started": 12613.8904,
+          "statements": 35,
+          "sql_ms": 1595.717399999996,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 3.5122000000010303,
+              "max_ms": 3.5122000000010303
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 383.8579000000009,
+              "max_ms": 383.8579000000009
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 346.1074000000008,
+              "max_ms": 344.58619999999974
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 319.1877000000004,
+              "max_ms": 319.1877000000004
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 1.5079999999998108,
+              "max_ms": 1.5079999999998108
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 1.6504000000004453,
+              "max_ms": 1.6504000000004453
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 1.7505000000001019,
+              "max_ms": 1.7505000000001019
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.0864000000001397,
+              "max_ms": 2.0864000000001397
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 3.8599000000012893,
+              "max_ms": 1.9609000000000378
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 4.476299999998446,
+              "max_ms": 2.260999999998603
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 1.5041000000001077,
+              "max_ms": 1.5041000000001077
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 1.560699999999997,
+              "max_ms": 1.560699999999997
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 2.856899999998859,
+              "max_ms": 2.856899999998859
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 4.584199999999328,
+              "max_ms": 2.4794999999994616
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 13.320599999997285,
+              "max_ms": 3.4341999999996915
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 13.325199999997494,
+              "max_ms": 3.5511999999998807
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 31.411699999998746,
+              "max_ms": 7.960399999999936
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.3029999999998836,
+              "max_ms": 2.3029999999998836
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 456.8543000000009,
+              "max_ms": 456.8543000000009
+            }
+          },
+          "pg_pool_ms": 2287.6368999999995,
+          "commit_ms": 456.8543000000009,
+          "auth_ms": 2377.8009,
+          "quota_ms": 642.7978999999996,
+          "persist_ms": 879.0166999999983,
+          "serialize_ms": 0.02660000000105356,
+          "batch": "7c5d930e-8879-32f5-b8e5-6b2e324c5660",
+          "id": "bb98e89f-6716-481f-8815-b128ae491b7d",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 16514.3894,
+          "status": 200,
+          "api_ms": 3900.8136000000013
+        },
+        {
+          "started": 12432.5527,
+          "statements": 35,
+          "sql_ms": 1412.6735000000099,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 2.699000000000524,
+              "max_ms": 2.699000000000524
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 385.14429999999993,
+              "max_ms": 385.14429999999993
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 346.23619999999937,
+              "max_ms": 344.3168000000005
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 320.1108000000004,
+              "max_ms": 320.1108000000004
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 2.3690000000005966,
+              "max_ms": 2.3690000000005966
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 1.9434999999994034,
+              "max_ms": 1.9434999999994034
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 2.492100000001301,
+              "max_ms": 2.492100000001301
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.074000000000524,
+              "max_ms": 2.074000000000524
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 4.053800000001502,
+              "max_ms": 2.1287000000011176
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 4.472300000001269,
+              "max_ms": 2.365700000002107
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 2.0002000000004045,
+              "max_ms": 2.0002000000004045
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 1.7475000000013097,
+              "max_ms": 1.7475000000013097
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 2.0221999999994296,
+              "max_ms": 2.0221999999994296
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 2.3194000000021333,
+              "max_ms": 1.2398000000011962
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 13.172600000001694,
+              "max_ms": 2.9500000000007276
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 10.579300000003059,
+              "max_ms": 2.424300000000585
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 12.135099999999511,
+              "max_ms": 3.007999999999811
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.2642999999989115,
+              "max_ms": 2.2642999999989115
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 294.8378999999986,
+              "max_ms": 294.8378999999986
+            }
+          },
+          "pg_pool_ms": 2838.8354999999992,
+          "commit_ms": 294.8378999999986,
+          "auth_ms": 2559.6533,
+          "quota_ms": 643.6954000000005,
+          "persist_ms": 1066.497199999998,
+          "serialize_ms": 0.018800000001647277,
+          "batch": "80c67419-1791-3a66-a29e-c8c8760071ac",
+          "id": "90214623-47bc-4c0d-947e-87f29d0cf137",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 16703.0556,
+          "status": 200,
+          "api_ms": 4270.8439
+        },
+        {
+          "started": 12431.2877,
+          "statements": 35,
+          "sql_ms": 1390.1550000000007,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 3.4385999999994965,
+              "max_ms": 3.4385999999994965
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 388.2551000000003,
+              "max_ms": 388.2551000000003
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 344.3421000000035,
+              "max_ms": 342.9832000000006
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 323.45230000000083,
+              "max_ms": 323.45230000000083
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 2.16990000000078,
+              "max_ms": 2.16990000000078
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 1.6612000000022817,
+              "max_ms": 1.6612000000022817
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 5.003900000003341,
+              "max_ms": 5.003900000003341
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.4971000000005006,
+              "max_ms": 2.4971000000005006
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 4.3663999999989755,
+              "max_ms": 2.377599999999802
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 5.805299999999988,
+              "max_ms": 3.290400000001682
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 2.2819999999992433,
+              "max_ms": 2.2819999999992433
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 2.172900000001391,
+              "max_ms": 2.172900000001391
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 3.8152999999983876,
+              "max_ms": 3.8152999999983876
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 4.667599999997037,
+              "max_ms": 2.7211999999999534
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 35.652399999995396,
+              "max_ms": 9.204399999998714
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 28.918499999999767,
+              "max_ms": 8.403000000002066
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 13.153400000002875,
+              "max_ms": 5.140900000002148
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.0070999999989,
+              "max_ms": 2.0070999999989
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 216.49389999999767,
+              "max_ms": 216.49389999999767
+            }
+          },
+          "pg_pool_ms": 3019.8318,
+          "commit_ms": 216.49389999999767,
+          "auth_ms": 2559.4714000000004,
+          "quota_ms": 645.7655999999988,
+          "persist_ms": 1221.3382999999994,
+          "serialize_ms": 0.01659999999901629,
+          "batch": "1f922c7b-a584-34a9-a9cb-d96eee96b03c",
+          "id": "e3ae9e4e-406a-44ab-bc8c-1d3b25d90c47",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 16858.5908,
+          "status": 200,
+          "api_ms": 4427.594300000001
+        },
+        {
+          "started": 12967.4344,
+          "statements": 35,
+          "sql_ms": 1351.2912999999971,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 2.5575000000008004,
+              "max_ms": 2.5575000000008004
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 376.8287999999993,
+              "max_ms": 376.8287999999993
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 323.66119999999864,
+              "max_ms": 322.1313999999984
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 318.97789999999986,
+              "max_ms": 318.97789999999986
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 1.529899999997724,
+              "max_ms": 1.529899999997724
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 5.138699999999517,
+              "max_ms": 5.138699999999517
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 2.3574999999982538,
+              "max_ms": 2.3574999999982538
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.310700000001816,
+              "max_ms": 2.310700000001816
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 5.050199999997858,
+              "max_ms": 2.695499999997992
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 5.968399999997928,
+              "max_ms": 3.5125999999982014
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 3.04569999999876,
+              "max_ms": 3.04569999999876
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 4.802299999999377,
+              "max_ms": 4.802299999999377
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 3.860100000001694,
+              "max_ms": 3.860100000001694
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 10.523700000001554,
+              "max_ms": 9.169300000001385
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 28.303799999997864,
+              "max_ms": 8.539099999998143
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 11.59649999999965,
+              "max_ms": 2.9191000000028
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 27.198900000006688,
+              "max_ms": 10.783300000002782
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.272499999999127,
+              "max_ms": 2.272499999999127
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 215.3070000000007,
+              "max_ms": 215.3070000000007
+            }
+          },
+          "pg_pool_ms": 2523.6120000000046,
+          "commit_ms": 215.3070000000007,
+          "auth_ms": 2345.5891999999985,
+          "quota_ms": 641.7013000000006,
+          "persist_ms": 903.6888000000017,
+          "serialize_ms": 0.015200000001641456,
+          "batch": "b6eb1da6-0f9f-3386-8d47-6dc29526c611",
+          "id": "576d2c3f-7ff9-47de-8fff-6205769e6c2e",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 16859.0601,
+          "status": 200,
+          "api_ms": 3891.8500000000004
+        },
+        {
+          "started": 12615.7392,
+          "statements": 35,
+          "sql_ms": 1371.6544000000085,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 5.066899999999805,
+              "max_ms": 5.066899999999805
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 370.4767000000011,
+              "max_ms": 370.4767000000011
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 342.747800000001,
+              "max_ms": 340.72130000000107
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 323.5002000000004,
+              "max_ms": 323.5002000000004
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 1.870999999999185,
+              "max_ms": 1.870999999999185
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 2.5496000000021013,
+              "max_ms": 2.5496000000021013
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 4.4816000000028,
+              "max_ms": 4.4816000000028
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.4465000000018335,
+              "max_ms": 2.4465000000018335
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 4.327499999999418,
+              "max_ms": 2.6260000000002037
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 5.101200000000972,
+              "max_ms": 3.2894999999989523
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 2.2683000000033644,
+              "max_ms": 2.2683000000033644
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 2.431800000002113,
+              "max_ms": 2.431800000002113
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 3.8372999999992317,
+              "max_ms": 3.8372999999992317
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 5.432699999997567,
+              "max_ms": 3.6586999999999534
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 31.81500000000233,
+              "max_ms": 9.954100000002654
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 31.36659999999756,
+              "max_ms": 8.21770000000106
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 11.715899999999237,
+              "max_ms": 3.3081999999994878
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.202499999999418,
+              "max_ms": 2.202499999999418
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 218.01529999999912,
+              "max_ms": 218.01529999999912
+            }
+          },
+          "pg_pool_ms": 2854.270700000001,
+          "commit_ms": 218.01529999999912,
+          "auth_ms": 2555.2219999999998,
+          "quota_ms": 629.5500000000011,
+          "persist_ms": 1058.1085000000003,
+          "serialize_ms": 0.01239999999961583,
+          "batch": "d146591b-9910-3ac7-aea0-d3422ada8a47",
+          "id": "765a2a56-1605-4ea7-a7c4-a3432bf646f5",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 16859.4192,
+          "status": 200,
+          "api_ms": 4243.883000000002
+        },
+        {
+          "started": 12965.6822,
+          "statements": 35,
+          "sql_ms": 1348.7343000000092,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 2.553600000001097,
+              "max_ms": 2.553600000001097
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 377.6190000000006,
+              "max_ms": 377.6190000000006
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 324.21680000000015,
+              "max_ms": 322.16929999999957
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 317.7396000000008,
+              "max_ms": 317.7396000000008
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 1.2457000000031258,
+              "max_ms": 1.2457000000031258
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 4.214700000000448,
+              "max_ms": 4.214700000000448
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 2.283899999998539,
+              "max_ms": 2.283899999998539
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 3.402200000000448,
+              "max_ms": 3.402200000000448
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 4.043399999998655,
+              "max_ms": 2.2514999999984866
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 4.270100000005186,
+              "max_ms": 3.189700000002631
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 2.435399999998481,
+              "max_ms": 2.435399999998481
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 3.352999999999156,
+              "max_ms": 3.352999999999156
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 3.2933999999986554,
+              "max_ms": 3.2933999999986554
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 3.9954999999972642,
+              "max_ms": 2.2760999999991327
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 16.309799999999086,
+              "max_ms": 4.505300000000716
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 34.414600000000064,
+              "max_ms": 7.882799999999406
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 21.351500000004307,
+              "max_ms": 6.233700000000681
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.4659000000028755,
+              "max_ms": 2.4659000000028755
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 219.52620000000024,
+              "max_ms": 219.52620000000024
+            }
+          },
+          "pg_pool_ms": 2525.127199999999,
+          "commit_ms": 219.52620000000024,
+          "auth_ms": 2347.8418999999994,
+          "quota_ms": 640.8199999999997,
+          "persist_ms": 904.7386999999999,
+          "serialize_ms": 0.008200000000215368,
+          "batch": "5077469a-db6c-3753-b5d3-c72554fae835",
+          "id": "1dbc7c1f-5105-4bff-94c2-96f8eeb77ba8",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 16859.7163,
+          "status": 200,
+          "api_ms": 3894.1586000000025
+        },
+        {
+          "started": 13133.8347,
+          "statements": 35,
+          "sql_ms": 1376.8807000000052,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 6.154300000000148,
+              "max_ms": 6.154300000000148
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 356.2572,
+              "max_ms": 356.2572
+            },
+            "audit_event": {
+              "count": 2,
+              "total_ms": 321.4566999999988,
+              "max_ms": 319.6206999999995
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 321.10260000000017,
+              "max_ms": 321.10260000000017
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 1.0627000000022235,
+              "max_ms": 1.0627000000022235
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 2.2233999999989464,
+              "max_ms": 2.2233999999989464
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 1.6057000000000698,
+              "max_ms": 1.6057000000000698
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 1.8813000000009197,
+              "max_ms": 1.8813000000009197
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 2,
+              "total_ms": 6.069900000002235,
+              "max_ms": 3.485100000001694
+            },
+            "gps_event_quarantine": {
+              "count": 2,
+              "total_ms": 5.101600000001781,
+              "max_ms": 2.7114000000001397
+            },
+            "gps_policy_delivery": {
+              "count": 1,
+              "total_ms": 3.3421999999991385,
+              "max_ms": 3.3421999999991385
+            },
+            "gps_effective_session": {
+              "count": 1,
+              "total_ms": 1.9411999999974796,
+              "max_ms": 1.9411999999974796
+            },
+            "unnest": {
+              "count": 1,
+              "total_ms": 2.928799999997864,
+              "max_ms": 2.928799999997864
+            },
+            "gps_offline_boot_clock": {
+              "count": 2,
+              "total_ms": 4.451000000000931,
+              "max_ms": 2.420399999999063
+            },
+            "gps_policy_exception": {
+              "count": 5,
+              "total_ms": 13.470400000005611,
+              "max_ms": 3.290100000001985
+            },
+            "gps_scheduled_session": {
+              "count": 5,
+              "total_ms": 14.849199999996927,
+              "max_ms": 4.439099999999598
+            },
+            "position_event": {
+              "count": 5,
+              "total_ms": 12.850399999999354,
+              "max_ms": 3.2383000000008906
+            },
+            "gps_sync_status": {
+              "count": 1,
+              "total_ms": 2.171700000002602,
+              "max_ms": 2.171700000002602
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 297.96039999999994,
+              "max_ms": 297.96039999999994
+            }
+          },
+          "pg_pool_ms": 2562.6593999999986,
+          "commit_ms": 297.96039999999994,
+          "auth_ms": 2177.485200000001,
+          "quota_ms": 643.7396000000008,
+          "persist_ms": 1137.3070999999982,
+          "serialize_ms": 0.021000000000640284,
+          "batch": "df804802-6c07-3de6-8bd7-3b4bd9f5e164",
+          "id": "95e8c6f6-edc9-4da2-8eca-998f0d048a70",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 17093.3162,
+          "status": 200,
+          "api_ms": 3959.776399999999
+        },
+        {
+          "started": 18528.9347,
+          "statements": 10,
+          "sql_ms": 591.5110000000022,
+          "sql": {
+            "device_session": {
+              "count": 1,
+              "total_ms": 2.5292000000008557,
+              "max_ms": 2.5292000000008557
+            },
+            "device_request_nonce": {
+              "count": 1,
+              "total_ms": 73.18240000000151,
+              "max_ms": 73.18240000000151
+            },
+            "audit_event": {
+              "count": 1,
+              "total_ms": 138.2592999999979,
+              "max_ms": 138.2592999999979
+            },
+            "gps_event_request_quota": {
+              "count": 1,
+              "total_ms": 169.90970000000016,
+              "max_ms": 169.90970000000016
+            },
+            "other": {
+              "count": 1,
+              "total_ms": 1.5580000000009022,
+              "max_ms": 1.5580000000009022
+            },
+            "geops_device": {
+              "count": 1,
+              "total_ms": 2.205200000000332,
+              "max_ms": 2.205200000000332
+            },
+            "mdm_binding": {
+              "count": 1,
+              "total_ms": 2.808600000000297,
+              "max_ms": 2.808600000000297
+            },
+            "gps_device_installation": {
+              "count": 1,
+              "total_ms": 2.3220000000001164,
+              "max_ms": 2.3220000000001164
+            },
+            "gps_mixed_batch_receipt": {
+              "count": 1,
+              "total_ms": 3.0023000000001048,
+              "max_ms": 3.0023000000001048
+            },
+            "commit": {
+              "count": 1,
+              "total_ms": 195.73430000000008,
+              "max_ms": 195.73430000000008
+            }
+          },
+          "pg_pool_ms": 0.25860000000102445,
+          "commit_ms": 195.73430000000008,
+          "auth_ms": 214.981200000002,
+          "quota_ms": 170.053100000001,
+          "persist_ms": 208.10399999999936,
+          "serialize_ms": 0.018899999999121064,
+          "batch": "7c5d930e-8879-32f5-b8e5-6b2e324c5660",
+          "id": "8517e1c1-9ad2-4a5d-89d2-c12dff877727",
+          "route": "/v3/device/gps/batches",
+          "gps": true,
+          "serialize_at": 19122.4944,
+          "status": 200,
+          "api_ms": 593.9654999999984
+        }
+      ],
+      "apiErrors": [
+        {
+          "route": "/v3/device/gps/batches",
+          "kind": "pool_acquire_timeout",
+          "id": "5c3dbe7b-fdfe-4a7c-a420-79ef068d3533",
+          "frames": [
+            "at <lab>/node_modules/pg-pool/index.js:45:11",
+            "at runNextTicks (node:internal/process/task_queues:65:5)",
+            "at listOnTimeout (node:internal/timers:567:9)",
+            "at process.processTimers (node:internal/timers:541:7)",
+            "at async appendAudit (<lab>/apps/api/src/audit/index.ts:19:3)",
+            "at async MeasuredSessions.verifyRequest (<lab>/apps/api/src/device-identity/session.ts:200:5)",
+            "at async MeasuredSessions.verifyRequest (file:///C:/Users/kmena/.codex/worktrees/spec06-map-ux/Geops/apps/api/test/spec06-w6-gps-load.mjs:229:14)"
+          ]
+        },
+        {
+          "route": "/v3/device/gps/batches",
+          "kind": "pool_acquire_timeout",
+          "id": "9605325a-3393-49da-9d2b-70d6b9bd58b8",
+          "frames": [
+            "at <lab>/node_modules/pg-pool/index.js:45:11",
+            "at async appendAudit (<lab>/apps/api/src/audit/index.ts:19:3)",
+            "at async MeasuredSessions.verifyRequest (<lab>/apps/api/src/device-identity/session.ts:200:5)",
+            "at async MeasuredSessions.verifyRequest (file:///C:/Users/kmena/.codex/worktrees/spec06-map-ux/Geops/apps/api/test/spec06-w6-gps-load.mjs:229:14)",
+            "at async handleMixed (<lab>/apps/api/src/gps-event-routes.ts:37:25)"
+          ]
+        },
+        {
+          "route": "/v3/device/gps/batches",
+          "kind": "pool_acquire_timeout",
+          "id": "cd777b55-18a9-4458-8046-d42881197134",
+          "frames": [
+            "at <lab>/node_modules/pg-pool/index.js:45:11",
+            "at runNextTicks (node:internal/process/task_queues:65:5)",
+            "at listOnTimeout (node:internal/timers:567:9)",
+            "at process.processTimers (node:internal/timers:541:7)",
+            "at async appendAudit (<lab>/apps/api/src/audit/index.ts:19:3)",
+            "at async MeasuredSessions.verifyRequest (<lab>/apps/api/src/device-identity/session.ts:200:5)",
+            "at async MeasuredSessions.verifyRequest (file:///C:/Users/kmena/.codex/worktrees/spec06-map-ux/Geops/apps/api/test/spec06-w6-gps-load.mjs:229:14)"
+          ]
+        },
+        {
+          "route": "/v3/device/gps/batches",
+          "kind": "pool_acquire_timeout",
+          "id": "99abde44-286a-4b33-b7a5-2f46186b6bf0",
+          "frames": [
+            "at <lab>/node_modules/pg-pool/index.js:45:11",
+            "at runNextTicks (node:internal/process/task_queues:65:5)",
+            "at listOnTimeout (node:internal/timers:567:9)",
+            "at process.processTimers (node:internal/timers:541:7)",
+            "at async appendAudit (<lab>/apps/api/src/audit/index.ts:19:3)",
+            "at async MeasuredSessions.verifyRequest (<lab>/apps/api/src/device-identity/session.ts:200:5)",
+            "at async MeasuredSessions.verifyRequest (file:///C:/Users/kmena/.codex/worktrees/spec06-map-ux/Geops/apps/api/test/spec06-w6-gps-load.mjs:229:14)"
+          ]
+        },
+        {
+          "route": "/v1/admin/devices/:device_id/locations/preview",
+          "kind": "map_read_busy",
+          "id": "06b63450-1d88-4bb3-a722-6337c72dfe31",
+          "cause": "pool_acquire_timeout",
+          "frames": [
+            "at mapBusy (<lab>/apps/api/src/db/map-read-retry.ts:26:17)",
+            "at retryMapRead (<lab>/apps/api/src/db/map-read-retry.ts:46:12)"
+          ]
+        },
+        {
+          "route": "/v3/device/gps/batches",
+          "kind": "pool_acquire_timeout",
+          "id": "3c9150bf-01c1-40bd-8ffd-e12797803085",
+          "frames": [
+            "at <lab>/node_modules/pg-pool/index.js:45:11",
+            "at runNextTicks (node:internal/process/task_queues:65:5)",
+            "at listOnTimeout (node:internal/timers:567:9)",
+            "at process.processTimers (node:internal/timers:541:7)",
+            "at async MeasuredGps.checkQuota (<lab>/apps/api/src/gps-event-service.ts:118:20)",
+            "at async MeasuredGps.checkQuota (file:///C:/Users/kmena/.codex/worktrees/spec06-map-ux/Geops/apps/api/test/spec06-w6-gps-load.mjs:190:14)",
+            "at async handleMixed (<lab>/apps/api/src/gps-event-routes.ts:39:7)"
+          ]
+        },
+        {
+          "route": "/v3/device/gps/batches",
+          "kind": "pool_acquire_timeout",
+          "id": "3424a217-30f5-441a-b4ac-40cb2cc10925",
+          "frames": [
+            "at <lab>/node_modules/pg-pool/index.js:45:11",
+            "at runNextTicks (node:internal/process/task_queues:65:5)",
+            "at listOnTimeout (node:internal/timers:567:9)",
+            "at process.processTimers (node:internal/timers:541:7)",
+            "at async appendAudit (<lab>/apps/api/src/audit/index.ts:19:3)",
+            "at async MeasuredSessions.verifyRequest (<lab>/apps/api/src/device-identity/session.ts:200:5)",
+            "at async MeasuredSessions.verifyRequest (file:///C:/Users/kmena/.codex/worktrees/spec06-map-ux/Geops/apps/api/test/spec06-w6-gps-load.mjs:229:14)"
+          ]
+        },
+        {
+          "route": "/v3/device/gps/batches",
+          "kind": "pool_acquire_timeout",
+          "id": "4b4af2a6-6c44-43e5-8a1f-7a4f22afd63f",
+          "frames": [
+            "at <lab>/node_modules/pg-pool/index.js:45:11",
+            "at runNextTicks (node:internal/process/task_queues:65:5)",
+            "at listOnTimeout (node:internal/timers:567:9)",
+            "at process.processTimers (node:internal/timers:541:7)",
+            "at async MeasuredGps.checkQuota (<lab>/apps/api/src/gps-event-service.ts:118:20)",
+            "at async MeasuredGps.checkQuota (file:///C:/Users/kmena/.codex/worktrees/spec06-map-ux/Geops/apps/api/test/spec06-w6-gps-load.mjs:190:14)",
+            "at async handleMixed (<lab>/apps/api/src/gps-event-routes.ts:39:7)"
+          ]
+        },
+        {
+          "route": "/v3/device/gps/batches",
+          "kind": "pool_acquire_timeout",
+          "id": "569ecda8-a34a-4c77-821a-1e586afb59a1",
+          "frames": [
+            "at <lab>/node_modules/pg-pool/index.js:45:11",
+            "at runNextTicks (node:internal/process/task_queues:65:5)",
+            "at listOnTimeout (node:internal/timers:567:9)",
+            "at process.processTimers (node:internal/timers:541:7)",
+            "at async MeasuredGps.checkQuota (<lab>/apps/api/src/gps-event-service.ts:118:20)",
+            "at async MeasuredGps.checkQuota (file:///C:/Users/kmena/.codex/worktrees/spec06-map-ux/Geops/apps/api/test/spec06-w6-gps-load.mjs:190:14)",
+            "at async handleMixed (<lab>/apps/api/src/gps-event-routes.ts:39:7)"
+          ]
+        },
+        {
+          "route": "/v3/device/gps/batches",
+          "kind": "pool_acquire_timeout",
+          "id": "62684a95-2b25-4d6f-bf53-716cd2550754",
+          "frames": [
+            "at <lab>/node_modules/pg-pool/index.js:45:11",
+            "at async MeasuredGps.checkQuota (<lab>/apps/api/src/gps-event-service.ts:118:20)",
+            "at async MeasuredGps.checkQuota (file:///C:/Users/kmena/.codex/worktrees/spec06-map-ux/Geops/apps/api/test/spec06-w6-gps-load.mjs:190:14)",
+            "at async handleMixed (<lab>/apps/api/src/gps-event-routes.ts:39:7)"
+          ]
+        },
+        {
+          "route": "/v3/device/gps/batches",
+          "kind": "pool_acquire_timeout",
+          "id": "176638a1-9245-4d14-852d-3143d66b9e3b",
+          "frames": [
+            "at <lab>/node_modules/pg-pool/index.js:45:11",
+            "at async MeasuredGps.checkQuota (<lab>/apps/api/src/gps-event-service.ts:118:20)",
+            "at async MeasuredGps.checkQuota (file:///C:/Users/kmena/.codex/worktrees/spec06-map-ux/Geops/apps/api/test/spec06-w6-gps-load.mjs:190:14)",
+            "at async handleMixed (<lab>/apps/api/src/gps-event-routes.ts:39:7)"
+          ]
+        }
+      ],
+      "database_bytes_growth": 466944,
+      "attempts": [
+        {
+          "version": 3,
+          "first": true,
+          "status": 500,
+          "ack_ms": 3959.0853000000006,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 114
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 500,
+          "ack_ms": 3954.8596,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 114
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 500,
+          "ack_ms": 4115.0638,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 114
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 500,
+          "ack_ms": 4114.2433,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 114
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 500,
+          "ack_ms": 4367.9185,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 114
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 500,
+          "ack_ms": 4297.9490000000005,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 114
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 500,
+          "ack_ms": 4365.425299999999,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 114
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 500,
+          "ack_ms": 4707.1679,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 114
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 500,
+          "ack_ms": 4711.637199999999,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 114
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 500,
+          "ack_ms": 4871.0664000000015,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 114
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 6502.662200000001,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 6682.581,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 6839.419900000001,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 6829.382,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 6838.9997,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 6833.836299999999,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 7023.731400000001,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 7207.345300000001,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 7227.7101999999995,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 7235.811299999999,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 7218.6227,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 7399.98,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 7578.731400000001,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 7588.587599999999,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 7597.276900000001,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": false,
+          "status": 200,
+          "ack_ms": 3684.4383000000016,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": false,
+          "status": 200,
+          "ack_ms": 3901.066999999999,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": false,
+          "status": 200,
+          "ack_ms": 4239.416299999999,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": false,
+          "status": 200,
+          "ack_ms": 3905.2298999999985,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": false,
+          "status": 200,
+          "ack_ms": 4273.916799999999,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": false,
+          "status": 200,
+          "ack_ms": 4431.5206,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": false,
+          "status": 200,
+          "ack_ms": 3894.424499999999,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": false,
+          "status": 200,
+          "ack_ms": 4247.231900000001,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": false,
+          "status": 200,
+          "ack_ms": 3897.593499999999,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": false,
+          "status": 200,
+          "ack_ms": 3962.876000000002,
+          "deliberate_replay": false,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        },
+        {
+          "version": 3,
+          "first": true,
+          "status": 200,
+          "ack_ms": 595.932499999999,
+          "deliberate_replay": true,
+          "body_bytes": 2368,
+          "response_bytes": 382
+        }
+      ],
+      "maps": [
+        {
+          "endpoint": "commercial",
+          "ms": 2269.8158999999996,
+          "status": 200,
+          "bytes": 130
+        },
+        {
+          "endpoint": "catalog",
+          "ms": 2353.040799999999,
+          "status": 200,
+          "bytes": 160648
+        },
+        {
+          "endpoint": "compliance",
+          "ms": 2638.5056999999997,
+          "status": 200,
+          "bytes": 5077
+        },
+        {
+          "endpoint": "catalog",
+          "ms": 4461.1314999999995,
+          "status": 200,
+          "bytes": 48218
+        },
+        {
+          "endpoint": "preview",
+          "ms": 10020.917899999999,
+          "status": 200,
+          "bytes": 178571
+        },
+        {
+          "endpoint": "catalog",
+          "ms": 2423.541299999999,
+          "status": 200,
+          "bytes": 160648
+        },
+        {
+          "endpoint": "commercial",
+          "ms": 2438.3315999999995,
+          "status": 200,
+          "bytes": 133
+        },
+        {
+          "endpoint": "compliance",
+          "ms": 2637.7097000000012,
+          "status": 200,
+          "bytes": 5077
+        },
+        {
+          "endpoint": "catalog",
+          "ms": 4575.8958,
+          "status": 200,
+          "bytes": 48218
+        },
+        {
+          "endpoint": "preview",
+          "ms": 10199.6508,
+          "status": 200,
+          "bytes": 127
+        },
+        {
+          "endpoint": "commercial",
+          "ms": 2184.584500000001,
+          "status": 200,
+          "bytes": 133
+        },
+        {
+          "endpoint": "catalog",
+          "ms": 2238.605600000001,
+          "status": 200,
+          "bytes": 160648
+        },
+        {
+          "endpoint": "compliance",
+          "ms": 2459.395700000001,
+          "status": 200,
+          "bytes": 5077
+        },
+        {
+          "endpoint": "preview",
+          "ms": 4258.2804,
+          "status": 503,
+          "bytes": 126,
+          "id": "06b63450-1d88-4bb3-a722-6337c72dfe31",
+          "code": "map_read_busy",
+          "retry_after": "1"
+        },
+        {
+          "endpoint": "catalog",
+          "ms": 4582.6973,
+          "status": 200,
+          "bytes": 48218
+        }
+      ]
+    }
+  ],
+  "complete": true,
+  "supervisor_sessions": 3,
+  "finished_utc": "2026-12-06T20:31:03.597Z"
+}

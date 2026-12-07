@@ -16,7 +16,9 @@ const captureSeconds = 60;
 const syncSeconds = 300;
 const workerBudget = { scanLimit: 100, jobLimit: 1 };
 const revision = process.env.GEOPS_W6_R3_REVISION || undefined;
-const r4Run = process.env.GEOPS_W6_R4_RUN || undefined;
+const r5Run = process.env.GEOPS_W6_R5_RUN || undefined;
+const r5Gate = Boolean(r5Run && process.env.GEOPS_W6_R5_GATE === '1');
+const r4Run = r5Run ?? (process.env.GEOPS_W6_R4_RUN || undefined);
 assert.ok(!r4Run || /^[a-z0-9-]{1,64}$/.test(r4Run));
 assert.ok(
   revision === undefined ||
@@ -29,11 +31,13 @@ assert.ok(
       'candidate-scale',
     ].includes(revision),
 );
-const directory = r4Run
-  ? 'output/spec06-w6-r4'
-  : revision
-    ? 'output/spec06-w6-r3'
-    : 'output/spec06-w6-r2';
+const directory = r5Run
+  ? 'output/spec06-w6-r5'
+  : r4Run
+    ? 'output/spec06-w6-r4'
+    : revision
+      ? 'output/spec06-w6-r3'
+      : 'output/spec06-w6-r2';
 const script = (name) => fileURLToPath(new URL(name, import.meta.url));
 
 function child(file, role) {
@@ -401,6 +405,14 @@ async function mapRead(origin, cookie, row, start, end, plans, firstPoll) {
       `/v1/admin/compliance?from=${week}&to=${start.toISOString().slice(0, 10)}&limit=100`,
     ),
     ...(firstPoll ? [catalog()] : []),
+    ...(r5Gate && firstPoll
+      ? [
+          read('client_capabilities', '/v1/admin/client-capabilities'),
+          read('gps_capabilities', '/v1/admin/gps-capabilities'),
+          read('devices', '/v1/admin/gps-devices'),
+          read('original', `/v1/admin/devices/${row.device}/locations?${query}&limit=25`),
+        ]
+      : []),
   ]);
   return items;
 }
@@ -439,7 +451,9 @@ async function reconcile(database, offered, acknowledged, devices) {
   const ids = devices.map((row) => row.device);
   const stored = (
     await database.query(
-      'SELECT event_id,device_id,captured_at,time_evidence,commercial_scan_at IS NOT NULL AS scanned FROM position_event WHERE device_id=ANY($1::uuid[])',
+      `SELECT event_id,device_id,captured_at,time_evidence,commercial_scan_at IS NOT NULL AS scanned
+       ${r5Run ? ',ST_X(geom::geometry) AS longitude,ST_Y(geom::geometry) AS latitude,accuracy_m' : ''}
+       FROM position_event WHERE device_id=ANY($1::uuid[])`,
       [ids],
     )
   ).rows;
@@ -452,6 +466,11 @@ async function reconcile(database, offered, acknowledged, devices) {
     const event = offeredById.get(row.event_id);
     assert.equal(row.device_id, event?.device, 'same device and event identity');
     assert.equal(row.captured_at.toISOString(), event.captured_at, 'capture time unchanged');
+    if (r5Run) {
+      assert.equal(row.longitude, event.longitude, 'longitude unchanged');
+      assert.equal(row.latitude, event.latitude, 'latitude unchanged');
+      assert.equal(Number(row.accuracy_m), event.accuracy_m, 'accuracy unchanged');
+    }
     assert.equal(
       row.time_evidence,
       event.version === 3 ? 'DEVICE_CLOCK_OFFLINE_V2' : 'SERVER_ANCHORED_V1',
@@ -466,6 +485,28 @@ async function reconcile(database, offered, acknowledged, devices) {
     durableWithoutAck,
     unpersistedOffered: offeredById.size,
   };
+}
+
+async function checkDurableReceipts(database, acknowledgements) {
+  const { rows } = await database.query(
+    `SELECT device_id,batch_id,persisted_at,accepted_event_ids,duplicate_event_ids,session_mappings
+     FROM gps_mixed_batch_receipt WHERE batch_id=ANY($1::uuid[])`,
+    [[...acknowledgements.keys()]],
+  );
+  assert.equal(
+    rows.length,
+    acknowledgements.size,
+    'one durable receipt for every acknowledged batch',
+  );
+  for (const row of rows) {
+    const { device, ack } = acknowledgements.get(row.batch_id);
+    assert.equal(row.device_id, device);
+    assert.equal(row.persisted_at.toISOString(), ack.persisted_at);
+    assert.deepEqual(row.accepted_event_ids, ack.accepted_event_ids);
+    assert.deepEqual(row.duplicate_event_ids, ack.duplicate_event_ids);
+    assert.deepEqual(row.session_mappings, ack.session_mappings);
+  }
+  return rows.length;
 }
 
 async function replayLostReceipts({ database, devices, origin, start }) {
@@ -591,8 +632,15 @@ export async function runR4VisualTraffic({ database, devices, start, directories
   const deadline = Date.now() + 900_000;
   const offers = [];
   const acknowledged = [];
+  const acknowledgements = new Map();
   const results = [];
-  const base = Date.now() + 20000;
+  let fixtureCheckpointMs;
+  if (r5Run && process.env.GEOPS_W6_R5_VISUAL_SETTLED === '1') {
+    const before = performance.now();
+    await database.query('CHECKPOINT');
+    fixtureCheckpointMs = performance.now() - before;
+  }
+  const base = Date.now() + (r5Run ? 8000 : 20000);
   await writeFile(ready, new Date(base).toISOString());
   for (let cycle = 0; Date.now() < deadline; cycle++) {
     const due = base + cycle * syncSeconds * 1000;
@@ -629,7 +677,8 @@ export async function runR4VisualTraffic({ database, devices, start, directories
             ms: response.ack_ms,
           });
           if (response.status === 200) {
-            assertAck(response, packet);
+            const ack = assertAck(response, packet);
+            if (r5Run) acknowledgements.set(packet.batchId, { device: row.device, ack });
             acknowledged.push(...items);
             return;
           }
@@ -639,6 +688,7 @@ export async function runR4VisualTraffic({ database, devices, start, directories
     );
   }
   const state = await reconcile(database, offers, acknowledged, devices);
+  const receipts = r5Run ? await checkDurableReceipts(database, acknowledgements) : undefined;
   await writeFile(
     report,
     JSON.stringify(
@@ -646,8 +696,10 @@ export async function runR4VisualTraffic({ database, devices, start, directories
         devices: devices.length,
         cadence_s: syncSeconds,
         capture_s: captureSeconds,
+        fixture_checkpoint_ms: fixtureCheckpointMs,
         offered: offers.length,
         acknowledged: acknowledged.length,
+        durable_receipts: receipts,
         ...state,
         results,
       },
@@ -701,6 +753,7 @@ async function runPhase(context, plan) {
   const previousEvent = new Map();
   const offeredEvents = [];
   const expected = [];
+  const acknowledgements = new Map();
   const pending = [];
   let recovery;
   const maps = [];
@@ -762,6 +815,7 @@ async function runPhase(context, plan) {
             planned_seconds: plan.seconds,
             offered: offeredEvents.length,
             acknowledged: expected.length,
+            ...(r5Run ? { ack_p95_ms: percentiles(requestSamples.map((row) => row.ack_ms)).p95 } : {}),
             http_failures: attempts.filter((attempt) => attempt.status !== 200).length,
             map_failures: maps.filter((entry) => entry.status !== 200).length,
           },
@@ -834,6 +888,7 @@ async function runPhase(context, plan) {
       throw error;
     }
     previousEvent.set(offer.row.device, events.at(-1));
+    if (r5Run) acknowledgements.set(packet.batchId, { device: offer.row.device, ack });
     expected.push(...identities);
     const firstAck = performance.now();
     const sample = {
@@ -901,7 +956,9 @@ async function runPhase(context, plan) {
           pending.slice(index, index + 3).map(async (item) => {
             const result = await sendWithRetry(item.offer.row, item.packet, item.version);
             try {
-              assertAck(result, item.packet, null, item.repeated);
+              const ack = assertAck(result, item.packet, null, item.repeated);
+              if (r5Run)
+                acknowledgements.set(item.packet.batchId, { device: item.offer.row.device, ack });
               expected.push(...item.identities);
               const completed = performance.now();
               requestSamples.push({
@@ -960,10 +1017,13 @@ async function runPhase(context, plan) {
     }
   }
   let reconciled;
+  let durableReceipts;
   try {
     reconciled = await reconcile(database, offeredEvents, expected, context.devices);
+    if (r5Run) durableReceipts = await checkDurableReceipts(database, acknowledgements);
   } catch (error) {
     faults.push(error.message);
+    reconciled = undefined;
   }
   const initial = resources[0];
   const last = resources.at(-1);
@@ -1004,6 +1064,7 @@ async function runPhase(context, plan) {
     offered_batches: offers.length,
     offered_positions: offers.reduce((total, offer) => total + offer.captures.length, 0),
     accepted: expected.length,
+    ...(r5Run ? { durable_receipts: durableReceipts } : {}),
     persisted: reconciled?.persisted,
     durable_without_ack: reconciled?.durableWithoutAck,
     unpersisted_offered: reconciled?.unpersistedOffered,
@@ -1143,6 +1204,14 @@ function plansFor(mode, selection) {
     })),
   );
   if (mode === 'smoke') return [{ ...reconnections[0], scenario: 'smoke', outage: 15, seconds: 9 }];
+  if (r5Run && mode === 'recheck' && selection === 'r5-screen') {
+    return all
+      .filter((plan) => plan.count === 25 && plan.mode === 'synchronized' && !plan.active)
+      .map((plan) => ({ ...plan, scenario: 'audit', seconds: 24 }));
+  }
+  if (r5Run && mode === 'recheck' && selection === 'r5-nominal') {
+    return all.filter((plan) => plan.scenario === 'nominal' && !plan.active);
+  }
   if (r4Run && mode === 'recheck' && selection === 'r4-audit') {
     return all
       .filter((plan) => plan.count === 25 && plan.mode === 'synchronized')
@@ -1153,6 +1222,13 @@ function plansFor(mode, selection) {
       }));
   }
   if (mode === 'continuous') {
+    if (r5Run) {
+      const synchronized = all.find((entry) => entry.mode === 'synchronized' && !entry.active);
+      return [
+        { ...synchronized, scenario: 'audit', seconds: 24 },
+        { ...synchronized, scenario: 'stability', seconds: 7200 },
+      ];
+    }
     const distributed = all.find((entry) => entry.mode === 'distributed' && entry.active);
     return [{ ...distributed, scenario: 'stability', seconds: 7200 }];
   }
@@ -1226,16 +1302,26 @@ export async function runCapacity(context) {
   const mode = process.env.GEOPS_W6_R2_PLAN ?? 'all';
   const selection = process.env.GEOPS_W6_R2_CASES ?? '';
   const r4Receipts =
-    r4Run && mode === 'recheck' && ['r4-receipts', 'r4-qualification'].includes(selection);
+    r4Run &&
+    mode === 'recheck' &&
+    ['r4-receipts', 'r4-qualification', 'r5-qualification'].includes(selection);
   const plans =
     selection === 'r4-receipts' && r4Receipts
       ? []
-      : plansFor(mode, selection === 'r4-qualification' && r4Receipts ? 'r4-audit' : selection);
+      : plansFor(
+          mode,
+          selection === 'r5-qualification' && r5Run
+            ? 'r5-screen'
+            : selection === 'r4-qualification' && r4Receipts
+              ? 'r4-audit'
+              : selection,
+        );
   const api = child('spec06-w6-gps-load.mjs', 'api');
   const data = {
     mode,
     ...(revision ? { revision } : {}),
     ...(r4Run ? { run: r4Run } : {}),
+    ...(r5Run ? { restore_gate: r5Gate } : {}),
     capture_s: captureSeconds,
     sync_s: syncSeconds,
     worker: { ...workerBudget, debounce_s: 60, tick_s: 5 },
@@ -1260,7 +1346,7 @@ export async function runCapacity(context) {
       console.log('W6-R4 replay: 355 observed ACK → 375 confirmed durable positions');
     }
     const cookies = [];
-    const separateSessions = r4Run && !r4Receipts && !r4Run.startsWith('audit-');
+    const separateSessions = r5Gate || (r4Run && !r4Receipts && !r4Run.startsWith('audit-'));
     const supervisorSessions = separateSessions
       ? Math.max(1, ...plans.map((plan) => plan.supervisors))
       : 1;
@@ -1285,6 +1371,19 @@ export async function runCapacity(context) {
       )
     ).rows[0].n;
     await context.seedTrack();
+    if (r5Run) {
+      const {
+        rows: [durability],
+      } = await context.database.query(
+        `SELECT current_setting('fsync') AS fsync,
+                current_setting('synchronous_commit') AS synchronous_commit,
+                current_setting('full_page_writes') AS full_page_writes,
+                current_setting('wal_sync_method') AS wal_sync_method`,
+      );
+      for (const key of ['fsync', 'synchronous_commit', 'full_page_writes'])
+        assert.equal(durability[key], 'on');
+      data.durability = durability;
+    }
     let sites = initialSites;
     for (const [cohort, plan] of plans.entries()) {
       // Reset only ephemeral queue fixtures after recording their last state.
@@ -1298,6 +1397,12 @@ export async function runCapacity(context) {
         assert.ok(sites < plan.sites, 'Catalog grows monotonically within each run');
         await context.seedCatalog(plan.sites - initialSites);
         sites = plan.sites;
+      }
+      if (r5Run && (selection === 'r5-nominal' || plan.scenario === 'stability')) {
+        // Finish the synthetic fixture's disk writes before starting the timed workload.
+        const before = performance.now();
+        await context.database.query('CHECKPOINT');
+        plan.fixture_checkpoint_ms = performance.now() - before;
       }
       console.log(
         `W6-R2 ${plan.scenario} ${plan.count} ${plan.mode} worker=${plan.active} started`,

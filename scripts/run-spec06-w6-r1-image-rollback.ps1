@@ -2,12 +2,12 @@
 param([string]$Candidate = 'HEAD',
   [string]$Baseline = '1fd3ff0608bdac06bfae2e64f769faf771e54f29',
   [switch]$ReuseImages, [switch]$ReusePriorImage, [switch]$OfflineRuntimeInstall, [switch]$W6R3Evidence,
-  [switch]$W6R4Evidence)
+  [switch]$W6R4Evidence, [switch]$W6R5Evidence)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-if ($W6R3Evidence -and $W6R4Evidence) { throw 'Choose one rollback evidence directory.' }
-$out = Join-Path $root $(if ($W6R4Evidence) { 'output/spec06-w6-r4/image' } elseif ($W6R3Evidence) { 'output/spec06-w6-r3/image' } else { 'output/spec06-w6-r1/image' })
+if (@($W6R3Evidence,$W6R4Evidence,$W6R5Evidence).Where({ $_ }).Count -gt 1) { throw 'Choose one rollback evidence directory.' }
+$out = Join-Path $root $(if ($W6R5Evidence) { 'output/spec06-w6-r5/image' } elseif ($W6R4Evidence) { 'output/spec06-w6-r4/image' } elseif ($W6R3Evidence) { 'output/spec06-w6-r3/image' } else { 'output/spec06-w6-r1/image' })
 $tmp = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) "geops-w6-r1-image-$PID")
 $tag = "geops-spec06-w6-r1-image-$PID"
 $pg = "$tag-db"
@@ -126,6 +126,7 @@ function Smoke([int]$ExpectedCatalog) {
 function Fingerprint {
   $tables = @('geops_schema_migrations','client','client_site','client_geofence_revision','agent_device_link',
     'position_event','gps_event_batch_receipt','commercial_workday_window','commercial_extra_visit_current','commercial_extra_visit_job')
+  if ($W6R5Evidence) { $tables += 'gps_mixed_batch_receipt' }
   $result = @{ database_oid = Sql $target "SELECT oid FROM pg_database WHERE datname=current_database()" }
   foreach ($table in $tables) {
     $result[$table] = Sql $target "SELECT count(*) || ':' || md5(coalesce(string_agg(to_jsonb(t)::text,E'\n' ORDER BY to_jsonb(t)::text),'')) FROM $table t"
@@ -145,8 +146,9 @@ try {
     prior = $prior
     candidate = $next
     result = 'IMAGES_BUILT'
-    configuration = @{ api = 'normal image CMD'; offline_runtime_install = [bool]$OfflineRuntimeInstall; postgres = 'postgis/postgis:18-3.6'; data = 'synthetic'; mdm = 'disabled'; worker_scan = 100; worker_concurrency = 1 }
+    configuration = @{ api = 'normal image CMD'; offline_runtime_install = [bool]$OfflineRuntimeInstall; postgres = 'postgis/postgis:18-3.6'; data = 'synthetic'; mdm = 'disabled'; worker_enabled = -not $W6R5Evidence }
   }
+  if (-not $W6R5Evidence) { $report.configuration.worker_scan = 100; $report.configuration.worker_concurrency = 1 }
   $reportPath = Join-Path $out 'rollback.json'
   $report | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $reportPath
   $priorLedger = ConvertTo-Json -Compress -Depth 6 -InputObject $prior.details.ledger
@@ -214,26 +216,30 @@ try {
   Write-Output 'Candidate image ready and signed GPS activity persisted.'
   Stop-Api
 
-  # The production entry point requires the restore suffix. The lab worker gate requires the
-  # numeric test name. Rename the same disposable database while both processes are quiescent.
-  Sql postgres "ALTER DATABASE $target RENAME TO $database" | Out-Null
-  docker run --name $worker --network "container:$pg" -d -e GEOPS_DATA_MODE=synthetic `
-    -e GEOPS_COMMERCIAL_AUTO_EVALUATION=lab -e GEOPS_COMMERCIAL_DEBOUNCE_S=1 `
-    -e "DATABASE_URL=postgres://postgres:synthetic-only@127.0.0.1:5432/$database" `
-    --entrypoint node $next.image_id apps/api/dist/commercial-extra-worker-main.js | Out-Null
-  $workerStarted = $true
-  for ($attempt = 0; $attempt -lt 30; $attempt++) {
-    $ticks = @(docker logs $worker) | Where-Object { $_ -match '^GEOPS commercial lab worker \{' }
-    if ($ticks -match '"processed":[1-9]') { break }
-    Start-Sleep -Seconds 2
+  if (-not $W6R5Evidence) {
+    # The production entry point requires the restore suffix. The lab worker gate requires the
+    # numeric test name. Rename the same disposable database while both processes are quiescent.
+    Sql postgres "ALTER DATABASE $target RENAME TO $database" | Out-Null
+    docker run --name $worker --network "container:$pg" -d -e GEOPS_DATA_MODE=synthetic `
+      -e GEOPS_COMMERCIAL_AUTO_EVALUATION=lab -e GEOPS_COMMERCIAL_DEBOUNCE_S=1 `
+      -e "DATABASE_URL=postgres://postgres:synthetic-only@127.0.0.1:5432/$database" `
+      --entrypoint node $next.image_id apps/api/dist/commercial-extra-worker-main.js | Out-Null
+    $workerStarted = $true
+    for ($attempt = 0; $attempt -lt 30; $attempt++) {
+      $ticks = @(docker logs $worker) | Where-Object { $_ -match '^GEOPS commercial lab worker \{' }
+      if ($ticks -match '"processed":[1-9]') { break }
+      Start-Sleep -Seconds 2
+    }
+    if (-not ($ticks -match '"processed":[1-9]')) { throw 'Candidate worker did not evaluate the GPS evidence.' }
+    docker stop -t 30 $worker | Out-Null
+    $workerState = (docker inspect $worker | ConvertFrom-Json)[0].State
+    if ($workerState.ExitCode -ne 0 -or (Sql $database "SELECT count(*) FROM commercial_extra_visit_job WHERE state='RUNNING'") -ne '0') { throw 'Worker did not drain safely.' }
+    $report.worker_ticks = @($ticks | ForEach-Object { $_.Substring('GEOPS commercial lab worker '.Length) | ConvertFrom-Json })
+    Sql postgres "ALTER DATABASE $database RENAME TO $target" | Out-Null
+    Write-Output 'Candidate worker evaluated committed positions and drained safely.'
+  } elseif ((Sql $target 'SELECT count(*) FROM position_event WHERE commercial_scan_at IS NOT NULL') -ne '0') {
+    throw 'The worker-off rehearsal found commercially scanned positions.'
   }
-  if (-not ($ticks -match '"processed":[1-9]')) { throw 'Candidate worker did not evaluate the GPS evidence.' }
-  docker stop -t 30 $worker | Out-Null
-  $workerState = (docker inspect $worker | ConvertFrom-Json)[0].State
-  if ($workerState.ExitCode -ne 0 -or (Sql $database "SELECT count(*) FROM commercial_extra_visit_job WHERE state='RUNNING'") -ne '0') { throw 'Worker did not drain safely.' }
-  $report.worker_ticks = @($ticks | ForEach-Object { $_.Substring('GEOPS commercial lab worker '.Length) | ConvertFrom-Json })
-  Sql postgres "ALTER DATABASE $database RENAME TO $target" | Out-Null
-  Write-Output 'Candidate worker evaluated committed positions and drained safely.'
   $before = Fingerprint
   $rollback = [Diagnostics.Stopwatch]::StartNew()
   Start-Api $prior 'rollback'
@@ -248,8 +254,13 @@ try {
   $from = [Uri]::EscapeDataString([DateTime]::UtcNow.AddHours(-5).ToString($utcFormat))
   $to = [Uri]::EscapeDataString([DateTime]::UtcNow.ToString($utcFormat))
   $visits = Invoke-RestMethod -Uri "$base/v1/admin/commercial-extra-visits?device_id=$deviceId&from=$from&to=$to" -WebSession $user.session
-  if (-not ($visits.items | Where-Object { $_.status -eq 'COMPLETED' -and $_.credited_s -ge 600 })) { throw 'Prior image did not read the worker evaluation on 0044.' }
-  $report.rollback_smoke.commercial_evaluation_read = $true
+  if ($W6R5Evidence) {
+    if (-not $visits.PSObject.Properties['items'] -or @($visits.items).Count -ne 0) { throw 'Unexpected evaluations in the worker-off rehearsal.' }
+    $report.rollback_smoke.commercial_read_worker_off = $true
+  } else {
+    if (-not ($visits.items | Where-Object { $_.status -eq 'COMPLETED' -and $_.credited_s -ge 600 })) { throw 'Prior image did not read the worker evaluation on 0044.' }
+    $report.rollback_smoke.commercial_evaluation_read = $true
+  }
   $report.rollback_rto_s = $rollback.Elapsed.TotalSeconds
   $after = Fingerprint
   foreach ($key in $before.Keys) { if ($after[$key] -ne $before[$key]) { throw "Image rollback altered $key." } }

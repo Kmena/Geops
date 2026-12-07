@@ -1,0 +1,8 @@
+{
+  "sleep_request_released": true,
+  "request_ended_utc": "2026-12-06T20:36:41.5141138Z",
+  "request_started_utc": "2026-12-06T20:34:06.6887582Z",
+  "active_power_scheme_unchanged": true,
+  "runner_completed": true,
+  "kernel_sleep_events": []
+}

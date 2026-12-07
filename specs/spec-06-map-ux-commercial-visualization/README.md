@@ -1,6 +1,6 @@
 # SPEC-06 — Mapa y visualización comercial
 
-**Estado de laboratorio `SPEC06_W6_R4_PARTIAL`.** Base original auditada `84367b3` (`codex/mdm-diagnostics-wave0`). Rama de trabajo `codex/spec06-map-ux-commercial-visualization`. Actualización 2026-12-06. [Cierre W6-R4](w6-r4-lab-report.md).
+**Estado de laboratorio `SPEC06_W6_R5_PARTIAL`.** Base original auditada `84367b3` (`codex/mdm-diagnostics-wave0`). Rama de trabajo `codex/spec06-map-ux-commercial-visualization`. Actualización 2026-12-06. [Cierre W6-R5](w6-r5-lab-report.md).
 
 Esta especificación diseña una vista de supervisión que reúne el recorrido GPS y, cuando existen datos autorizados, clientes, rutas y resultados de visitas. W5 añadió evaluación comercial automática aislada en laboratorio. La autorización W6 cubre recuperación y validación en ese laboratorio. W7 requiere autorización propia.
 
@@ -27,3 +27,5 @@ W6-R2 mide la captura de referencia de 60 s y la transmisión de lotes cada 300 
 W6-R3 coordina la arquitectura de GPS v1.0.8 con SPEC-07, reduce SQL de ingesta y vuelve a medir los fallos del mapa y la entrega de lotes en PostGIS. [Auditoría](w6-r3-audit.md) · [Integración con SPEC-07](w6-r3-spec07-integration.md).
 
 W6-R4 califica el backend y el mapa en laboratorio. Conciliación, reconexiones y rollback aprobados en sus ensayos. W7-A y W7-B quedan bloqueadas por sus propios resultados de latencia, disponibilidad o drenaje. [Auditoría HTTP](w6-r4-http-audit.md) · [Decisiones y evidencia](w6-r4-lab-report.md).
+
+W6-R5 corrige esperas de conexión del mapa y reduce el trabajo de recepción GPS. La verificación contrasta nominal, recuperación de ACK, Chromium y exposición sostenida con el worker apagado. [Informe W6-R5](w6-r5-lab-report.md).

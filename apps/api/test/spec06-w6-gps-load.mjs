@@ -4,7 +4,9 @@ import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from '
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Agent, request } from 'node:http';
 import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, rmdir, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import pg from 'pg';
 import { requestProofBytes } from '@geops/api-contracts';
@@ -20,6 +22,8 @@ import { assessSoakCoverage } from './spec06-w6-soak-coverage.mjs';
 import { runCapacity, runR4VisualTraffic, serveCapacity } from './spec06-w6-r2-capacity.mjs';
 import { createApiPool, createPool } from '../src/db/pool.ts';
 import { ComplianceDashboardService } from '../src/compliance-dashboard.ts';
+import { GpsAdministrationService } from '../src/gps-administration.ts';
+import { gateAllowsTraffic, writeGate } from '../src/db/restore-gate.ts';
 
 const url = new URL(process.env.DATABASE_URL ?? '');
 const imageSmoke = process.env.GEOPS_W6_R1_IMAGE_LOOPBACK;
@@ -36,7 +40,8 @@ const soakSeconds = Number(process.env.GEOPS_W6_SOAK_SECONDS ?? '0');
 const tuned = process.env.GEOPS_W6_TUNED === '1';
 const capacity = process.env.GEOPS_W6_R2 === '1';
 const capacityApi = capacity && process.env.GEOPS_W6_R2_ROLE === 'api';
-const r4Run = process.env.GEOPS_W6_R4_RUN;
+const r4Run = process.env.GEOPS_W6_R5_RUN ?? process.env.GEOPS_W6_R4_RUN;
+const r5Gate = capacityApi && process.env.GEOPS_W6_R5_GATE === '1';
 const split = capacityApi && r4Run === 'candidate-pool-split';
 const r1 = process.env.GEOPS_W6_R1 === '1' || capacity;
 const slotMs = Number(process.env.GEOPS_W6_R1_SLOT_MS ?? '50');
@@ -237,8 +242,21 @@ const auth = new AdminAuthService(pool, {
   csrfKey: Buffer.alloc(32, 52),
   allowedOrigins: [origin],
 });
+let gateDirectory;
+let restoreGate;
+if (r5Gate) {
+  gateDirectory = await mkdtemp(join(tmpdir(), 'geops-spec06-r5-gate-'));
+  const filename = join(gateDirectory, 'security-gate.json');
+  const epoch = randomUUID();
+  await pool.query('INSERT INTO security_epoch(singleton,epoch) VALUES(true,$1)', [epoch]);
+  await writeGate(filename, { version: 1, phase: 'open', epoch });
+  restoreGate = () => gateAllowsTraffic(pool, filename);
+}
 const app = createApp({
   readinessProbe: async () => true,
+  ...(restoreGate
+    ? { restoreGate, gpsAdministration: new GpsAdministrationService(pool, policy) }
+    : {}),
   logLevel: 'silent',
   adminAuth: auth,
   gpsPolicies: policy,
@@ -1224,4 +1242,8 @@ try {
   await Promise.all(
     [...new Set([pool, queuePool, observer, ingestPool])].map((connection) => connection.end()),
   );
+  if (gateDirectory) {
+    await rm(join(gateDirectory, 'security-gate.json'), { force: true });
+    await rmdir(gateDirectory);
+  }
 }

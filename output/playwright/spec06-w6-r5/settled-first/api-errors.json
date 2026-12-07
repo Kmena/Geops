@@ -1,0 +1,12 @@
+[
+  {
+    "id": "cc9dbe8c-9153-4f48-8afa-7d948478d6aa",
+    "route": "/v1/admin/devices/:device_id/locations/preview",
+    "cause": "query_read_timeout",
+    "frames": [
+      "at mapBusy (<lab>/apps/api/src/db/map-read-retry.ts:26:17)",
+      "at retryMapRead (<lab>/apps/api/src/db/map-read-retry.ts:36:34)",
+      "at process.processTicksAndRejections (node:internal/process/task_queues:104:5)"
+    ]
+  }
+]
