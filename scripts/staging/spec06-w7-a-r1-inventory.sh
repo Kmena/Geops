@@ -10,7 +10,6 @@ nproc
 awk '/^(MemTotal|MemAvailable|SwapTotal|SwapFree):/{print}' /proc/meminfo
 df -PT / /var/lib/docker
 lsblk -d -o NAME,TYPE,SIZE,ROTA
-if command -v iostat >/dev/null 2>&1; then iostat -dx -y 1 3; fi
 
 docker_read=(docker)
 if (( EUID != 0 )); then
@@ -26,7 +25,7 @@ fi
 ids=$("${docker_read[@]}" ps -q --filter "label=com.docker.compose.project=$project")
 for id in $ids; do
   "${docker_read[@]}" inspect --format '{{.Name}} cpu_nanos={{.HostConfig.NanoCpus}} memory_bytes={{.HostConfig.Memory}} oom={{.State.OOMKilled}} restarts={{.RestartCount}} {{range $name, $cfg := .NetworkSettings.Networks}}network={{$name}} {{end}}{{range .Mounts}}mount={{.Type}}:{{if eq .Type "volume"}}{{.Name}}{{else}}bind{{end}}:{{.Destination}} {{end}}' "$id"
-  "${docker_read[@]}" top "$id" -eo args | awk '/commercial-extra-worker-main|commercial-worker/{n++} END{print "commercial_process_matches=" (n+0)}'
+  "${docker_read[@]}" top "$id" -eo pid,args | awk '/commercial-extra-worker-main|commercial-worker/{n++} END{print "commercial_process_matches=" (n+0)}'
   "${docker_read[@]}" inspect --format '{{json .Config.Env}}' "$id" | python3 -c '
 import json, sys
 allowed = {"GEOPS_COMMERCIAL_AUTO_EVALUATION": {"lab", "disabled", "off", "false"}, "MDM_ENABLED": {"true", "false"}}
