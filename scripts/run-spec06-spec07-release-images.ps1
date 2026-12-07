@@ -95,6 +95,7 @@ console.log(JSON.stringify({ledger,ledger_sha256:digest(ledger.map(x=>`${x.versi
   $webArgs = @('--build-arg','GEOPS_WEB_BASE=/','--build-arg','MDM_ENABLED=true','--build-arg','VITE_GPS_TIME_ZONE=America/Costa_Rica')
   $inventory.active_web = Build 'active-web' $active $oldContext (Join-Path $oldContext 'infrastructure/docker/web.Dockerfile') $webArgs
   $inventory.candidate_web = Build 'candidate-web' $revision $nextContext (Join-Path $nextContext 'infrastructure/docker/web.Dockerfile') $webArgs
+  $inventory.recovery_v4_web = Build 'recovery-v4-web' $spec07 $spec07Context (Join-Path $spec07Context 'infrastructure/docker/web.Dockerfile') $webArgs
   $inventory | ConvertTo-Json -Depth 9 | Set-Content -LiteralPath (Join-Path $out 'images.json')
 } finally {
   $resolved = (Resolve-Path -LiteralPath $tmp).Path

@@ -175,7 +175,7 @@ SELECT json_build_object(
 
 Push-Location -LiteralPath $root
 try {
-  foreach ($image in @($images.active_api,$images.active_web,$images.candidate_api,$images.candidate_web,$images.recovery_api,$images.recovery_v4_api)) {
+  foreach ($image in @($images.active_api,$images.active_web,$images.candidate_api,$images.candidate_web,$images.recovery_api,$images.recovery_v4_api,$images.recovery_v4_web)) {
     if ($image.id -notmatch '^sha256:[a-f0-9]{64}$') { throw 'A pinned local image is missing.' }
     docker image inspect $image.id | Out-Null
   }
@@ -265,7 +265,7 @@ try {
   $report.recovery_rpo_positions = $report.stages.candidate.gps.persisted.positions - $report.stages.bridge.gps.preserved.positions
   if ($report.recovery_rpo_positions -ne 0) { throw 'Recovery lost accepted positions.' }
   Stop-Pair
-  Start-Pair 'recovery-v4' $images.recovery_v4_api $images.active_web
+  Start-Pair 'recovery-v4' $images.recovery_v4_api $images.recovery_v4_web
   $report.stages.recovery_v4 = @{ service=(Smoke $false); v4=(Invoke-V4Phase 'recovery') }
   if ($report.stages.recovery_v4.v4.before.positions -ne $report.stages.candidate.v4.after.positions -or
       $report.stages.recovery_v4.v4.before.receipts -ne $report.stages.candidate.v4.after.receipts) { throw 'GPS v4 recovery lost accepted evidence.' }

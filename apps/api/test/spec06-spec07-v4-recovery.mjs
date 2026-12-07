@@ -72,6 +72,11 @@ async function verify() {
 try {
   const before = await verify();
   if (phase !== 'candidate') {
+    if (phase === 'recovery') {
+      const legacy = state.batches[1];
+      assert.ok(legacy?.packet && legacy?.ack);
+      assertAck(await post(origin, row, legacy.packet, 3), legacy.packet, legacy.ack);
+    }
     const previous = state.v4.records.at(-1);
     const replay = await post(origin, row, previous.packet, 4);
     assertAck(replay, previous.packet, previous.ack);

@@ -2,7 +2,7 @@
 
 Estado actual: `GEOPS_INTEGRATED_STAGING_DEPLOY_PARTIAL`. Autorización del propietario recibida para publicar las imágenes GHCR existentes, desplegar en staging, migrar a 0046 y recuperar si falla. `VERSION_CODE_17_AUTHORIZED=YES`; la APK no forma parte de esta operación.
 
-Rama `codex/spec06-spec07-staging-release`; commit de preparación `1d5548f9c55dc4463df309c72872f5234c8eefc6`; código funcional y label OCI de la candidata `37d54b384c2d2aeb23c17a5dac34538092e958ae`. Las pruebas de laboratorio aprobadas W7-B y el ensayo de recuperación 0046 no se repitieron.
+Rama `codex/spec06-spec07-staging-release`; commit de preparación `1d5548f9c55dc4463df309c72872f5234c8eefc6`; código funcional y label OCI de la candidata `37d54b384c2d2aeb23c17a5dac34538092e958ae`. Se repitió el ensayo de recuperación 0046 con Web v4 emparejada y replay de ACK v3 en el puente v4: `PASS_LAB`, RPO de posiciones aceptadas 0, gate reabierto y candidata reinstalada sobre la misma base.
 
 ## Publicación y verificación
 
@@ -19,7 +19,7 @@ El escaneo de fuente `npm run security:scan` pasó. Se exportaron las cuatro im�
 
 Los tags publicados y los manifiestos por digest se leyeron desde GHCR; cada `config.digest` coincide con el ID local inspeccionado. Desde el host de staging, una consulta anónima de solo lectura resolvió **las seis referencias por digest exacto**. La Web legacy se reutiliza del plan actual de staging tras verificar la misma configuración. La Web v4 adicional se construyó desde `481b017`, pasó inspección de sus 11 capas sin rutas o patrones sensibles y smoke HTTP 200 en loopback con el alias Nginx requerido; se publicó bajo tag nuevo y staging resolvió su digest.
 
-[Manifiesto definitivo](operator-manifest.json) · [Puente legacy](recovery-legacy-manifest.json) · [Fallback v4](recovery-v4-manifest.json) · [Inventario de recuperación](recovery-artifacts.json). El manifiesto conserva exactamente los seis campos del controlador y 46 entradas de migración. `commit` y `promotionCommit` señalan 37d54b3, el SHA funcional y label OCI verificado; el commit documental 1d5548f queda registrado aparte.
+[Manifiesto definitivo](operator-manifest.json) · [Puente legacy](recovery-legacy-manifest.json) · [Fallback v4](recovery-v4-manifest.json) · [Inventario de recuperación](recovery-artifacts.json). El manifiesto contiene los seis campos principales del controlador, 46 entradas de migración y un séptimo campo `recovery` con el manifiesto completo del puente v4. El controlador instalado exige ese campo para cambiar el esquema y verifica que el puente tenga el mismo ledger, `promotionCommit` y un API distinto. `commit` y `promotionCommit` principales señalan 37d54b3, el SHA funcional y label OCI verificado; el commit documental 1d5548f queda registrado aparte.
 
 ## Preflight observado
 
@@ -27,18 +27,18 @@ Los tags publicados y los manifiestos por digest se leyeron desde GHCR; cada `co
 
 El operador ejecutó el inventario de solo lectura a las `2026-12-07T20:52:47Z`: solo aparecen API, Web y DB del proyecto `geops-spec02-staging`, todos healthy; el worker comercial registró **0 coincidencias** en los tres contenedores y no se observó OOM ni reinicios. Se observaron redes y volúmenes con nombres de staging, PostgreSQL 18.6/PostGIS 3.6, `fsync=on`, `synchronous_commit=on`, ledger 0044 fila por fila y unos 8,5 GiB libres. El propietario confirmó que staging no comparte base, volúmenes, red, cola ni credenciales con producción. La cuenta SSH de Codex sigue sin `sudo -n docker` ni lectura del controlador protegido. **No se han ejecutado migraciones ni desplegado imágenes nuevas.**
 
-Después de un inventario favorable, el [script de respaldo 0044](../../../scripts/staging/spec06-spec07-predeploy-backup.sh) genera un dump nuevo en el volumen protegido existente, registra listas privadas de IDs y restaura una copia en un contenedor PostGIS descartable con `--network none`. Comprueba el SHA-256 y ledger 0044. Su sintaxis Bash pasó en el mismo contenedor PostGIS usado en laboratorio; **su ejecución privilegiada en staging está pendiente**. La [conciliación posterior](../../../scripts/staging/spec06-spec07-postdeploy-integrity.sh) compara IDs y huellas de filas inmutables con esa línea base, admitiendo nuevos registros sin ocultar pérdidas. No ejecutar `deploy` antes de `BACKUP_RESTORE_PASS` y de la certificación de aislamiento/worker. Una copia histórica local del controlador valida que `commit` iguale los labels OCI de API y Web y exige salud previa para un cambio por `deploy`; los tres manifiestos cumplen el primer requisito. La versión instalada está protegida y su ruta de recuperación ante API unhealthy debe confirmarse por el operador antes de migrar; no se debe asumir que el plan 0044 previo sirve sobre 0046.
+Después de un inventario favorable, el [script de respaldo 0044](../../../scripts/staging/spec06-spec07-predeploy-backup.sh) genera un dump nuevo en el volumen protegido existente, registra listas privadas de IDs y restaura una copia en un contenedor PostGIS descartable con `--network none`. Comprueba el SHA-256 y ledger 0044. Las dos primeras restauraciones aisladas fallaron durante el apagado del servidor temporal de inicialización de PostGIS; `oom=false`, dump de 84 MB y más de 8 GiB libres. El script ahora espera a que PID 1 sea el proceso PostgreSQL definitivo. **El nuevo intento y `BACKUP_RESTORE_PASS` están pendientes**. La [conciliación posterior](../../../scripts/staging/spec06-spec07-postdeploy-integrity.sh) compara IDs y huellas de filas inmutables con esa línea base, admitiendo nuevos registros sin ocultar pérdidas. No ejecutar `deploy` antes de `BACKUP_RESTORE_PASS`. El operador leyó el controlador instalado: para el ledger fuente 0044 recupera imágenes fuente; si la migración alcanzó 0046, selecciona el puente v4 del manifiesto, verifica imágenes, inventario de migraciones, gate, salud, DB y worker apagado. No reutiliza imágenes 0044 contra esquema 0046.
 
 ## Gates
 
 - `GHCR_PUBLICATION=PASS`.
 - `ARTIFACT_SENSITIVITY_VALIDATION=PASS_LAYER_SCAN`.
 - `RELEASE_DIGEST_VERIFICATION=PASS_LOCAL_AND_STAGING_READ`.
-- `SIMPLE_OPERATOR_MANIFEST=READY_DIGEST_PINNED`.
-- `STAGING_PREFLIGHT=PASS_INVENTORY_AND_ISOLATION_PENDING_CONTROLLER`.
+- `SIMPLE_OPERATOR_MANIFEST=READY_WITH_V4_RECOVERY_DIGEST_PINNED`.
+- `STAGING_PREFLIGHT=PASS_INVENTORY_ISOLATION_AND_CONTROLLER`.
 - `BACKUP_VERIFICATION=PENDING_FRESH_0044_RESTORE`.
 - `SCHEMA_0046_MIGRATION=NOT_STARTED`.
-- `SCHEMA_0046_RECOVERY_READINESS=PASS_LAB_CONTROLLER_UNHEALTHY_PATH_PENDING`.
+- `SCHEMA_0046_RECOVERY_READINESS=PASS_LAB_CONTROLLER_PATH_REVIEWED`.
 - `API_HEALTH=HEALTHY_0044`; `WEB_HEALTH=HEALTHY_0044`; `POSTGRES_HEALTH=HEALTHY_0044`.
 - `LEGACY_GPS_COMPATIBILITY=PASS_LAB`; `GPS_V4_OPERATIONAL_VALIDATION=PENDING_STAGING`.
 - `COMMERCIAL_MAP_VALIDATION=PENDING_INTEGRATED_STAGING`.
