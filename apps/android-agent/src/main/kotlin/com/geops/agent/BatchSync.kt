@@ -16,6 +16,13 @@ interface BatchTransport {
     fun postCompact(body: String): HttpResult = throw UnsupportedOperationException("compact_not_supported")
 }
 
+/** Optional v4 diagnostic attachment. GPS and Alive receipts remain independent. */
+interface CombinedAliveBridge {
+    fun pending(): String?
+    fun sent() {}
+    fun confirm(sent: String, responseBody: String): Boolean
+}
+
 /** Health ingestion is a proposed SDD delta; disabled against current backend by default. */
 class PopBatchTransport(private val http: PopHttpClient, private val healthContractApproved: Boolean = false) : BatchTransport {
     override fun supportsMixed(): Boolean = true
@@ -43,7 +50,8 @@ enum class SyncDetail { NONE, WAITING_SESSION, BACKOFF, NETWORK, INVALID_ACK, SE
 class BatchSync(private val identity: Identity, private val store: AgentStore,
                 private val clock: AgentClock, private val transport: BatchTransport,
                 private val diagnostics: DiagnosticRecorder = NoopDiagnostics,
-                private val attemptSource: DiagnosticReason = DiagnosticReason.NONE) {
+                private val attemptSource: DiagnosticReason = DiagnosticReason.NONE,
+                private val combinedAlive: CombinedAliveBridge? = null) {
     @Volatile var lastDetail: SyncDetail = SyncDetail.NONE
         private set
     private var mixedAvailable = transport.supportsMixed()
@@ -359,9 +367,21 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
         if (version == 2 && selected.none { it.kind == RecordKind.LOCATION }) return SyncOutcome.EMPTY
         val ids = selected.map { it.id }.toSet()
         val body = encodeMixed(clientId, selected, version)
+        val alive = if (version == 4) runCatching { combinedAlive?.pending() }.getOrNull() else null
+        val combinedBody = if (alive != null) runCatching {
+            JSONObject(body).put("diagnostic_snapshot", JSONObject(alive)).toString()
+        }.getOrDefault(body).takeIf { it.toByteArray(StandardCharsets.UTF_8).size <= 272 * 1024 }
+            ?: body else body
+        val attachedAlive = if (combinedBody != body) alive else null
         observe(DiagnosticKind.SYNC_ATTEMPT, RecordKind.LOCATION, ids.size, attemptSource)
         val result = try { when (version) {
-            4 -> transport.postCompact(body)
+            4 -> {
+                if (attachedAlive != null) combinedAlive?.sent()
+                val first = transport.postCompact(combinedBody)
+                if (attachedAlive != null && first.status == 422 &&
+                    runCatching { JSONObject(first.body).optJSONArray("invalid_event_ids")?.length() ?: 0 }
+                        .getOrDefault(0) == 0) transport.postCompact(body) else first
+            }
             3 -> transport.postOffline(body)
             else -> transport.postMixed(body)
         } }
@@ -379,6 +399,8 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
                 DiagnosticReason.NETWORK)
             return SyncOutcome.RETRY
         }
+        if (attachedAlive != null && result.status in 200..299)
+            runCatching { combinedAlive?.confirm(attachedAlive, result.body) }
         when (result.status) {
             200 -> {
                 val ack = runCatching { JSONObject(result.body) }.getOrNull()

@@ -66,6 +66,7 @@ class PendingUploadJobService : JobService() {
                     val store = JournalAgentStore(stateFile, key)
                     val storagePause = com.geops.agent.StoragePauseJournal(
                         stateFile.resolveSibling("${stateFile.fileName}.storage-pause"), key, identity)
+                    val combinedAlive = if (AppVariant.corporate) AndroidCombinedAlive(context) else null
                     if (store.read().hasUploadWork(identity) && !store.read().uploadAuthBlocked) {
                         val clock = AndroidAgentClock(applicationContext) { "upload-only" }
                         val diagnostics = EncryptedDiagnosticJournal(
@@ -76,7 +77,8 @@ class PendingUploadJobService : JobService() {
                         val http = PopHttpClient(SYNTHETIC_STAGING_BASE_URL, session,
                             AndroidKeys.existingSigningKey(AgentRuntime.SIGNING_ALIAS, keyId), clock)
                         val sync = BatchSync(identity, store, clock,
-                            PopBatchTransport(http, healthContractApproved = true), diagnostics)
+                            PopBatchTransport(http, healthContractApproved = true), diagnostics,
+                            combinedAlive = combinedAlive)
                         val result = PendingUpload(identity, store, clock, sync).run(12, { stopped.get() })
                         when (result.status) {
                             UploadStatus.PENDING -> nextDelayMs = result.nextDelayMs
@@ -89,16 +91,14 @@ class PendingUploadJobService : JobService() {
                             UploadStatus.EMPTY -> Unit
                         }
                     }
-                    UploadDrainGate.release()
-                    claimed = false
                     if (!stopped.get() && storagePause.read()?.state in setOf("OPEN", "RECOVERING") &&
                         storagePause.tryResume(store, System.currentTimeMillis()))
                         WindowWakeScheduler.reconcile(context)
                     if (!stopped.get() && !AgentRuntime.isRunning())
                         refreshDormantPolicy(context, identity, keyId, store, key)
-                    if (!stopped.get()) {
+                    if (!stopped.get() && combinedAlive?.attempted != true) {
                         try {
-                            if (DiagnosticOutbox.upload(context) { stopped.get() }) retry = true
+                            if (DiagnosticOutbox.upload(context, { stopped.get() })) retry = true
                         } catch (_: Exception) {
                             // The encrypted diagnostic outbox remains intact for the next constrained job.
                             retry = true

@@ -147,7 +147,13 @@ export function createApp(options: AppOptions): FastifyInstance {
     if (options.gpsDeviceConfig && options.deviceSessions)
       registerGpsDeviceConfigRoute(app, options.deviceSessions, options.gpsDeviceConfig);
     if (options.gpsEvents && options.deviceSessions)
-      registerGpsEventRoutes(app, options.adminAuth, options.deviceSessions, options.gpsEvents);
+      registerGpsEventRoutes(
+        app,
+        options.adminAuth,
+        options.deviceSessions,
+        options.gpsEvents,
+        options.deviceDiagnostics,
+      );
     if (options.deviceDiagnostics && options.deviceSessions)
       registerDeviceDiagnosticsRoutes(
         app,

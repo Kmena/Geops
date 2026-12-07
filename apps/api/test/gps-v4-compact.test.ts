@@ -103,10 +103,25 @@ test('v4 expands exactly to v3 events and stable canonical digests', () => {
 test('v4 compact commercial evidence retains the exact observed fix and distinct tag', () => {
   const compact = { ...v4, entries: [v4.entries[0], [2, v4.entries[1][1]]] };
   const { batch, evidenceIds } = parseGpsV4Envelope(
-    compact, Buffer.byteLength(JSON.stringify(compact)));
+    compact,
+    Buffer.byteLength(JSON.stringify(compact)),
+  );
   assert.deepEqual(evidenceIds, [point.event_id]);
   assert.deepEqual(batch.events[1], { kind: 'POSITION', payload: point });
   assert.deepEqual(parse(compact), batch);
+});
+
+test('v4 optional Alive is separate from GPS events and preserves the batch digest', () => {
+  const alive = { schema_version: 1, signal_kind: 'ALIVE', sequence: 4 };
+  const combined = { ...v4, diagnostic_snapshot: alive };
+  const parsed = parseGpsV4Envelope(combined, Buffer.byteLength(JSON.stringify(combined)));
+  assert.deepEqual(parsed.diagnosticSnapshot, alive);
+  assert.deepEqual(parsed.batch, parse(v4));
+  assert.equal(digest(parsed.batch).toString('hex'), digest(parse(v4)).toString('hex'));
+  assert.equal(
+    parseGpsV4Envelope(v4, Buffer.byteLength(JSON.stringify(v4))).diagnosticSnapshot,
+    undefined,
+  );
 });
 
 test('v4 rejects malformed, duplicated and manipulated observations', () => {

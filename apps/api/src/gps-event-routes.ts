@@ -12,6 +12,8 @@ import {
   parseGpsV4Envelope,
 } from './gps-event-contracts.js';
 import { GpsRateLimited, type GpsEventService } from './gps-event-service.js';
+import { DiagnosticValidationError, parseDiagnostic } from './device-diagnostics-contract.js';
+import type { DeviceDiagnosticsService } from './device-diagnostics-service.js';
 
 type Query = { cursor?: string; limit?: string; from?: string; to?: string; session_id?: string };
 const single = (value: string | string[] | undefined): string | undefined =>
@@ -28,6 +30,7 @@ export function registerGpsEventRoutes(
   adminAuth: AdminAuthService,
   sessions: DeviceSessionService,
   events: GpsEventService,
+  diagnostics?: DeviceDiagnosticsService,
 ): void {
   app.post('/v2/device/gps/batches', { bodyLimit: 256 * 1024 }, async (request, reply) => {
     const principal = await sessions.verifyRequest(request, exactBody(request));
@@ -72,14 +75,40 @@ export function registerGpsEventRoutes(
       throw error;
     }
   });
-  app.post('/v4/device/gps/batches', { bodyLimit: 256 * 1024 }, async (request, reply) => {
+  app.post('/v4/device/gps/batches', { bodyLimit: 272 * 1024 }, async (request, reply) => {
     const principal = await sessions.verifyRequest(request, exactBody(request));
     try {
       await events.checkQuota(principal.deviceId, 'SESSION');
-      const { batch, evidenceIds } = parseGpsV4Envelope(request.body, exactBody(request).length);
+      const { batch, evidenceIds, diagnosticSnapshot } = parseGpsV4Envelope(
+        request.body,
+        exactBody(request).length,
+      );
+      let diagnosticAck: Awaited<ReturnType<DeviceDiagnosticsService['ingest']>> | null = null;
+      let diagnosticError: string | null = null;
+      // The diagnostic has its own durable receipt. A GPS failure or lost HTTP response
+      // replays the same snapshot sequence and batch ID independently.
+      if (diagnosticSnapshot !== undefined) {
+        try {
+          if (!diagnostics)
+            throw new ApiError(422, 'diagnostic_unavailable', 'Invalid request', true);
+          const snapshot = parseDiagnostic(
+            diagnosticSnapshot,
+            Buffer.byteLength(JSON.stringify(diagnosticSnapshot)),
+          );
+          diagnosticAck = await diagnostics.ingest(principal, snapshot, request.id);
+        } catch (error) {
+          if (error instanceof DiagnosticValidationError) diagnosticError = 'invalid_diagnostic';
+          else if (error instanceof ApiError) diagnosticError = error.code;
+          else throw error;
+        }
+      }
       const result = await events.ingestOffline(principal, batch, request.id, evidenceIds);
       reply.code('pending_event_ids' in result ? 202 : 200);
-      return result;
+      return {
+        ...result,
+        ...(diagnosticAck ? { diagnostic_ack: diagnosticAck } : {}),
+        ...(diagnosticError ? { diagnostic_error: diagnosticError } : {}),
+      };
     } catch (error) {
       if (error instanceof GpsRateLimited) reply.header('Retry-After', error.retryAfter);
       if (error instanceof GpsValidationError) {

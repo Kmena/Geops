@@ -278,8 +278,9 @@ export function parseGpsV4Envelope(
 ): {
   batch: GpsBatchV3;
   evidenceIds: string[];
+  diagnosticSnapshot?: unknown;
 } {
-  if (bytes > 256 * 1024) throw new ApiError(413, 'batch_too_large', 'Request too large', true);
+  if (bytes > 272 * 1024) throw new ApiError(413, 'batch_too_large', 'Request too large', true);
   const b = object(body, [
     'schema_version',
     'batch_id',
@@ -288,6 +289,7 @@ export function parseGpsV4Envelope(
     'client_session_id',
     'assignment_version',
     'entries',
+    'diagnostic_snapshot',
   ]);
   if (
     b.schema_version !== 4 ||
@@ -367,7 +369,11 @@ export function parseGpsV4Envelope(
     events,
   };
   const batch = parseGpsV3Batch(expanded, Buffer.byteLength(JSON.stringify(expanded)));
-  return { batch, evidenceIds };
+  return {
+    batch,
+    evidenceIds,
+    ...('diagnostic_snapshot' in b ? { diagnosticSnapshot: b.diagnostic_snapshot } : {}),
+  };
 }
 
 function parseMixedBatch(body: unknown, bytes: number, version: 2 | 3): GpsBatchV2 | GpsBatchV3 {

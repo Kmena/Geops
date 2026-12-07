@@ -51,7 +51,8 @@ internal object DiagnosticOutbox {
         catch (failure: Exception) { file.failWrite(stream); throw failure }
     }
 
-    @Synchronized fun upload(context: Context, stopped: () -> Boolean): Boolean {
+    @Synchronized fun upload(context: Context, stopped: () -> Boolean,
+                             prepareOnly: Boolean = false): Boolean {
         val prefs = context.getSharedPreferences("geops_agent_identity", Context.MODE_PRIVATE)
         val deviceId = prefs.getString("device_id", null) ?: return false
         val installationId = prefs.getString("installation_id", null) ?: return false
@@ -89,7 +90,11 @@ internal object DiagnosticOutbox {
                 .joinToString("") { "%02x".format(it.toInt() and 0xff) }
             val lastAt = sync.getLong("last_queued_at", 0L)
             val installationChanged = sync.getString("installation_id", null) != installationId
-            if (installationChanged || storageChanged || freshEvents.length() > 0 || (now - lastAt >= MIN_CHANGE_MS &&
+            // Attaching Alive to a frequent GPS batch must not create a new heartbeat
+            // for every changing GPS counter. Keep the 600 s cadence, while allowing
+            // installation, storage and lifecycle events to report immediately.
+            val cadenceDue = !prepareOnly || now - lastAt >= REFRESH_MS
+            if (installationChanged || storageChanged || freshEvents.length() > 0 || (cadenceDue && now - lastAt >= MIN_CHANGE_MS &&
                 (fingerprint != sync.getString("last_fingerprint", null) || now - lastAt >= REFRESH_MS))) {
                 val sequence = sync.getLong("sequence", 0L) + 1
                 check(sync.edit().putLong("sequence", sequence).commit())
@@ -109,6 +114,7 @@ internal object DiagnosticOutbox {
                     .putString("installation_id", installationId).commit())
             }
         }
+        if (prepareOnly) return queue.length() > 0 || deferredStorage
         if (queue.length() == 0 || stopped()) return false
         val signer = AndroidKeys.existingEnrollmentSigner(AgentRuntime.SIGNING_ALIAS)
         val session = RefreshingSessionProvider(deviceId, keyId, signer,
@@ -135,5 +141,36 @@ internal object DiagnosticOutbox {
             for (index in 0 until remaining.length()) queue.put(remaining.getString(index))
         }
         return queue.length() > 0 || deferredStorage
+    }
+
+    /** Prepare the existing encrypted outbox without making an HTTP request. */
+    @Synchronized fun pendingForCombined(context: Context): String? {
+        upload(context, { false }, prepareOnly = true)
+        val installationId = context.getSharedPreferences("geops_agent_identity", Context.MODE_PRIVATE)
+            .getString("installation_id", null) ?: return null
+        val queue = read(file(context, installationId), AndroidKeys.existingStateKey(AgentRuntime.STATE_ALIAS))
+        return if (queue.length() > 0) queue.getString(0) else null
+    }
+
+    /** A diagnostic ACK never authorizes removal of GPS records, or vice versa. */
+    @Synchronized fun acknowledgeCombined(context: Context, sent: String, responseBody: String): Boolean {
+        val ack = runCatching { JSONObject(responseBody).getJSONObject("diagnostic_ack") }.getOrNull()
+            ?: return false
+        val installationId = context.getSharedPreferences("geops_agent_identity", Context.MODE_PRIVATE)
+            .getString("installation_id", null) ?: return false
+        val key = AndroidKeys.existingStateKey(AgentRuntime.STATE_ALIAS)
+        val target = file(context, installationId)
+        val queue = read(target, key)
+        if (queue.length() == 0 || queue.getString(0) != sent) return false
+        val events = JSONObject(sent).optJSONArray("lifecycle_events") ?: JSONArray()
+        val ids = (0 until events.length()).map { events.getJSONObject(it).getString("event_id") }.toSet()
+        val accepted = ack.optJSONArray("accepted_event_ids") ?: return false
+        if (!LifecycleEventRules.validAck(ack.optString("snapshot_id"), ids,
+                (0 until accepted.length()).map { accepted.getString(it) })) return false
+        val remaining = JSONArray()
+        for (index in 1 until queue.length()) remaining.put(queue.getString(index))
+        write(target, key, remaining)
+        if (AppVariant.corporate) LifecycleDiagnostics.acknowledge(context, ids)
+        return true
     }
 }

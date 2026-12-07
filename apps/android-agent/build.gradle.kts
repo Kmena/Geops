@@ -68,3 +68,9 @@ tasks.register<JavaExec>("adaptiveStorageBenchmark") {
     mainClass.set("com.geops.agent.AdaptiveStorageBenchmarkKt")
     maxHeapSize = "512m"
 }
+
+tasks.register<JavaExec>("combinedAliveWireTest") {
+    dependsOn(tasks.named("testClasses"))
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.geops.agent.CombinedAliveWireTestsKt")
+}

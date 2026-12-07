@@ -1044,19 +1044,155 @@ try {
       compactAck.json().accepted_event_ids[0] === compactPoint.event_id,
     'v4 accepts original offline position ID',
   );
-    const unauthorizedEvidenceId = randomUUID();
-    const unauthorizedEvidence = { ...compactBatch, batch_id: randomUUID(), entries: [
-      [2, [unauthorizedEvidenceId, ...compactBatch.entries[0][1].slice(1)]],
-    ] };
-    const evidenceRejection = await device('POST', v4Path, unauthorizedEvidence);
-    check(evidenceRejection.statusCode === 422 &&
+  const combinedAlive = {
+    ...diagnostic,
+    sequence: 2,
+    signal_kind: 'ALIVE',
+    gps: { ...diagnostic.gps, provider_recovery_state: 'RECOVERING' },
+  };
+  const combinedBatch = { ...compactBatch, diagnostic_snapshot: combinedAlive };
+  const loopback = await app.listen({ host: '127.0.0.1', port: 0 });
+  let measuredHttpRequests = 0;
+  async function deviceHttp(method, path, payload) {
+    const body = JSON.stringify(payload);
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const nonce = randomBytes(16).toString('base64url');
+    const proof = requestProofBytes({
+      method,
+      absolutePath: path,
+      bodySha256: sha(body).toString('base64url'),
+      tokenSha256: sha(token).toString('base64url'),
+      timestamp,
+      nonce,
+      keyId,
+    });
+    measuredHttpRequests++;
+    const response = await fetch(`${loopback}${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        'x-geops-key-id': keyId,
+        'x-geops-timestamp': timestamp,
+        'x-geops-nonce': nonce,
+        'x-geops-signature': sign('sha256', proof, pair.privateKey).toString('base64url'),
+        'content-type': 'application/json',
+      },
+      body,
+    });
+    const text = await response.text();
+    return { statusCode: response.status, json: () => JSON.parse(text), payload: text };
+  }
+  await pool.query('DELETE FROM gps_event_request_quota WHERE device_id=$1', [deviceId]);
+  const beforeCombined = measuredHttpRequests;
+  const combinedAck = await deviceHttp('POST', v4Path, combinedBatch);
+  if (combinedAck.statusCode !== 200 || !combinedAck.json().diagnostic_ack)
+    console.error('combined-alive', combinedAck.statusCode, combinedAck.payload);
+  check(
+    combinedAck.statusCode === 200 &&
+      [
+        ...combinedAck.json().accepted_event_ids,
+        ...combinedAck.json().duplicate_event_ids,
+      ].includes(compactPoint.event_id) &&
+      combinedAck.json().diagnostic_ack?.snapshot_id,
+    'one authenticated v4 request returns independent GPS and Alive receipts',
+  );
+  check(
+    measuredHttpRequests - beforeCombined === 1,
+    'combined GPS and Alive use one actual loopback HTTP request',
+  );
+  check(
+    (
+      await pool.query(
+        'SELECT count(*)::int AS n FROM device_diagnostic_snapshot WHERE installation_id=$1 AND sequence=2',
+        [installationId],
+      )
+    ).rows[0].n === 1,
+    'combined Alive has one durable diagnostic receipt',
+  );
+  const combinedReplay = await deviceHttp('POST', v4Path, combinedBatch);
+  check(
+    combinedReplay.statusCode === 200 &&
+      combinedReplay.json().diagnostic_ack?.duplicate === true &&
+      combinedReplay.json().persisted_at === combinedAck.json().persisted_at,
+    'lost combined response replays both independent receipts idempotently',
+  );
+  const malformedAlive = await device('POST', v4Path, {
+    ...compactBatch,
+    diagnostic_snapshot: { ...combinedAlive, sequence: 3, gps: {} },
+  });
+  check(
+    malformedAlive.statusCode === 200 &&
+      malformedAlive.json().diagnostic_error === 'invalid_diagnostic' &&
+      [
+        ...malformedAlive.json().accepted_event_ids,
+        ...malformedAlive.json().duplicate_event_ids,
+      ].includes(compactPoint.event_id),
+    'malformed Alive cannot remove or block an otherwise valid GPS ACK',
+  );
+  const baselineAlive = { ...combinedAlive, sequence: 3 };
+  const beforeSeparate = measuredHttpRequests;
+  const baselineGpsAck = await deviceHttp('POST', v4Path, compactBatch);
+  const baselineAliveAck = await deviceHttp(
+    'POST',
+    '/v1/device/diagnostics/snapshots',
+    baselineAlive,
+  );
+  check(
+    baselineGpsAck.statusCode === 200 &&
+      baselineAliveAck.statusCode === 201 &&
+      measuredHttpRequests - beforeSeparate === 2,
+    'equivalent separate GPS and Alive require two actual loopback HTTP requests',
+  );
+  console.log(
+    `W4_R2_HTTP separate_requests=2 combined_requests=1 ` +
+      `separate_json_bytes=${Buffer.byteLength(JSON.stringify(compactBatch)) + Buffer.byteLength(JSON.stringify(baselineAlive))} ` +
+      `combined_json_bytes=${Buffer.byteLength(JSON.stringify(combinedBatch))}`,
+  );
+  await pool.query('DELETE FROM gps_event_request_quota WHERE device_id=$1', [deviceId]);
+  const pendingGpsId = randomUUID();
+  const partialCombined = {
+    ...compactBatch,
+    batch_id: randomUUID(),
+    client_session_id: randomUUID(),
+    entries: [[0, [pendingGpsId, ...compactBatch.entries[0][1].slice(1)]]],
+    diagnostic_snapshot: { ...combinedAlive, sequence: 4 },
+  };
+  const partialCombinedAck = await deviceHttp('POST', v4Path, partialCombined);
+  check(
+    partialCombinedAck.statusCode === 202 &&
+      partialCombinedAck.json().pending_event_ids.includes(pendingGpsId) &&
+      partialCombinedAck.json().diagnostic_ack?.snapshot_id,
+    'partial combined response ACKs Alive while retaining pending GPS ID',
+  );
+  check(
+    (
+      await pool.query('SELECT count(*)::int AS n FROM position_event WHERE event_id=$1', [
+        pendingGpsId,
+      ])
+    ).rows[0].n === 0,
+    'pending GPS has no false persisted row after independent Alive ACK',
+  );
+  const unauthorizedEvidenceId = randomUUID();
+  const unauthorizedEvidence = {
+    ...compactBatch,
+    batch_id: randomUUID(),
+    entries: [[2, [unauthorizedEvidenceId, ...compactBatch.entries[0][1].slice(1)]]],
+  };
+  const evidenceRejection = await device('POST', v4Path, unauthorizedEvidence);
+  check(
+    evidenceRejection.statusCode === 422 &&
       evidenceRejection.json().invalid_event_ids.includes(unauthorizedEvidenceId),
-    'tag 2 cannot relabel a non-Corporate policy delivery');
-    check((await pool.query(
-      'SELECT 1 FROM gps_compact_commercial_evidence WHERE event_id=$1',
-      [unauthorizedEvidenceId])).rowCount === 0,
-    'rejected tag 2 has no commercial row');
-    await pool.query('DELETE FROM gps_event_request_quota WHERE device_id=$1', [deviceId]);
+    'tag 2 cannot relabel a non-Corporate policy delivery',
+  );
+  check(
+    (
+      await pool.query('SELECT 1 FROM gps_compact_commercial_evidence WHERE event_id=$1', [
+        unauthorizedEvidenceId,
+      ])
+    ).rowCount === 0,
+    'rejected tag 2 has no commercial row',
+  );
+  await pool.query('DELETE FROM gps_event_request_quota WHERE device_id=$1', [deviceId]);
   const mixedV4 = {
     ...compactBatch,
     batch_id: randomUUID(),
