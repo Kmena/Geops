@@ -1,0 +1,290 @@
+
+> geops@0.1.0 test
+> npm run build --workspace @geops/api-contracts && npm run test --workspaces --if-present && npm run migration:test --workspace @geops/api && npm run restore:test && npm run release:0015:replica-check:test
+
+
+> @geops/api-contracts@0.1.0 build
+> tsc -p tsconfig.build.json
+
+
+> @geops/api@0.1.0 test
+> node --test --test-isolation=none test/mdm-oauth.test.mjs test/mdm-oauth-secret-export.test.mjs && tsx --test test/foundation.test.ts test/mdm-provider.test.ts test/mdm-real.test.ts test/mdm-policy.test.ts test/mdm-disabled.test.ts test/mdm-web-oauth.test.ts test/visit-dwell-engine.test.ts test/visit-technical-staging.test.ts test/visit-technical-preview.test.ts && node --import tsx --test test/staging-cookie.test.mjs && node --import tsx --test --test-isolation=none test/gps-continuity.unit.test.mjs
+
+✔ local grant export writes all secrets once without overwriting an existing grant (63.9377ms)
+✔ local grant export refuses a partial destination and leaves prior data untouched (15.3588ms)
+✔ faltan credenciales (0.6706ms)
+✔ state inválido no intercambia código (6.916ms)
+✔ PKCE y URL de autorización omiten secreto y tokens (0.9474ms)
+✔ código vencido devuelve error sanitizado (113.8751ms)
+✔ token vencido se renueva antes de lectura (2.5847ms)
+✔ scope insuficiente no conserva token (2.0256ms)
+✔ región de tenant incorrecta bloquea intercambio (1.1184ms)
+✔ respuesta vacía es éxito autenticado (2.3042ms)
+✔ rate limiting conserva Retry-After numérico sanitizado (1.0197ms)
+✔ error de conexión se sanitiza (0.452ms)
+✔ 403 no revela cuerpo ni token (0.7295ms)
+✔ clientes MSP se listan sin inventar X-CUSTOMER (3.2469ms)
+✔ 401 renueva una vez y reintenta sin exponer cuerpo (1.1042ms)
+✔ desconexión revoca refresh token por POST sin incluirlo en URL (0.7252ms)
+✔ ID MSP grande conserva sus dígitos exactos (1.0359ms)
+✔ redirección MDM se informa sin seguirla ni filtrar Location (0.4001ms)
+✔ Zoho invalid_code con HTTP 200 se trata como grant rechazado (0.6147ms)
+✔ X-CUSTOMER conserva un ID largo como string (0.4281ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 295.6147
+✔ liveness succeeds and readiness fails closed without database (2168.6105ms)
+✔ readiness succeeds when probe passes and stays sanitized on throw (21.6921ms)
+✔ configuration requires synthetic mode and refuses OAuth variables (5.8301ms)
+✔ unknown route and handler errors never echo request path or internals (16.595ms)
+✔ MDM stays disabled across API recreations while GEOPS device routes remain registered (2333.3127ms)
+✔ reads vendor profiles and apps without promoting assignment to effective permission (115.1845ms)
+✔ partial MDM failure preserves other reads and sanitizes scope errors (4.7689ms)
+✔ comparison distinguishes assigned, pending, applied and Android effective evidence (2.0422ms)
+✔ profile association transport is closed without an exact, live laboratory gate (2.2727ms)
+✔ gated single-device association uses exact IDs, OAuth and rejects other targets (1.6216ms)
+✔ vendor detail mismatch and incomplete sections fail closed without leaking body (26.033ms)
+✔ writer refreshes once on 401 and keeps rate-limit errors sanitized (9.9459ms)
+✔ fake inventory is labelled, empty is success and pagination preserves string IDs (4.2279ms)
+✔ real read-only mock uses GET, string X-CUSTOMER, Zoho auth and manual redirects (108.009ms)
+✔ 401 refreshes once and concurrent token refresh is single flight (3.2001ms)
+✔ upstream 403 is sanitized as mdm_forbidden (2.2668ms)
+✔ upstream 429 is sanitized as mdm_rate_limited (1.1763ms)
+✔ upstream 302 is sanitized as mdm_redirect_rejected (0.8889ms)
+✔ connection error, bad origin and disabled real adapter fail closed (1.1933ms)
+✔ disconnect invalidates a synthetic refresh already in flight (1.2258ms)
+✔ real adapter configuration is limited to explicit staging test tenants (7.1853ms)
+✔ OAuth refresh grants inventory access without exposing secrets and caches the access token (50.4098ms)
+✔ browser grant rotation is persisted before a refreshed access token is returned (2.92ms)
+✔ large numeric device IDs, detail attributes and vendor continuation preserve exact identity (19.9563ms)
+✔ numeric Android platform in device detail remains eligible for association (1.3071ms)
+✔ conflicting platform signals never classify a non-Android device as Android (1.2498ms)
+✔ MDM paging cannot redirect API requests to another path (2.1785ms)
+✔ invalid OAuth scope fails closed and does not cache access (1.2726ms)
+✔ vendor response size and page bounds reject oversized and malformed content (9.3477ms)
+✔ vendor timeout and HTTP 5xx are bounded and sanitized (58.7124ms)
+✔ real provider cannot be wired without persistent connection control (2.3898ms)
+✔ OAuth application identity status is readable but cannot be configured through Web (2094.9413ms)
+✔ MDM interface remains available without OAuth credentials and cannot start OAuth (95.2231ms)
+✔ Web OAuth discovers one MSP customer without preconfigured identity and rejects replay (72.5804ms)
+✔ OAuth routes require admin session, Origin and CSRF; callback uses only one-use correlation (67.848ms)
+✔ geodesic distance and accuracy classification is conservative at the edge (6.4137ms)
+✔ three observed visits accumulate 4 + 3 + 5 minutes without carrying gaps (1.574ms)
+✔ isolated sample, uncertain edge and long gap cannot manufacture dwell (0.5968ms)
+✔ duplicates and out-of-order delivery produce identical result (1.9546ms)
+✔ work window, session and identity barriers clip physical evidence (0.8385ms)
+✔ speed and non-overlap protect against implausible and double credited time (1.8819ms)
+✔ parameter validation rejects unsupported lab configurations (0.8973ms)
+✔ the civil-day assignment window does not borrow dwell from another day (0.4877ms)
+✔ status changes with the work window without inventing absence (0.5322ms)
+✔ boot, anchor, poor quality and same-time samples break pairs (45.801ms)
+✔ a noninteger second is rounded down for conservative persisted credit (0.4709ms)
+✔ small, large and shared circular zones use meters and one physical interval (0.5915ms)
+✔ ten minutes accumulate across continuous, 4+6, 5+5 and three entries (0.6916ms)
+✔ coverage can prove noncompliance only when even the upper bound falls short (2.4542ms)
+✔ missing, isolated, imprecise and edge positions remain indeterminate (0.4594ms)
+✔ unknown GPS gaps preserve the possibility of compliance (0.5348ms)
+✔ coverage invariants and replay determinism hold across generated evidence (220.4977ms)
+✔ historical technical preview computes dwell without writing visit evaluations (31.9427ms)
+✔ technical revision runs only for exact staging runtime and database (11.4866ms)
+✔ route summary completes only after every required visit is accredited (3.3385ms)
+ℹ tests 55
+ℹ suites 0
+ℹ pass 55
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7487.8261
+✔ staging cookie requires an isolated name, path, and Secure (2.02ms)
+✔ login/logout scope and PoC/root cookie isolation retain Origin and CSRF (662.8301ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1610.9856
+✔ grace and exact window boundaries never alert outside authorized time (4.5094ms)
+✔ fresh capture and communication remain healthy (0.4911ms)
+✔ telemetry arriving without captures is capture stale, not communication missing (2.2668ms)
+✔ diagnostic receipt proves communication but cannot prove GPS capture (0.7043ms)
+✔ late upload proves communication, not current capture (0.6024ms)
+✔ no communication is an inference without guessed cause (3.0203ms)
+✔ a policy change starts a new grace period (0.3665ms)
+✔ server batch persistence does not masquerade as client ACK or communication (0.254ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 432.6413
+
+> @geops/web@0.1.0 test
+> node --import tsx --test src/activation.test.ts src/api/base.test.ts src/api/client.test.ts src/gps/gps.test.tsx src/gps/remote.test.ts src/gps/load.test.ts src/gps/tracking-model.test.ts src/gps/track-projection.test.ts src/gps/track-direction.test.ts src/gps/map-preferences.test.ts src/gps/commercial-model.test.ts src/gps/commercial-catalog.test.ts src/gps/commercial-visit.test.ts src/gps/continuity-model.test.ts src/AdminUsers.test.tsx src/DeviceManagement.test.ts src/MdmAvailability.test.tsx src/MdmInventoryAvailability.test.ts src/imports/api.test.ts src/imports/review-guidance.test.ts
+
+✔ activation form asks for token in the body and a new password (53.5296ms)
+✔ invitation transport omits cookies and administrative mutations send CSRF (94.5603ms)
+✔ inventory filters keep suspended and terminal devices discoverable (3.1302ms)
+✔ actions follow the server identity and installation states (0.4491ms)
+✔ MDM controls are absent from the default Staging 1 Web bundle (15.6457ms)
+✔ inventory waits for OAuth configuration and authorization before requesting devices (17.6302ms)
+✔ activation QR carries only the identifiers expected by Android (4.2388ms)
+✔ browser API path remains canonical on the dedicated hostname (2.9415ms)
+✔ a valid 201 invitation retains the one-time code for the caller (83.7027ms)
+✔ managed invitation requires matching per-device configuration and sends the managed mode (3.3238ms)
+✔ invalid or mismatched invitation responses cannot be displayed as credentials (7.056ms)
+✔ invitation HTTP errors preserve authorization and server status without exposing secrets (9.8954ms)
+✔ device lifecycle mutations use the canonical route, CSRF and a reason (1.329ms)
+✔ enrollment inventory requests the next bounded page (0.8101ms)
+✔ MDM admin mutations use session credentials and CSRF without browser OAuth tokens (1.9357ms)
+✔ OAuth application status never transmits client credentials (0.9116ms)
+✔ MDM OAuth controls keep grants off Web and inventory uses a bounded cursor (1.6986ms)
+✔ catalog geofence save sends CSRF, revision precondition and meter values (2.958ms)
+✔ catalog site loader follows bounded opaque cursors (1.8191ms)
+✔ map catalog uses its dedicated site page without changing client queries (0.8669ms)
+✔ authorized map catalog reads pages by site with no client or per-site requests (56.5017ms)
+✔ catalog permission denial stops before reading site pages (1.2191ms)
+✔ map rows retain three independent establishments and omit invalid coordinates (12.8483ms)
+✔ catalog pins include only active clients with valid initial coordinates (0.8948ms)
+✔ selected client can add its additional active establishments without duplicates (0.7803ms)
+✔ only latest active real geofence is presented (0.5571ms)
+✔ clusters change with zoom, preserve selection and expose coincident sites (1.3202ms)
+✔ presentation state never turns provisional absence into definitive noncompliance (2.3083ms)
+✔ route context distinguishes unassigned from unknown and uses authorized visit geozone (2.4045ms)
+✔ synthetic outside-route result does not inflate assigned client or stop counts (0.7612ms)
+✔ backend extra visit paints only its site purple and keeps planned stops separate (8.5781ms)
+✔ filters, localized search and indicators use selected route visits (0.8946ms)
+✔ device and period filter excludes old route, another device and nonoverlap (0.4694ms)
+✔ normal requires recent positive evidence and a current scheduled window (2.1938ms)
+✔ open server inferences distinguish warning, critical, stalled capture and silence (0.6787ms)
+✔ resolved alerts do not become active alerts (0.3202ms)
+✔ only an unfiltered discovery 404 means the API lacks the additive route (0.468ms)
+✔ fixtures are synthetic and preserve the historical aggregate (2153.1014ms)
+✔ assignment conflict expands groups and ignores different validity periods (1.7022ms)
+✔ draft validates contract bounds, schedule, validity and IANA zone (19.8926ms)
+✔ capabilities deny by default (0.3417ms)
+✔ GPS pages render server workspaces without example controls or duplicate navigation (38.7533ms)
+✔ location map loads every page for the selected day across sessions (86.243ms)
+✔ location map rejects a repeated cursor instead of presenting a partial day as complete (2.4452ms)
+✔ Staging capability response loads GPS policies with the browser fetch receiver (2.6507ms)
+✔ authenticated admin without capabilities gets a confirmed empty state without policy reads (5.4159ms)
+✔ valid capabilities load policies and authorized devices after capability discovery (1.7011ms)
+✔ effective permissions include independently granted tenant access (1.2117ms)
+✔ capability endpoint error stops policy loading and stays distinct from 403 (1.0553ms)
+✔ invalid location period explains the 24-hour limit (0.4052ms)
+✔ capability endpoint 403 is not treated as an empty permission list (1.3817ms)
+✔ network failure is explicit and refresh retries capability discovery (6.2037ms)
+✔ policy 403 remains a denial after capabilities were confirmed (1.3938ms)
+✔ malformed capability response does not masquerade as an empty grant list (0.6626ms)
+✔ malformed tenant_ids does not trigger policy or device reads (0.5835ms)
+✔ layer defaults, per-user persistence, restoration and corrupt storage fallback (3.7541ms)
+✔ continuity client validates versioned alerts and preserves reason, filters and errors (116.6571ms)
+✔ read-only remote carries session cookie, reason, cursor, and cancellation (6.8316ms)
+✔ read-only remote preserves 401/403/409/429 and rejects invalid reason locally (3.7403ms)
+✔ Corte 3 remote uses authorized device, session and bounded position routes (2.5159ms)
+✔ latest position client reads a single device without a manual reason (1.4332ms)
+✔ policy mutations send CSRF, unique idempotency keys and ETag without bypassing API (7.8087ms)
+✔ tracking authorization targets one device with ownership version and CSRF (1.2529ms)
+✔ arrows follow screen geometry in each cardinal direction (7.3566ms)
+✔ spacing carries across connected segments and resets at a gap (5.7399ms)
+✔ projection stops reading points after the visual arrow cap (1.0826ms)
+✔ short and repeated coordinates create no false arrows (0.7115ms)
+✔ zoom recomputes density from projected pixel distances (0.4648ms)
+✔ arrow count is capped and invalid spacing returns empty (1.1893ms)
+✔ orders by capture, reinserts late arrival and deduplicates IDs (7.185ms)
+✔ time gaps are uncertain and delayed reception alone is not a gap (0.6263ms)
+✔ spatial jump, invalid coordinate, low precision and session change do not create confirmed links (1.3619ms)
+✔ empty and single point projections remain valid (0.3537ms)
+✔ visual sampling preserves continuity and explicit breaks (6.3355ms)
+✔ freshness uses capture time at authorized 120/300 second boundaries (5.5504ms)
+✔ duplicate device names get stable short suffixes and unnamed records remain distinct (6.2661ms)
+✔ five distinct inventory labels remain unchanged in every GPS name map (2.443ms)
+✔ route keeps chronology, removes duplicate pages and breaks long gaps and session changes (3.2269ms)
+✔ one position, selection and empty map keep accuracy data without a route (0.4144ms)
+✔ tile gate defaults to PoC OpenStreetMap and rejects unapproved sources (0.8677ms)
+✔ quick periods use Costa Rica midnight, UTC and exclusive upper bounds (222.3054ms)
+✔ 24-hour contract rejects wider custom periods and invalid order (3.4913ms)
+✔ device change clears a selected session before the next location request (0.6374ms)
+✔ reupload can explicitly create a new review of the same KMZ (65.059ms)
+✔ W4 review transport includes CSRF, versions and preview digest (8.4491ms)
+✔ W5 confirmation transport requires a validated digest, ETag, CSRF and retry key (5.5118ms)
+✔ invalid weekly stop explains the parser finding before matcher warnings (2.2805ms)
+✔ duplicate evidence identifies the actual matched record type and reason (0.6999ms)
+✔ comparison separates GEOPS clients from code-only KMZ collisions and offers distinct codes (80.2692ms)
+✔ weekly stop can link or reject, while an invalid point cannot be accepted (0.7462ms)
+✔ bulk selection offers creation only for undecided new customer points (0.6288ms)
+ℹ tests 91
+ℹ suites 0
+ℹ pass 91
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7740.1628
+
+> @geops/api-contracts@0.1.0 test
+> node --test test/contracts.test.mjs test/staging-pop.test.mjs
+
+✔ enrollment proof preserves SPEC-00 field order and no trailing LF (1.1203ms)
+✔ PoP request refuses query and preserves exact bytes (1.7908ms)
+✔ attestation and session preimages follow SPEC-00 (0.7922ms)
+✔ synthetic attestation digest vectors and rotation preimage are stable (3.1672ms)
+✔ Kotlin/DuckDNS PoP vector verifies the canonical public and backend path (3.7568ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 205.0226
+
+> @geops/api@0.1.0 migration:test
+> tsx --test test/migration-target.test.ts
+
+✔ migration destination is explicit and never rewritten (7.5826ms)
+✔ non-disposable synthetic development database requires separate acknowledgement (2.0631ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 328.8051
+
+> geops@0.1.0 restore:test
+> node --test scripts/restore-synthetic.test.mjs
+
+✔ restore order, failure closure, retry and explicit reopen (107.2756ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 261.3909
+
+> geops@0.1.0 release:0015:replica-check:test
+> node --test scripts/release-0015/replica-check.test.mjs
+
+✔ schema 14-18 to 18 preserves epoch, identities, grants, GPS and audit counts (1.7792ms)
+✔ missing migration, changed epoch, lost permission or changed GPS data blocks release evidence (1.8761ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 714.6361
