@@ -24,23 +24,27 @@ import { createApiPool, createPool } from '../src/db/pool.ts';
 import { ComplianceDashboardService } from '../src/compliance-dashboard.ts';
 import { GpsAdministrationService } from '../src/gps-administration.ts';
 import { gateAllowsTraffic, writeGate } from '../src/db/restore-gate.ts';
+import { runRecoveryPhase } from './spec06-w7-a-r1-gps.mjs';
 
 const url = new URL(process.env.DATABASE_URL ?? '');
 const imageSmoke = process.env.GEOPS_W6_R1_IMAGE_LOOPBACK;
+const recoveryPhase = process.env.GEOPS_W7_A_R1_PHASE;
+if (recoveryPhase) assert.ok(['active', 'candidate', 'bridge', 'reinstalled'].includes(recoveryPhase));
 if (imageSmoke) assert.match(imageSmoke, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
 assert.equal(process.env.GEOPS_DATA_MODE, 'synthetic');
 assert.equal(process.env.GEOPS_COMMERCIAL_AUTO_EVALUATION, 'lab');
 assert.ok(['127.0.0.1', 'localhost'].includes(url.hostname));
 assert.match(
   url.pathname,
-  imageSmoke ? /^\/geops_verify_[0-9]+_restore$/ : /^\/geops_verify_[0-9]+$/,
+  imageSmoke || recoveryPhase ? /^\/geops_verify_[0-9]+_restore$/ : /^\/geops_verify_[0-9]+$/,
 );
 const rounds = Number(process.env.GEOPS_W6_PAIR_ROUNDS ?? '2');
 const soakSeconds = Number(process.env.GEOPS_W6_SOAK_SECONDS ?? '0');
 const tuned = process.env.GEOPS_W6_TUNED === '1';
 const capacity = process.env.GEOPS_W6_R2 === '1';
 const capacityApi = capacity && process.env.GEOPS_W6_R2_ROLE === 'api';
-const r4Run = process.env.GEOPS_W6_R5_RUN ?? process.env.GEOPS_W6_R4_RUN;
+const r4Run =
+  process.env.GEOPS_W7_A_R1_RUN ?? process.env.GEOPS_W6_R5_RUN ?? process.env.GEOPS_W6_R4_RUN;
 const r5Gate = capacityApi && process.env.GEOPS_W6_R5_GATE === '1';
 const split = capacityApi && r4Run === 'candidate-pool-split';
 const r1 = process.env.GEOPS_W6_R1 === '1' || capacity;
@@ -393,7 +397,7 @@ const resourceSamples = async () => {
     ...(r4Run ? { counters: await dbCounters() } : {}),
   };
 };
-async function fixtures({ cohort, size = 100 } = {}) {
+async function fixtures({ cohort, size = 100, includeCommercial = true } = {}) {
   owner = (
     await pool.query("SELECT id FROM admin_user WHERE email_normalized='owner@example.invalid'")
   ).rows[0].id;
@@ -516,14 +520,16 @@ async function fixtures({ cohort, size = 100 } = {}) {
       SELECT gen_random_uuid(),'synthetic',agent,device,$2,'ACTIVE',$1,'Synthetic W6 load link' FROM w6_devices`,
       [owner, dateFrom],
     );
-    await db.query(
-      `INSERT INTO commercial_workday_window(id,tenant_id,agent_id,local_date,time_zone,starts_at,ends_at,reason,created_by)
+    if (includeCommercial) {
+      await db.query(
+        `INSERT INTO commercial_workday_window(id,tenant_id,agent_id,local_date,time_zone,starts_at,ends_at,reason,created_by)
       SELECT gen_random_uuid(),'synthetic',agent,$1,'UTC',$2,$3,'Synthetic W6 load workday',$4 FROM w6_devices`,
-      [date, start, end, owner],
-    );
-    await db.query(
-      'UPDATE position_event SET commercial_scan_at=now() WHERE commercial_scan_at IS NULL',
-    );
+        [date, start, end, owner],
+      );
+      await db.query(
+        'UPDATE position_event SET commercial_scan_at=now() WHERE commercial_scan_at IS NULL',
+      );
+    }
     await db.query('COMMIT');
   } catch (error) {
     await db.query('ROLLBACK');
@@ -1190,7 +1196,18 @@ async function runLegacy() {
 }
 
 try {
-  if (capacity && r4Run === 'visual' && process.env.GEOPS_W6_R4_VISUAL_DIR) {
+  if (recoveryPhase) {
+    assert.ok(capacity && !capacityApi && process.env.GEOPS_W7_A_R1_RUN === 'recovery-lab');
+    await runRecoveryPhase({
+      database: pool,
+      phase: recoveryPhase,
+      start,
+      async seed() {
+        await fixtures({ cohort: 0, size: 1, includeCommercial: false });
+        return deviceRows[0];
+      },
+    });
+  } else if (capacity && r4Run === 'visual' && process.env.GEOPS_W6_R4_VISUAL_DIR) {
     const directory = process.env.GEOPS_W6_R4_VISUAL_DIR;
     await fixtures({ cohort: 0, size: 25 });
     await runR4VisualTraffic({

@@ -2,8 +2,9 @@
 # Everything runs on loopback and uses a temporary, synthetic database inside a volume-free container.
 param([switch]$OnlyR1, [switch]$OnlyR2, [switch]$WithW5, [switch]$WithW6, [switch]$WithW6R1,
   [switch]$W6R3Evidence, [switch]$W6R4Evidence, [switch]$W6R4Functional,
-  [switch]$W6R4CoalesceAuth, [switch]$W6R5Evidence, [switch]$W6R5Settled)
-$W6R4Evidence = $W6R4Evidence -or $W6R5Evidence
+  [switch]$W6R4CoalesceAuth, [switch]$W6R5Evidence, [switch]$W6R5Settled, [switch]$W7AR1Evidence)
+if ($W7AR1Evidence -and (-not $OnlyR2 -or -not $W6R4Functional -or $W6R5Evidence -or $WithW5 -or $WithW6)) { throw 'Choose the isolated W7-A-R1 functional suite.' }
+$W6R4Evidence = $W6R4Evidence -or $W6R5Evidence -or $W7AR1Evidence
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec03-e2e-$PID"
@@ -27,7 +28,7 @@ $containerStarted = $false
 $browserStarted = $false
 $cliLocationPushed = $false
 $loadProcess = $null
-$r4RelativeEvidence = if ($W6R5Settled) { 'output/playwright/spec06-w6-r5/settled' } elseif ($W6R5Evidence) { 'output/playwright/spec06-w6-r5' } elseif ($W6R4Functional) { 'output/playwright/spec06-w6-r4/functional' } elseif ($W6R4CoalesceAuth) { 'output/playwright/spec06-w6-r4/coalesced-auth' } else { 'output/playwright/spec06-w6-r4' }
+$r4RelativeEvidence = if ($W7AR1Evidence -and $WithW6R1) { 'output/playwright/spec06-w7-a-r1/map' } elseif ($W7AR1Evidence) { 'output/playwright/spec06-w7-a-r1/commercial' } elseif ($W6R5Settled) { 'output/playwright/spec06-w6-r5/settled' } elseif ($W6R5Evidence) { 'output/playwright/spec06-w6-r5' } elseif ($W6R4Functional) { 'output/playwright/spec06-w6-r4/functional' } elseif ($W6R4CoalesceAuth) { 'output/playwright/spec06-w6-r4/coalesced-auth' } else { 'output/playwright/spec06-w6-r4' }
 $r4Evidence = Join-Path $root $r4RelativeEvidence
 $r4Environment = @{}
 foreach ($name in @('GEOPS_W6_R4_RUN','GEOPS_W6_R5_RUN','GEOPS_W6_R5_VISUAL_SETTLED','GEOPS_W6_R4_VISUAL_DIR','GEOPS_W6_R4_COALESCE_AUTH','GEOPS_W6_R2','GEOPS_COMMERCIAL_AUTO_EVALUATION')) {
@@ -218,9 +219,17 @@ try {
     } elseif ($WithW6R1) {
       $evidence = if ($W6R4Evidence) { $r4Evidence } else { Join-Path $root $(if ($W6R3Evidence) { 'output/playwright/spec06-w6-r3' } else { 'output/spec06-w6-r1/browser' }) }
       New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+      $longTrackFailure = $null
       if ($W6R4Functional) {
         # The W6-R1 scenario at the end revokes and reassigns fixtures shared with these reads.
-        Invoke-R4FunctionalSuite $spec06W5TestFile 'output/playwright/spec06-w5' 'long-track'
+        try {
+          Invoke-R4FunctionalSuite $spec06W5TestFile 'output/playwright/spec06-w5' 'long-track'
+        } catch {
+          if (-not $W7AR1Evidence) { throw }
+          $longTrackFailure = $_
+          @{ result = 'FAIL'; failure = $_.Exception.Message } | ConvertTo-Json |
+            Set-Content -LiteralPath (Join-Path $evidence 'long-track.json')
+        }
       }
       $code = (Get-Content -Raw -LiteralPath $spec06W6R1TestFile).Replace('__W6_R1_OUTPUT__', (ConvertTo-Json -Compress $evidence))
       if ($W6R4Evidence) {
@@ -268,6 +277,7 @@ async (page) => {
       ConvertTo-Json -Depth 10 -InputObject $result | Set-Content -LiteralPath (Join-Path $evidence 'results.json')
       if ($result.result -ne 'PASS') { throw "Unexpected W6-R1 browser result: $output" }
       Write-Output "W6-R1 Chromium: $($result.checks.Count) checks passed."
+      if ($longTrackFailure) { throw $longTrackFailure }
     } elseif ($W6R4Functional) {
       Invoke-R4FunctionalSuite $spec06R2TestFile 'output/playwright/spec06-r2' 'commercial'
     } elseif (-not $WithW5) {

@@ -16,7 +16,8 @@ const captureSeconds = 60;
 const syncSeconds = 300;
 const workerBudget = { scanLimit: 100, jobLimit: 1 };
 const revision = process.env.GEOPS_W6_R3_REVISION || undefined;
-const r5Run = process.env.GEOPS_W6_R5_RUN || undefined;
+const w7Run = process.env.GEOPS_W7_A_R1_RUN || undefined;
+const r5Run = w7Run ?? (process.env.GEOPS_W6_R5_RUN || undefined);
 const r5Gate = Boolean(r5Run && process.env.GEOPS_W6_R5_GATE === '1');
 const r4Run = r5Run ?? (process.env.GEOPS_W6_R4_RUN || undefined);
 assert.ok(!r4Run || /^[a-z0-9-]{1,64}$/.test(r4Run));
@@ -31,7 +32,9 @@ assert.ok(
       'candidate-scale',
     ].includes(revision),
 );
-const directory = r5Run
+const directory = w7Run
+  ? 'output/spec06-w7-a-r1'
+  : r5Run
   ? 'output/spec06-w6-r5'
   : r4Run
     ? 'output/spec06-w6-r4'
@@ -237,7 +240,7 @@ function percentiles(values) {
   };
 }
 
-function positions(row, start, first, count, moving = false) {
+export function positions(row, start, first, count, moving = false) {
   return Array.from({ length: count }, (_, index) => {
     const seconds = first + index * captureSeconds;
     const offset = seconds * 1000;
@@ -257,7 +260,7 @@ function positions(row, start, first, count, moving = false) {
   });
 }
 
-function encode(row, events, version) {
+export function encode(row, events, version) {
   assert.ok(events.length <= 100);
   const ids = events.map((event) => event.event_id);
   // Java UUID.nameUUIDFromBytes, used by both mobile mixed transports.
@@ -281,7 +284,7 @@ function encode(row, events, version) {
 }
 
 const sha = (value) => createHash('sha256').update(value).digest('base64url');
-async function post(origin, row, packet, version) {
+export async function post(origin, row, packet, version) {
   const path = `/v${version}/device/gps/batches`;
   const timestamp = String(Math.floor(Date.now() / 1000));
   const nonce = randomBytes(16).toString('base64url');
@@ -327,7 +330,7 @@ async function post(origin, row, packet, version) {
   }
 }
 
-function assertAck(response, packet, original, repeated = []) {
+export function assertAck(response, packet, original, repeated = []) {
   const { ack } = response;
   assert.equal(
     response.status,
@@ -447,11 +450,11 @@ function regularOffers(rows, plan, virtualStart) {
   });
 }
 
-async function reconcile(database, offered, acknowledged, devices) {
+export async function reconcile(database, offered, acknowledged, devices, { hasCommercialScan = true } = {}) {
   const ids = devices.map((row) => row.device);
   const stored = (
     await database.query(
-      `SELECT event_id,device_id,captured_at,time_evidence,commercial_scan_at IS NOT NULL AS scanned
+      `SELECT event_id,device_id,captured_at,time_evidence,${hasCommercialScan ? 'commercial_scan_at IS NOT NULL' : 'false'} AS scanned
        ${r5Run ? ',ST_X(geom::geometry) AS longitude,ST_Y(geom::geometry) AS latitude,accuracy_m' : ''}
        FROM position_event WHERE device_id=ANY($1::uuid[])`,
       [ids],
@@ -487,7 +490,7 @@ async function reconcile(database, offered, acknowledged, devices) {
   };
 }
 
-async function checkDurableReceipts(database, acknowledgements) {
+export async function checkDurableReceipts(database, acknowledgements) {
   const { rows } = await database.query(
     `SELECT device_id,batch_id,persisted_at,accepted_event_ids,duplicate_event_ids,session_mappings
      FROM gps_mixed_batch_receipt WHERE batch_id=ANY($1::uuid[])`,

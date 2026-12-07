@@ -1,7 +1,7 @@
 # Run the signed GPS comparison, or the timed mixed soak, in isolated PostGIS.
 param([ValidateRange(1,10)][int]$Rounds = 2, [ValidateRange(0,14400)][int]$SoakSeconds = 0,
   [ValidatePattern('^(1|10|25|50|100)(,(1|10|25|50|100))*$')][string]$Targets = '1,10,25,50,100',
-  [switch]$Resilience, [switch]$Tuned, [switch]$R1, [switch]$Mixed, [switch]$R4Regressions, [switch]$R5Regressions,
+  [switch]$Resilience, [switch]$Tuned, [switch]$R1, [switch]$Mixed, [switch]$R4Regressions, [switch]$R5Regressions, [switch]$W7AR1Regressions,
   [ValidateSet('all','smoke','nominal','growth-stress','reconnection','remaining','recheck','continuous')][string]$CapacityPlan,
   [string]$CapacityCases,
   [ValidateSet('baseline','candidate','candidate-admission','candidate-smoke','candidate-soak','candidate-scale')][string]$CapacityRevision,
@@ -12,7 +12,8 @@ if (($CapacityPlan -eq 'recheck') -ne [bool]$CapacityCases) {
   throw 'CapacityCases is required for recheck and applies only to that plan.'
 }
 if ($CapacityRevision -and -not $CapacityPlan) { throw 'CapacityRevision requires CapacityPlan.' }
-if (($R4Regressions -or $R5Regressions) -and ($CapacityPlan -or $Resilience -or $SoakSeconds -or ($R4Regressions -and $R5Regressions))) { throw 'Select one regression run alone.' }
+$regressionRuns = @($R4Regressions,$R5Regressions,$W7AR1Regressions).Where({ $_ }).Count
+if ($regressionRuns -gt 1 -or ($regressionRuns -and ($CapacityPlan -or $Resilience -or $SoakSeconds))) { throw 'Select one regression run alone.' }
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $container = "geops-spec06-w6-load-$PID"
 $db = "geops_verify_$(Get-Date -Format 'yyyyMMddHHmmss')"
@@ -37,7 +38,7 @@ try {
   $lifecycle = @()
   if (-not $Resilience) { $lifecycle += '--rm' }
   $postgresTelemetry = @()
-  if ($env:GEOPS_W6_R4_RUN -or $env:GEOPS_W6_R5_RUN) {
+  if ($env:GEOPS_W6_R4_RUN -or $env:GEOPS_W6_R5_RUN -or $env:GEOPS_W7_A_R1_RUN) {
     $postgresTelemetry = @('-c','track_io_timing=on','-c','track_wal_io_timing=on')
   }
   docker run @lifecycle --name $container --cpus 1 --memory 1g -e POSTGRES_PASSWORD=synthetic-only -e PGCTLTIMEOUT=300 -p '127.0.0.1::5432' -d 'postgis/postgis:18-3.6' @postgresTelemetry | Out-Null
@@ -85,7 +86,7 @@ try {
     }
     ConvertTo-Json -InputObject @($results) -Depth 4 | Set-Content -LiteralPath "$outputFolder/postgis-regressions.json"
     if (@($results | Where-Object exit -NE 0).Count) { throw 'One or more W6-R5 PostGIS regressions failed.' }
-  } elseif ($R4Regressions) {
+  } elseif ($R4Regressions -or $W7AR1Regressions) {
     # The R2 commercial fixture grants permissions and creates routes. Use a second
     # disposable database for SPEC-03 suites that assert the state before those grants.
     $commercialUrl = $env:DATABASE_URL
@@ -111,6 +112,13 @@ try {
       'mdm-managed-enrollment.integration.mjs',
       'device-diagnostics.integration.mjs'
     )
+    $regressionEvidence = 'output/spec06-w6-r4/postgis-regressions.json'
+    if ($W7AR1Regressions) {
+      New-Item -ItemType Directory -Force -Path 'output/spec06-w7-a-r1' | Out-Null
+      $regressionEvidence = 'output/spec06-w7-a-r1/postgis-regressions.json'
+      $commercialTests = @($commercialTests | Where-Object { $_ -ne 'spec06-w5-worker.integration.mjs' })
+      $commercialTests += @('gps-events.integration.mjs','gps-continuity.integration.mjs')
+    }
     $results = @()
     $freshDatabaseNumber = 30
     foreach ($test in ($spec03Tests + $commercialTests + $freshDatabaseTests)) {
@@ -128,7 +136,7 @@ try {
       $PSNativeCommandUseErrorActionPreference = $true
       $output | Out-Host
       $results += @{ test=$test; exit=$exit; summary=@($output | Select-Object -Last 10 | ForEach-Object { "$_" }) }
-      ConvertTo-Json -InputObject $results -Depth 4 | Set-Content -LiteralPath 'output/spec06-w6-r4/postgis-regressions.json'
+      ConvertTo-Json -InputObject $results -Depth 4 | Set-Content -LiteralPath $regressionEvidence
     }
     if (@($results | Where-Object exit -NE 0).Count) { throw 'One or more W6-R4 PostGIS regressions failed.' }
   } elseif ($Resilience) {

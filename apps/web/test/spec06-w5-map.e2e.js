@@ -135,6 +135,12 @@ async (page) => {
   }
   await page.getByText('Consultando asignaciones…').waitFor({state:'hidden'});
   await page.getByText(/geometría visual simplificada/).waitFor();
+  // The fitted track can start near the zoom ceiling. Reserve three
+  // available levels before timing three actual zoom-in actions.
+  const zoomOut = page.getByRole('button', {name:'Alejar mapa'});
+  for (let zoom = 0; zoom < 3; zoom++) {
+    await zoomOut.click();
+  }
   const zoomStart=Date.now();
   for(let zoom=0;zoom<3;zoom++) {
     await page.locator('.leaflet-control-zoom-in').click();
