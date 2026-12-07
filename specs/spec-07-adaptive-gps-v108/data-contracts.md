@@ -1,5 +1,9 @@
 # Contratos y compatibilidad
 
+## W4-R2 — extensión aditiva de wire v4
+
+`POST /v4/device/gps/batches` acepta `diagnostic_snapshot` opcional (máximo 16 KiB validado con el contrato `/v1/device/diagnostics/snapshots`; cuerpo total máximo 272 KiB). Los eventos GPS conservan límite propio de 256 KiB, IDs, digest y recibo. La respuesta añade `diagnostic_ack` con `snapshot_id`, `duplicate` y `accepted_event_ids`, o `diagnostic_error` sin alterar el ACK GPS. Un diagnóstico rechazado conserva su snapshot para reintento. El endpoint diagnóstico previo y v1/v2/v3 permanecen válidos. `gps.provider_recovery_state` es opcional con vocabulario cerrado; no representa un fix ni acredita visita.
+
 ## Contrato W4-R1 implementado en laboratorio
 
 Wire v4 mantiene los tags `1` sesión y `0` trayectoria y agrega `2` observación comercial compacta. Tag 2 usa la misma tupla exacta de nueve campos de tag 0: `event_id`, `captured_at`, `latitude`, `longitude`, `accuracy_m`, `boot_id`, `anchor_elapsed_realtime_ms`, `elapsed_realtime_ms`, `capture_anchor_id`. Cabecera: dispositivo, instalación, sesión cliente y versión de asignación. El tipo local `EVIDENCE` almacena esos datos más sesión y versión como array de once campos, sin redondeo. El servidor exige ancla de política Corporate MDM continua, tenant e instalación correspondientes, sesión válida y controles offline v3; ACK por cada ID tras commit. El FK `capture_anchor_id` vincula la evidencia a política y revisión firmada sin copiarlas ni reescribirlas. `gps_visit_observation` expone exactamente las mismas columnas comerciales de `position_event`; el tipo de origen no cambia la regla SPEC-06. El diagnóstico `ALIVE` schema 1 agrega opcionalmente `gps.pending_commercial_evidence`, validado 0..100.000; no acredita permanencia por sí mismo. Los tags 0/1, v2/v3 y Personal siguen compatibles.

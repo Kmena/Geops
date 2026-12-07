@@ -1,5 +1,7 @@
 # SPEC-07 — Captura GPS adaptativa y sincronización resiliente
 
+**W4-R2 + W5 autorizados en laboratorio (7 diciembre 2026):** wire v4 adjunta opcionalmente el Alive cifrado existente y devuelve ACK de diagnóstico independiente del ACK GPS. El watchdog usa tiempo monotónico y umbrales provisionales 120/180/300/600 s desde la última lectura válida; reintenta con cooldown y evalúa GPS/Network como alternativas a Fused. Véanse [w4-r2-final-report.md](w4-r2-final-report.md) y [w5-final-report.md](w5-final-report.md). W6–W8, instalación, release, MDM, staging y producción siguen sin autorización. Las notas siguientes son históricas.
+
 **W4-R1 en laboratorio (7 diciembre 2026):** se añadió evidencia comercial compacta durable y el filtro >50 m está activado en Corporate debug; v4 tag 2 y la vista comercial preservan cada observación para SPEC-06. Las pruebas sintéticas y los gates restantes figuran en [w4-r1-final-report.md](w4-r1-final-report.md). No hay APK release, despliegue, modificación MDM ni W5 autorizados. Las notas anteriores debajo son históricas.
 
 **W3-R1 + W4 autorizados en laboratorio (7 diciembre 2026):** radio comercial mínimo 60 m, evidencia compacta/filtro, transmisión nominal 600 s, Alive, recuperación y jitter. El estado verificable consta en [w3-r1-final-report.md](w3-r1-final-report.md) y [w4-final-report.md](w4-final-report.md). W2 sigue `PARTIAL_LAB`; W5, release, dispositivos operativos y despliegues no están autorizados. Los párrafos históricos siguientes describen el cierre de cada wave anterior.

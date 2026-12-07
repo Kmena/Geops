@@ -1,5 +1,11 @@
 # Alcance funcional y técnico
 
+## Adenda W4-R2 y W5 — laboratorio
+
+Un lote wire v4 puede transportar `diagnostic_snapshot` opcional, autenticado por el mismo PoP y validado por el contrato Alive estricto. La respuesta conserva los campos GPS previos y añade `diagnostic_ack` o `diagnostic_error`. El servidor persiste recibos de ambos dominios por separado; el cliente solo retira cada dominio tras su propio ACK. Sin posiciones, Alive conserva `/v1/device/diagnostics/snapshots`. GPS v1/v2/v3 y APK existentes no cambian.
+
+El watchdog Corporate mide intervalos desde la última lectura válida con `elapsedRealtime`, y separa callback, fix válido, fix persistido, intento de recuperación y ACK. A los 120/180/300/600 s aplica advertencia, renovación, alternativa y alerta crítica, con cooldown y permisos/política/cuota como gates. Una renovación no crea posición ni permanencia comercial. La primera lectura válida posterior se conserva con sus ID/tiempo originales y solicita sync solo si existe red utilizable. Los umbrales son provisionales hasta Moto G06 físico.
+
 ## Adenda W4-R1 — captura y evidencia
 
 En laboratorio Corporate debug con autorización MDM firmada, la primera observación GPS válida crea trayectoria; las siguientes crean trayectoria solo si el desplazamiento desde la referencia persistida es estrictamente >50 m. Toda observación estacionaria o de movimiento incierto se conserva como evidencia comercial compacta con ID, tiempo, coordenadas, precisión, sesión y ancla originales. Un Alive puede informar observación y cola sin convertirse en trayectoria. El backend conserva evidencia fuera de `position_event` y SPEC-06 evalúa ambas fuentes con la regla existente de 600 s y radios 60/100 m. Personal, datos legacy, retención, cuota y pendientes conservan sus garantías. La activación actual está limitada a `BuildConfig.DEBUG`; la liberación requiere equivalencia PostGIS de la ingesta nueva, ahorro medido y gates W2.

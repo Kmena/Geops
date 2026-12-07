@@ -1,5 +1,17 @@
 # Matriz de trazabilidad SPEC-07
 
+## W4-R2 + W5 — trazabilidad de laboratorio
+
+| Requisito | Implementación | Evidencia / límite |
+|---|---|---|
+| Alive+GPS un HTTP | v4 `diagnostic_snapshot`, `CombinedAliveBridge`, outbox existente | HTTP loopback 2→1; payload JSON +23 bytes; validación física pendiente |
+| ACK independiente | `diagnostic_ack`/`diagnostic_error`, ACK GPS existente | Integración PostGIS y wire JVM; interrupción Android pendiente |
+| Legacy y Alive-only | endpoint diagnóstico y v1/v2/v3 intactos | GPS mixto y diagnóstico; APK instalada pendiente |
+| Huecos 7m42/10m17 | `ProviderWatchdog` monotónico 120/180/300/600 s | JUnit con tiempo simulado; Moto G06 pendiente |
+| Fallback/cooldown | `GeopsLocationService` Fused/GPS/Network y generación | Build/test local; proveedor físico y Doze pendientes |
+| Autorización/almacenamiento | ventana firmada, sesión, permiso y pausa W2 antes de renovar | Prueba de política; gates W2 abiertos |
+| SPEC-06 | no se modifica regla ni rama; solo fix válido pasa a evidencia | Fixtures previos vigentes; físico pendiente |
+
 ## W4-R1 — trazabilidad de laboratorio
 
 | Requisito | Implementación | Evidencia / límite |

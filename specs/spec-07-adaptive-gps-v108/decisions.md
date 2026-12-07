@@ -1,5 +1,11 @@
 # Decisiones y aprobaciones
 
+## W4-R2 y W5 — autorización de laboratorio
+
+Se autoriza consolidar Alive con un lote GPS v4 mediante campo aditivo opcional y recibo `diagnostic_ack` independiente. El endpoint Alive original continúa para envío sin GPS y clientes legacy. Un error de diagnóstico no bloquea un GPS válido: se informa `diagnostic_error` y el outbox retiene el snapshot. Un ACK parcial de diagnóstico no confirma posiciones, y un ACK GPS no elimina Alive. La repetición conserva secuencia/ID y recibos idempotentes. La medición de HTTP se realiza por loopback real; no se atribuye ahorro de bytes de payload cuando crecen.
+
+W5 sustituye la espera Corporate Fused de 12 min por advertencia a 120 s, renovación a 180 s, alternativa a partir de 300 s y alerta crítica a 600 s, medidos desde la última lectura válida con reloj monotónico. Callback rechazado, Alive, red o reinicio de listener no reinician ese reloj. La renovación exige autorización, permiso y capacidad de almacenamiento; los intentos tienen cooldown acotado sin desactivar permanentemente la captura. GPS_PLATFORM y NETWORK_PLATFORM se ensayan como alternativas sin asumir Internet ni aceptar fixes obsoletos. Umbrales físicos Moto G06 y gates W2 siguen abiertos. No se autorizan W6–W8 ni intervención operativa o SPEC-06.
+
 ## W3 — autorización y decisión de seguridad
 
 El propietario autorizó W3 exclusivamente en laboratorio el 7 diciembre 2026, aunque W2 siga `PARTIAL_LAB`. W3 se limita a captura adaptativa, filtro >50 m, referencia, recuperación GPS, evidencia comercial y medición. Transmisión a 600 s y Alive Signal pertenecen a W4. No hay release, instalación, ManageEngine ni despliegue.

@@ -1,5 +1,11 @@
 # Protocolo físico de 48 horas — Motorola Moto G06
 
+## Preparación W4-R2 + W5 — comparación v1.0.7.8 / v1.0.8, pendiente de autorización física
+
+En dos Moto G06 exclusivos de laboratorio con mismo Android, permisos, política firmada y condiciones controladas, documentar package, firma, versión, batería, red, MDM y reloj. Preparar la comparación v1.0.7.8 frente al candidato v1.0.8, una vez identificados sus artefactos verificables y autorizada la instalación de laboratorio; este cierre solo produjo builds debug con la versión actual del repositorio. Medir requests HTTP reales, cabeceras, payload, retransmisión, ACK GPS/Alive separados, IDs y cola antes/después de reinicio. Ensayar pantalla apagada, reposo, marcha a pie y vehículo, pérdida de GPS, ausencia/Wi-Fi sin Internet, recuperación de red, reinicio autorizado y permanencia prolongada.
+
+Registrar en tiempo monotónico solicitud GPS, callback, fix válido/rechazado, persistencia, movimiento, proveedor, renovación a 180 s, alternativa a 300 s, alerta 120/600 s, cooldown y regreso al preferido. Reproducir huecos de 7m42 y 10m17 sin interpolar visita; verificar que validación de precisión y 600 s comerciales siguen iguales. Medir batería, RSS/heap, CPU y temperatura disponible con pantalla encendida/apagada y Doze. Toda prueba requiere dispositivo de laboratorio autorizado; la simulación no calibra Moto G06. Detener ante pérdida de pendientes o reactivación sin autorización.
+
 ## Adenda W4-R1 pendiente de campo
 
 En Moto G06 exclusivo de laboratorio, con APK debug Corporate y política MDM firmada, registrar durante 48 h IDs/tiempos de todos los fixes, trayectoria >50 m, evidencia compacta, ACK y bytes del diario. Incluir 10 min inmóvil, cruce <50 m de geozonas de 60 y 100 m, GPS apagado, proceso terminado, reinicio offline, Wi-Fi sin VALIDATED, revocación válida, almacenamiento lleno y recuperación. Comparar evaluación SPEC-06 de los mismos fixes en modo legacy y compacto y verificar 600 s nominales, jitter 60 s, energía, RSS y escrituras físicas. Repetir con Personal para confirmar aislamiento. No ejecutar sobre dispositivos ni datos operativos; el estado permanece `PENDING_FIELD`.

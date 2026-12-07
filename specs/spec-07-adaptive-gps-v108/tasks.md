@@ -1,5 +1,18 @@
 # Plan por waves
 
+## Ejecución W4-R2 + W5 (7 diciembre 2026)
+
+- [x] Auditar endpoint Alive, v4, outbox, PoP, scheduler y ACK; conservar contratos legacy.
+- [x] Implementar campo Alive opcional, recibos independientes y ruta Alive-only existente.
+- [x] Implementar watchdog monotónico y umbrales iniciales 120/180/300/600 s.
+- [x] Añadir renovación con cooldown y fallback Fused → GPS → Network con listener por generación.
+- [x] Añadir estado de recuperación y eventos diagnósticos acotados.
+- [ ] Verificar todas las rutas Android de ACK perdido, proceso terminado y concurrencia de disparadores en emulador/físico.
+- [ ] Calibrar umbrales, energía, Doze y proveedores en Moto G06 exclusivo de laboratorio.
+- [ ] Cerrar gates W2 heredados y validar actualización in-place/MDM antes de release.
+
+W6–W8 no están autorizadas; no instalar APK ni modificar SPEC-06, staging, producción o dispositivos operativos.
+
 ## W3 autorizado — ejecución incremental de laboratorio
 
 | Bloque | Resultado actual | Pendiente |

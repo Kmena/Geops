@@ -1,5 +1,11 @@
 # Diseño de arquitectura (propuesto)
 
+## W4-R2 + W5 — delta de laboratorio
+
+`BatchSync` ofrece `CombinedAliveBridge` opcional solo para v4. `DiagnosticOutbox` prepara el snapshot en su AtomicFile AES-GCM y lo adjunta al JSON GPS sin enviar una segunda solicitud. El servidor valida el snapshot y escribe su recibo con idempotencia propia antes de procesar el batch GPS; devuelve `diagnostic_ack` independiente. Si solo una parte persiste o se pierde la respuesta, cada dominio reenvía sus IDs originales. El endpoint diagnóstico permanece como fallback y para Alive sin lote. `UploadDrainGate` serializa el drenaje del worker y el servicio foreground.
+
+`ProviderWatchdog` es estado monotónico local del proceso. La generación del listener en `GeopsLocationService` evita callbacks de registros antiguos; `recoverListener()` comprueba ventana, sesión y cuota sin tocar identidad ni cola. Fused, GPS y Network comparten el filtro de validez de `TrackingController`; la alternativa es temporal y se intenta volver a Fused tras una lectura válida reciente. `provider_recovery_state` aditivo en Alive distingue advertencia, recuperación, fallback, crítico y bloqueos. Los eventos técnicos se guardan en el diario diagnóstico acotado.
+
 ## Adenda W4-R1 — flujo aditivo
 
 `TrackingController` decide `LOCATION`/`EVIDENCE` después de autorizar y evaluar Haversine. `CompactEvidence` guarda once valores originales en un array posicional; `JournalAgentStore.appendEvidence` confirma el registro y `lastValidObservationAtMs` en un único frame AES-GCM. El ACK solo quita IDs confirmados. `BatchSync` mezcla sesiones, trayectoria (tag 0) y evidencia (tag 2) bajo la cabecera v4, sin degradar ante 404/405. La API valida la prueba PoP y el lote, expande tag 2 a `PositionEvent` exacto, exige ancla Corporate MDM continua y confirma en `gps_compact_commercial_evidence`. La vista `gps_visit_observation` une ambas fuentes para SPEC-06, continuidad y diagnóstico. Las consultas de trayectoria del mapa permanecen en `position_event`. La vista construye `geography` desde latitud/longitud sin índice GiST para la evidencia compacta; su costo a escala requiere medir. El worker comercial solo puede ejecutarse en base sintética descartable.
