@@ -100,3 +100,6 @@ infrastructure/compose/.local/
 
 # Extractos privados de la PoC GPS
 experiments/weekend-gps-poc/.private-gps-analysis/
+
+# Evidencia sintética local del release integrado (incluye logs y metadatos de Docker)
+output/spec06-spec07-release/

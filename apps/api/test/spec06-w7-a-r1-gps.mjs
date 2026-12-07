@@ -37,7 +37,7 @@ export async function runRecoveryPhase({ database, phase, start, seed }) {
   const hasCommercialScan = phaseNumber > 0;
   const verifyBatches = async () => {
     const events = state.batches.flatMap((batch) => batch.events);
-    const integrity = await reconcile(database, events, events, [row], { hasCommercialScan });
+    const integrity = await reconcile(database, events, events, [row], { hasCommercialScan, onlyOffered: true });
     assert.equal(integrity.persisted, events.length);
     assert.equal(integrity.durableWithoutAck, 0);
     assert.equal(integrity.unpersistedOffered, 0);

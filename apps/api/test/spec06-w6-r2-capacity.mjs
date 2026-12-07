@@ -450,14 +450,14 @@ function regularOffers(rows, plan, virtualStart) {
   });
 }
 
-export async function reconcile(database, offered, acknowledged, devices, { hasCommercialScan = true } = {}) {
+export async function reconcile(database, offered, acknowledged, devices, { hasCommercialScan = true, onlyOffered = false } = {}) {
   const ids = devices.map((row) => row.device);
   const stored = (
     await database.query(
       `SELECT event_id,device_id,captured_at,time_evidence,${hasCommercialScan ? 'commercial_scan_at IS NOT NULL' : 'false'} AS scanned
        ${r5Run ? ',ST_X(geom::geometry) AS longitude,ST_Y(geom::geometry) AS latitude,accuracy_m' : ''}
-       FROM position_event WHERE device_id=ANY($1::uuid[])`,
-      [ids],
+       FROM position_event WHERE device_id=ANY($1::uuid[])${onlyOffered ? ' AND event_id=ANY($2::uuid[])' : ''}`,
+      onlyOffered ? [ids, offered.map((event) => event.event_id)] : [ids],
     )
   ).rows;
   const offeredById = new Map(offered.map((event) => [event.event_id, event]));

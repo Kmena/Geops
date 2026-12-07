@@ -1,0 +1,28 @@
+{
+  "schema": 46,
+  "ledgerSha256": "a82c1f0e9652a9de6bebf1fb7c81f36fb3b3d95a640d207897f98c19b2a89112",
+  "workerEnabled": false,
+  "legacy": {
+    "revision": "97e1b26f07b92cad8f4377e328075ce5f66893d4",
+    "localImageId": "sha256:5c0262f625a80f4fed33528aea9f5df4093c85a8b2c7002cd79b98d7fa43b9bd",
+    "ghcr": "ghcr.io/kmena/geops-api@sha256:REGISTRY_DIGEST_PENDING",
+    "gpsVersions": [
+      1,
+      2,
+      3
+    ]
+  },
+  "gpsV4": {
+    "revision": "481b017c8f7997941485f98be44dd2e6165556b6",
+    "localImageId": "sha256:ff8fb5cfba5551745cd532f47099897c2c8c591babbe501fe9440b4ea7794d1e",
+    "ghcr": "ghcr.io/kmena/geops-api@sha256:REGISTRY_DIGEST_PENDING",
+    "gpsVersions": [
+      4
+    ]
+  },
+  "web": {
+    "revision": "97e1b26f07b92cad8f4377e328075ce5f66893d4",
+    "localImageId": "sha256:96712f9161027f651d0befed79094befd48829e80925bfcb0b91b7b1ccaf45be",
+    "ghcr": "ghcr.io/kmena/geops-web@sha256:REGISTRY_DIGEST_PENDING"
+  }
+}
