@@ -6,7 +6,7 @@ Rama `codex/spec06-spec07-staging-release`; commit de preparación `1d5548f9c55d
 
 ## Publicación y verificación
 
-El escaneo de fuente `npm run security:scan` pasó. Se exportaron las cuatro imágenes a un tar temporal y se inspeccionaron **37 capas, 11.096 archivos y 4.370 archivos de aplicación**. No se hallaron rutas de `.env`, claves privadas, keystores, dumps ni patrones de tokens/llaves en esas capas; tampoco en instrucciones de historial Docker. Cuatro source maps con `sourcesContent` pertenecen exclusivamente a `cookie` y `leaflet` bajo `node_modules`. El tar temporal fue eliminado. Los cuatro tags de release se comprobaron ausentes antes del push; no se modificaron tags existentes ni visibilidad del paquete.
+El escaneo de fuente `npm run security:scan` pasó. Se exportaron las cuatro imágenes a un tar temporal y se inspeccionaron **37 capas, 11.096 archivos y 4.370 archivos de aplicación**. No se hallaron rutas de `.env`, claves privadas, keystores, dumps ni patrones de tokens/llaves en esas capas; tampoco en instrucciones de historial Docker. Cuatro source maps con `sourcesContent` pertenecen exclusivamente a `cookie` y `leaflet` bajo `node_modules`. El tar temporal fue eliminado. Los cinco tags nuevos de release se comprobaron ausentes antes del push; no se modificaron tags existentes ni visibilidad del paquete.
 
 | Rol | Referencia GHCR definitiva | ID de configuración validado |
 | --- | --- | --- |
@@ -15,10 +15,11 @@ El escaneo de fuente `npm run security:scan` pasó. Se exportaron las cuatro im�
 | Puente API legacy 0046 | `ghcr.io/kmena/geops-api@sha256:8961a9e242b807e6b6908559a29bb9bf31a67e390400e5b0a170315491c13e3b` | `sha256:5c0262f625a80f4fed33528aea9f5df4093c85a8b2c7002cd79b98d7fa43b9bd` |
 | Fallback API v4 0046 | `ghcr.io/kmena/geops-api@sha256:8930ad164330d72a1c6f3ed0f1146093413113bab0a5edebaf96ab06c5c2b1f2` | `sha256:ff8fb5cfba5551745cd532f47099897c2c8c591babbe501fe9440b4ea7794d1e` |
 | Web de recuperación ya publicada | `ghcr.io/kmena/geops-web@sha256:eb76866544550c61e083ab2ccdc33b59d8fcc890480fcc066db8dbf49680bfe0` | `sha256:96712f9161027f651d0befed79094befd48829e80925bfcb0b91b7b1ccaf45be` |
+| Web fallback v4 | `ghcr.io/kmena/geops-web@sha256:ef59cf4d857cbed0b918f01f9b3ad18f55a52d7821f2bccf5f3773d0e875cf08` | `sha256:966b00083137497921acde21e449b08d35a8f11278eb504083d72742e3ce947b` |
 
-Los tags publicados y los manifiestos por digest se leyeron desde GHCR; cada `config.digest` coincide con el ID local inspeccionado. Desde el host de staging, una consulta anónima de solo lectura resolvió **las cinco referencias por digest exacto**. La Web de recuperación se reutiliza del plan actual de staging tras verificar la misma configuración; no se volvió a publicar.
+Los tags publicados y los manifiestos por digest se leyeron desde GHCR; cada `config.digest` coincide con el ID local inspeccionado. Desde el host de staging, una consulta anónima de solo lectura resolvió **las seis referencias por digest exacto**. La Web legacy se reutiliza del plan actual de staging tras verificar la misma configuración. La Web v4 adicional se construyó desde `481b017`, pasó inspección de sus 11 capas sin rutas o patrones sensibles y smoke HTTP 200 en loopback con el alias Nginx requerido; se publicó bajo tag nuevo y staging resolvió su digest.
 
-[Manifiesto definitivo](operator-manifest.json) · [Inventario de recuperación](recovery-artifacts.json). El manifiesto conserva exactamente los seis campos del controlador y 46 entradas de migración. `commit` y `promotionCommit` señalan 37d54b3, el SHA funcional y label OCI verificado; el commit documental 1d5548f queda registrado aparte.
+[Manifiesto definitivo](operator-manifest.json) · [Puente legacy](recovery-legacy-manifest.json) · [Fallback v4](recovery-v4-manifest.json) · [Inventario de recuperación](recovery-artifacts.json). El manifiesto conserva exactamente los seis campos del controlador y 46 entradas de migración. `commit` y `promotionCommit` señalan 37d54b3, el SHA funcional y label OCI verificado; el commit documental 1d5548f queda registrado aparte.
 
 ## Preflight observado
 
@@ -26,7 +27,7 @@ Los tags publicados y los manifiestos por digest se leyeron desde GHCR; cada `co
 
 `sudo -n docker ps` y lectura del controlador protegido no están disponibles para la cuenta SSH de Codex. `status/check` no enumeran el worker ni prueban aislamiento de producción. **No se han ejecutado migraciones ni desplegado imágenes nuevas.** El operador debe ejecutar el inventario de solo lectura `scripts/staging/spec06-w7-a-r1-inventory.sh` con su propia autenticación `sudo` y certificar que el proyecto, base, volúmenes y red no afectan producción. Se solicitó esa salida sin pedir contraseña.
 
-Después de un inventario favorable, el [script de respaldo 0044](../../../scripts/staging/spec06-spec07-predeploy-backup.sh) genera un dump nuevo en el volumen protegido existente, registra listas privadas de IDs y restaura una copia en un contenedor PostGIS descartable con `--network none`. Comprueba el SHA-256 y ledger 0044. Su sintaxis Bash pasó en el mismo contenedor PostGIS usado en laboratorio; **su ejecución privilegiada en staging está pendiente**. La [conciliación posterior](../../../scripts/staging/spec06-spec07-postdeploy-integrity.sh) compara IDs y huellas de filas inmutables con esa línea base, admitiendo nuevos registros sin ocultar pérdidas. No ejecutar `deploy` antes de `BACKUP_RESTORE_PASS` y de la certificación de aislamiento/worker.
+Después de un inventario favorable, el [script de respaldo 0044](../../../scripts/staging/spec06-spec07-predeploy-backup.sh) genera un dump nuevo en el volumen protegido existente, registra listas privadas de IDs y restaura una copia en un contenedor PostGIS descartable con `--network none`. Comprueba el SHA-256 y ledger 0044. Su sintaxis Bash pasó en el mismo contenedor PostGIS usado en laboratorio; **su ejecución privilegiada en staging está pendiente**. La [conciliación posterior](../../../scripts/staging/spec06-spec07-postdeploy-integrity.sh) compara IDs y huellas de filas inmutables con esa línea base, admitiendo nuevos registros sin ocultar pérdidas. No ejecutar `deploy` antes de `BACKUP_RESTORE_PASS` y de la certificación de aislamiento/worker. Una copia histórica local del controlador valida que `commit` iguale los labels OCI de API y Web y exige salud previa para un cambio por `deploy`; los tres manifiestos cumplen el primer requisito. La versión instalada está protegida y su ruta de recuperación ante API unhealthy debe confirmarse por el operador antes de migrar; no se debe asumir que el plan 0044 previo sirve sobre 0046.
 
 ## Gates
 
@@ -37,7 +38,7 @@ Después de un inventario favorable, el [script de respaldo 0044](../../../scrip
 - `STAGING_PREFLIGHT=PARTIAL_PRIVILEGED_INVENTORY_PENDING`.
 - `BACKUP_VERIFICATION=PENDING_FRESH_0044_RESTORE`.
 - `SCHEMA_0046_MIGRATION=NOT_STARTED`.
-- `SCHEMA_0046_RECOVERY_READINESS=PASS_LAB_OPERATOR_PATH_PENDING`.
+- `SCHEMA_0046_RECOVERY_READINESS=PASS_LAB_CONTROLLER_UNHEALTHY_PATH_PENDING`.
 - `API_HEALTH=HEALTHY_0044`; `WEB_HEALTH=HEALTHY_0044`; `POSTGRES_HEALTH=HEALTHY_0044`.
 - `LEGACY_GPS_COMPATIBILITY=PASS_LAB`; `GPS_V4_OPERATIONAL_VALIDATION=PENDING_STAGING`.
 - `COMMERCIAL_MAP_VALIDATION=PENDING_INTEGRATED_STAGING`.

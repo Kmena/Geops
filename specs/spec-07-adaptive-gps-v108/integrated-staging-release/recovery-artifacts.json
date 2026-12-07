@@ -18,7 +18,9 @@
     "ghcr": "ghcr.io/kmena/geops-api@sha256:8930ad164330d72a1c6f3ed0f1146093413113bab0a5edebaf96ab06c5c2b1f2",
     "gpsVersions": [
       4
-    ]
+    ],
+    "webGhcr": "ghcr.io/kmena/geops-web@sha256:ef59cf4d857cbed0b918f01f9b3ad18f55a52d7821f2bccf5f3773d0e875cf08",
+    "webLocalImageId": "sha256:966b00083137497921acde21e449b08d35a8f11278eb504083d72742e3ce947b"
   },
   "web": {
     "revision": "97e1b26f07b92cad8f4377e328075ce5f66893d4",
