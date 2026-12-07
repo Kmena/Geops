@@ -13,6 +13,7 @@ import { GpsDeviceConfigService } from '../src/gps-device-config.ts';
 import { GpsAdministrationService } from '../src/gps-administration.ts';
 import { GpsEventService } from '../src/gps-event-service.ts';
 import { GpsPolicyService } from '../src/gps-policy-service.ts';
+import { GpsContinuityMonitor } from '../src/gps-continuity-monitor.ts';
 
 const url = process.env.DATABASE_URL;
 if (
@@ -23,7 +24,7 @@ if (
   throw new Error('Disposable synthetic DB required');
 const pool = new pg.Pool({ connectionString: url });
 try {
-  assert.equal((await applyMigrations(pool)).length, 44);
+  assert.equal((await applyMigrations(pool)).length, 42);
   const auth = new AdminAuthService(pool, {
     sessionKey: Buffer.alloc(32, 11),
     csrfKey: Buffer.alloc(32, 12),
@@ -287,6 +288,43 @@ try {
   assert.equal(managedConfig.active, true);
   assert.equal(managedConfig.ownership, 'CORPORATE_MANAGED');
   assert.equal(managedConfig.tracking_mode, 'CONTINUOUS');
+  const currentManagedWindow = managedConfig.window_instances.find((window) =>
+    Date.parse(window.start_at) <= Date.parse(managedConfig.server_time) &&
+    Date.parse(managedConfig.server_time) < Date.parse(window.end_at));
+  assert.ok(currentManagedWindow, 'continuous MDM window is currently authorized');
+  await pool.query("UPDATE gps_scheduled_session SET state='MISSED' WHERE id=$1",
+    [currentManagedWindow.scheduled_session_id]);
+  const repairedConfig = await config.snapshot(
+    { deviceId: authorized.id, keyId: managedActivation.key_id, sessionId: randomUUID() },
+    randomUUID(), 2);
+  assert.ok(repairedConfig.active && repairedConfig.window_instances.some((window) =>
+    window.scheduled_session_id === currentManagedWindow.scheduled_session_id),
+    'legacy MISSED state cannot hide an active authorized corporate window');
+  const continuity = new GpsContinuityMonitor(pool,
+    () => new Date(Date.parse(managedConfig.server_time) + 6 * 60_000));
+  await continuity.tick();
+  assert.equal((await pool.query(
+    'SELECT count(*)::int AS n FROM gps_continuity_alert WHERE device_id=$1 AND resolved_at IS NULL',
+    [authorized.id])).rows[0].n, 1,
+    'legacy MISSED state cannot silence continuity supervision while authorization is valid');
+  await pool.query(`UPDATE gps_device_ownership SET tracking_authorized=false,
+    version=version+1,change_reason='Synthetic revocation test' WHERE device_id=$1`,
+    [authorized.id]);
+  const revokedConfig = await config.snapshot(
+    { deviceId: authorized.id, keyId: managedActivation.key_id, sessionId: randomUUID() },
+    randomUUID(), 2);
+  assert.equal(revokedConfig.active, false,
+    'legacy MISSED fallback cannot extend revoked corporate authorization');
+  await continuity.tick();
+  assert.equal((await pool.query(
+    'SELECT resolution_reason FROM gps_continuity_alert WHERE device_id=$1 ORDER BY opened_at DESC LIMIT 1',
+    [authorized.id])).rows[0].resolution_reason, 'POLICY_CHANGED',
+    'revocation closes the alert with a reason distinct from GPS recovery');
+  await pool.query(`UPDATE gps_device_ownership SET tracking_authorized=true,
+    version=version+1,change_reason='Synthetic restoration test' WHERE device_id=$1`,
+    [authorized.id]);
+  await pool.query("UPDATE gps_scheduled_session SET state='SCHEDULED' WHERE id=$1",
+    [currentManagedWindow.scheduled_session_id]);
   // A visible corporate service starts a new local session after process death.
   // The earlier server session remains OPEN because a crash cannot prove STOPPED.
   const gpsPrincipal = {
