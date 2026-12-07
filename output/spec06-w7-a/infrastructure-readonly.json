@@ -1,0 +1,87 @@
+{
+  "observedUtc": "2026-12-07T13:48:29.668Z",
+  "host": "ip-172-31-17-155",
+  "provider": {
+    "region": "us-east-1",
+    "availabilityZone": "us-east-1b",
+    "instanceType": "t2.large",
+    "architecture": "x86_64"
+  },
+  "cpuCount": 2,
+  "memoryKiB": {
+    "MemTotal": 8123932,
+    "MemAvailable": 6586952,
+    "SwapTotal": 0,
+    "SwapFree": 0
+  },
+  "root": "Filesystem     Type 1024-blocks     Used Available Capacity Mounted on\n/dev/root      ext4    29378688 20014620   9347684      69% /",
+  "rootBlockDevice": "xvda disk  30G    0",
+  "dockerVersion": "Docker version 29.8.1, build 4a63305",
+  "cpuSamples": [
+    "procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------",
+    " r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st gu",
+    " 1  0      0 2005728 177704 4893228    0    0     0    41 1384    5  2  1 97  0  0  0",
+    " 0  0      0 2005728 177704 4893228    0    0     0    56  682  291  0  1 100  0  0  0",
+    " 0  0      0 2005776 177704 4893228    0    0     0     0  606  222  1  0 100  0  0  0",
+    " 0  0      0 2005764 177704 4893240    0    0     0     0 2841 2706  4  1 95  0  0  0"
+  ],
+  "iostat": [
+    {
+      "disk_device": "xvda",
+      "r/s": 0,
+      "w/s": 0,
+      "wkB/s": 0,
+      "r_await": 0,
+      "w_await": 0,
+      "aqu-sz": 0,
+      "util": 0
+    },
+    {
+      "disk_device": "xvda",
+      "r/s": 0,
+      "w/s": 0,
+      "wkB/s": 0,
+      "r_await": 0,
+      "w_await": 0,
+      "aqu-sz": 0,
+      "util": 0
+    },
+    {
+      "disk_device": "xvda",
+      "r/s": 0,
+      "w/s": 3,
+      "wkB/s": 56,
+      "r_await": 0,
+      "w_await": 0.33,
+      "aqu-sz": 0,
+      "util": 0.1
+    }
+  ],
+  "publicHttps": {
+    "/": {
+      "status": 200,
+      "tls_verify": 0,
+      "ttfb_s": 0.024353
+    },
+    "/health/live": {
+      "status": 200,
+      "tls_verify": 0,
+      "ttfb_s": 0.02411
+    },
+    "/health/ready": {
+      "status": 200,
+      "tls_verify": 0,
+      "ttfb_s": 0.024119
+    }
+  },
+  "certificate": [
+    "subject=CN = geops-staging.duckdns.org",
+    "issuer=C = US, O = Let's Encrypt, CN = YE1",
+    "notBefore=Oct 19 21:12:57 2026 GMT",
+    "notAfter=Jan 17 21:12:56 2027 GMT"
+  ],
+  "dockerInventorySudo": {
+    "exit": 1,
+    "detail": "sudo: a password is required"
+  }
+}

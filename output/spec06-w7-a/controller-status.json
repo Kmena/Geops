@@ -1,0 +1,45 @@
+{
+  "observedUtc": "2026-12-07T13:47:36.2999480Z",
+  "sshAlias": "geops-staging",
+  "project": "geops-spec02-staging",
+  "gate": "open",
+  "disk": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/root        29G   20G  9.0G  69% /",
+  "lastDeployment": {
+    "api": "ghcr.io/kmena/geops-api@sha256:5652fe99ddc4b58999218a59d3b4fada7014da542b052430ec44faabbe56ea52",
+    "backup": null,
+    "commit": "97e1b26f07b92cad8f4377e328075ce5f66893d4",
+    "migrationLedgerSha256": "1589cb3bf483e171b4e50aa0e33c06f71e504564b4a6e402eda4ecb4e5ac21a8",
+    "migrations": 42,
+    "promotionCommit": "9fbc315a27ce6fa3dedba1768d81885c37342581",
+    "result": "success",
+    "sourceApi": "ghcr.io/kmena/geops-api@sha256:6eb22e6f38b5d248a6a5961802d0d1a353204910ae9e14b2e7a654a1e60658de",
+    "sourceMigrations": 42,
+    "sourceWeb": "ghcr.io/kmena/geops-web@sha256:4049a31a07af839dfceb18e9a8d3c79c19feb27d8113e6e92bab545a91bfff65",
+    "timestamp": "2026-12-02T13:25:15.935746-06:00",
+    "web": "ghcr.io/kmena/geops-web@sha256:932196780d7157e7c69d24b4a6e88adb8ac8257a5c7bd6d2eacbd64ca6a65d00"
+  },
+  "migrations": {
+    "count": 42,
+    "sha256": "1589cb3bf483e171b4e50aa0e33c06f71e504564b4a6e402eda4ecb4e5ac21a8"
+  },
+  "services": {
+    "api": {
+      "health": "healthy",
+      "id": "sha256:5652fe99ddc4b58999218a59d3b4fada7014da542b052430ec44faabbe56ea52",
+      "ref": "ghcr.io/kmena/geops-api@sha256:5652fe99ddc4b58999218a59d3b4fada7014da542b052430ec44faabbe56ea52",
+      "status": "running"
+    },
+    "db": {
+      "health": "healthy",
+      "id": "sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677",
+      "ref": "postgis/postgis:18-3.6",
+      "status": "running"
+    },
+    "web": {
+      "health": "healthy",
+      "id": "sha256:932196780d7157e7c69d24b4a6e88adb8ac8257a5c7bd6d2eacbd64ca6a65d00",
+      "ref": "ghcr.io/kmena/geops-web@sha256:932196780d7157e7c69d24b4a6e88adb8ac8257a5c7bd6d2eacbd64ca6a65d00",
+      "status": "running"
+    }
+  }
+}
