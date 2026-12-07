@@ -86,7 +86,8 @@ internal data class LocalRuntimeEvidence(
     val uploadAuthBlocked: Boolean,
     val lastWake: String?,
     val retainedStarts: Int,
-    val sessionRejection: String?
+    val sessionRejection: String?,
+    val lastValidObservationAtMs: Long? = null
 )
 
 internal object TransmissionContinuityRules {
@@ -116,6 +117,7 @@ object AgentRuntime {
     @Volatile private var lastConfigIssue: String? = null
     @Volatile private var lastRuntimeIssue: String? = null
     @Volatile private var lastGpsCallbackMs: Long = -1
+    @Volatile private var lastValidGpsObservationMs: Long = -1
     @Volatile private var lastGpsDecision: LocationDecision? = null
 
     @Synchronized fun isRunning(): Boolean = starting || scheduler != null
@@ -220,6 +222,7 @@ object AgentRuntime {
             synchronized(this) { activePolicy = policy }
             store.read().snapshot?.let(AppVariant::requireSnapshot)
             lastGpsCallbackMs = -1
+            lastValidGpsObservationMs = -1
             lastGpsDecision = null
             val priorIntent = store.read().trackingIntent
             if (recovery) {
@@ -247,6 +250,9 @@ object AgentRuntime {
                                 lastGpsCallbackMs = received.wallMs
                                 lastGpsDecision = controller.onLocationResult(LocationFix(fix.latitude, fix.longitude,
                                     fix.accuracy.toDouble(), reading, received.wallMs))
+                                if (lastGpsDecision == LocationDecision.SAVED ||
+                                    lastGpsDecision == LocationDecision.WAITING_INTERVAL)
+                                    lastValidGpsObservationMs = received.wallMs
                             }
                         } catch (_: Exception) {
                             try { controller.stop("BUFFER_UNAVAILABLE") } catch (_: Exception) { }
@@ -450,7 +456,7 @@ object AgentRuntime {
                     val provider = locationService.providerName()
                     if (runtime.isRegistered() && ProviderRecoveryPolicy.shouldRecover(
                             provider, locationService.registeredAtMs(), lastGpsCallbackMs,
-                            nowMs, AppVariant.corporate)) {
+                            nowMs, AppVariant.corporate, lastValidGpsObservationMs)) {
                         if (provider == "FUSED_GMS") locationService.preferPlatformProvider(
                             ProviderRecoveryPolicy.platformTrialMs(AppVariant.corporate))
                         controller.recoverListener()
@@ -888,7 +894,8 @@ object AgentRuntime {
             wake?.let { "${it.kind.name}: ${it.reason.name} @ ${Instant.ofEpochMilli(it.atMs)}" },
             starts.count { it.quarantined },
             rejectedStart?.let { "HTTP ${it.rejectionStatus} · ${it.rejectionCode}" }
-                ?: if (starts.any { it.quarantined }) "Respuesta anterior no conservada" else null
+                ?: if (starts.any { it.quarantined }) "Respuesta anterior no conservada" else null,
+            state.lastValidObservationAtMs.takeIf { it >= 0 }
         )
         }.getOrNull()
     }

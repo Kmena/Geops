@@ -8,11 +8,12 @@ internal object ProviderRecoveryPolicy {
     private const val CORPORATE_PLATFORM_TRIAL_MS = 180_000L
 
     fun shouldRecover(provider: String, registeredAtMs: Long, lastCallbackAtMs: Long,
-                      nowMs: Long, corporate: Boolean): Boolean {
+                      nowMs: Long, corporate: Boolean,
+                      lastValidObservationAtMs: Long = lastCallbackAtMs): Boolean {
         val staleMs = if (corporate && provider == "FUSED_GMS")
             CORPORATE_FUSED_STALE_MS else DEFAULT_STALE_MS
         return registeredAtMs >= 0 && nowMs - registeredAtMs > staleMs &&
-            lastCallbackAtMs < nowMs - staleMs
+            lastValidObservationAtMs < nowMs - staleMs
     }
 
     fun platformTrialMs(corporate: Boolean): Long =

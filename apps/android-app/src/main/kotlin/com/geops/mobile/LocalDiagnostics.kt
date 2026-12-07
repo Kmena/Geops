@@ -308,6 +308,7 @@ internal object LocalDiagnostics {
                 .put("service", runtime?.serviceState ?: "UNKNOWN")
                 .put("last_callback_at", epoch(runtime?.lastCallbackAtMs))
                 .put("last_capture_at", epoch(runtime?.lastCaptureAtMs))
+                .put("last_valid_observation_at", epoch(runtime?.lastValidObservationAtMs))
                 .put("last_ack_at", epoch(runtime?.lastAckAtMs))
                 .put("pending_positions", nullable(runtime?.pendingLocations))
                 .put("upload_auth_blocked", nullable(runtime?.uploadAuthBlocked))

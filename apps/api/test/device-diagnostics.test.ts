@@ -151,6 +151,29 @@ test('separates confirmed permissions, capture and transmission problems', () =>
   assert.ok(codes.includes('SYNC_QUEUE_BACKLOG'));
 });
 
+test('W3 valid stationary GPS observations prevent false capture stale findings', () => {
+  const sample = fixture();
+  sample.gps.last_capture_at = new Date(now.getTime() - 8 * 3_600_000).toISOString();
+  const withObservation = {
+    ...sample,
+    gps: { ...sample.gps, last_valid_observation_at: now.toISOString() },
+  };
+  assert.ok(
+    !evaluateDiagnostic(parse(withObservation), now, now).some(
+      (finding) => finding.code === 'GPS_CAPTURE_STALE',
+    ),
+  );
+  assert.ok(
+    evaluateDiagnostic(parse(sample), now, now).some(
+      (finding) => finding.code === 'GPS_CAPTURE_STALE',
+    ),
+  );
+  assert.throws(
+    () => parse({ ...sample, gps: { ...sample.gps, last_valid_observation_at: 'invalid' } }),
+    DiagnosticValidationError,
+  );
+});
+
 test('offline and stale reports do not imply stopped GPS', () => {
   assert.deepEqual(
     evaluateDiagnostic(null, null, now).map((f) => f.code),
@@ -198,18 +221,51 @@ test('storage incident is bounded, retained by ID and visible as a distinct find
   };
   const parsed = parse({ ...fixture(), storage_incident: incident });
   assert.deepEqual(parsed.storage_incident, incident);
-  assert.ok(evaluateDiagnostic(parsed, now, now).some(
-    (finding) => finding.code === 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL' &&
-      finding.classification === 'CONFIRMED'));
-  assert.ok(evaluateDiagnostic(parsed, new Date(now.getTime() - 20 * 60_000), now).some(
-    (finding) => finding.code === 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL'));
-  assert.ok(!evaluateDiagnostic(parse({ ...fixture(), storage_incident: {
-    ...incident, state: 'RESOLVED',
-  } }), now, now).some((finding) => finding.code === 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL'));
-  assert.throws(() => parse({ ...fixture(), storage_incident: {
-    ...incident, coordinates: [1, 2],
-  } }), DiagnosticValidationError);
-  assert.throws(() => parse({ ...fixture(), storage_incident: {
-    ...incident, pending_at_open: 100_001,
-  } }), DiagnosticValidationError);
+  assert.ok(
+    evaluateDiagnostic(parsed, now, now).some(
+      (finding) =>
+        finding.code === 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL' &&
+        finding.classification === 'CONFIRMED',
+    ),
+  );
+  assert.ok(
+    evaluateDiagnostic(parsed, new Date(now.getTime() - 20 * 60_000), now).some(
+      (finding) => finding.code === 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL',
+    ),
+  );
+  assert.ok(
+    !evaluateDiagnostic(
+      parse({
+        ...fixture(),
+        storage_incident: {
+          ...incident,
+          state: 'RESOLVED',
+        },
+      }),
+      now,
+      now,
+    ).some((finding) => finding.code === 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL'),
+  );
+  assert.throws(
+    () =>
+      parse({
+        ...fixture(),
+        storage_incident: {
+          ...incident,
+          coordinates: [1, 2],
+        },
+      }),
+    DiagnosticValidationError,
+  );
+  assert.throws(
+    () =>
+      parse({
+        ...fixture(),
+        storage_incident: {
+          ...incident,
+          pending_at_open: 100_001,
+        },
+      }),
+    DiagnosticValidationError,
+  );
 });

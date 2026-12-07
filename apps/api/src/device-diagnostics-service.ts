@@ -43,8 +43,10 @@ export class DeviceDiagnosticsService {
     const observed = Date.parse(snapshot.observed_at);
     if (observed > now.getTime() + 5 * 60_000 || observed < now.getTime() - 30 * 86_400_000)
       throw new ApiError(422, 'diagnostic_time_out_of_range', 'Invalid request', true);
-    if (snapshot.storage_incident &&
-      Date.parse(snapshot.storage_incident.updated_at) > observed + 5 * 60_000)
+    if (
+      snapshot.storage_incident &&
+      Date.parse(snapshot.storage_incident.updated_at) > observed + 5 * 60_000
+    )
       throw new ApiError(422, 'diagnostic_event_time_out_of_range', 'Invalid request', true);
     if (
       snapshot.lifecycle_events?.some((event) => {

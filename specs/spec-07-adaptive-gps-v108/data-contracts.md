@@ -1,5 +1,11 @@
 # Contratos y compatibilidad
 
+## Propuesta W3 de evidencia compacta (sin wire operativo)
+
+El snapshot diagnóstico existente (schema 1) admite opcionalmente `gps.last_valid_observation_at` en UTC. Android lo envía desde la última observación persistida; API lo valida y `GPS_CAPTURE_STALE` prefiere esa hora, conservando fallback a `last_capture_at` para APK anteriores. No contiene coordenadas ni acredita visita. La cola de posiciones y su wire v3 permanecen sin cambios.
+
+Para activar el filtro, el contrato futuro debe transportar un lote versionado de observaciones originales con un encabezado compartido de instalación, tenant, sesión, asignación, política y ancla, y entradas individuales con `event_id`, timestamp/elapsed originales, latitud, longitud, precisión y clasificación de calidad. El backend debe autenticar el lote, validar cada entrada con las mismas reglas de v3, preservar digest e idempotencia por ID y confirmar solo entradas persistidas. El worker SPEC-06 debe recibir observaciones para cruces <50 m, jornadas y permanencia de 600 s, incluso si no producen punto de trayectoria. Una geometría de geozona desconocida en Android impide descartar esas coordenadas. No se agrupan huecos de GPS como permanencia ni se usan heartbeat/supuestos temporales. Ninguna posición legacy se reescribe. El nuevo wire y su ingesta **no están implementados**; `LOCATION` v3 permanece intacto.
+
 ## Adenda W2-R2
 
 El snapshot autenticado `/v1/device/diagnostics/snapshots` admite `storage_incident` opcional: UUID del incidente, estado `OPEN|RECOVERING|RESOLVED`, timestamps originales, causa cerrada y pendientes al abrir. El backend valida el objeto, lo guarda en el snapshot inmutable y genera el hallazgo `GPS_EXTENDED_DEAD_TIME_STORAGE_FULL` mientras esté abierto. El ACK actual confirma el snapshot, no una transición crítica individual; un contrato de alerta de primera clase sigue pendiente.

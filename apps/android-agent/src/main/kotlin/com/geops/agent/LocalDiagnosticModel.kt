@@ -13,13 +13,14 @@ enum class GpsSummaryState {
 object LocalDiagnosticRules {
     fun gpsSummary(
         service: String?, internet: String?, intervalS: Int?, captureAtMs: Long?,
-        ackAtMs: Long?, pending: Int?, nowMs: Long
+        ackAtMs: Long?, pending: Int?, nowMs: Long,
+        validObservationAtMs: Long? = null
     ): GpsSummaryState {
         if (service == "STOPPED_OBSERVED") return GpsSummaryState.STOPPED_OBSERVED
         if (internet == "OFFLINE") return GpsSummaryState.OFFLINE
         if (service != "RUNNING_OBSERVED" || intervalS == null || intervalS <= 0)
             return GpsSummaryState.UNKNOWN
-        val capture = captureAtMs ?: return GpsSummaryState.CAPTURE_STALE
+        val capture = validObservationAtMs ?: captureAtMs ?: return GpsSummaryState.CAPTURE_STALE
         val age = nowMs - capture
         if (age > intervalS * 3_000L) return GpsSummaryState.CAPTURE_STALE
         if (age < 0) return GpsSummaryState.UNKNOWN

@@ -1,5 +1,11 @@
 # Diseño de arquitectura (propuesto)
 
+## Adenda W3 — flujo implementado y gate
+
+`TrackingController` valida autorización, sesión, tiempo y coordenadas; `MovementFilter` calcula Haversine contra `AgentState.movementReference`. `JournalAgentStore.appendLocation` confirma en el mismo frame AES-GCM la posición, hora de última observación válida y, cuando corresponde, la nueva referencia. Un ACK/compactación elimina únicamente pendientes y conserva la referencia en metadata; reapertura reproduce el frame. La ruta de 60 s del proveedor, cola y sync 300 s no cambian. `ProviderRecoveryPolicy` conserva los umbrales v16 pero compara última observación válida para que callbacks inválidos no oculten una pérdida real. La clasificación sombra emite diagnósticos sin coordenadas.
+
+Hasta disponer de un evento compacto de observaciones comerciales que el servidor pueda validar/expandir sin cambiar SPEC-06, cada fix sigue persistido como `LOCATION`. No se puede derivar entrada/salida de geozona arbitraria solo de puntos separados >50 m. El filtro de descarte de trayectoria permanece bloqueado por esta dependencia; W3 no debe interpretarse como completo.
+
 ## Adenda W2-R2: pausa y recuperación
 
 `TrackingController` detecta rechazo de persistencia, escribe un incidente cifrado de control y retira el listener. `StoragePauseJournal` usa dos ranuras preasignadas AES-GCM de 4 KiB, ligadas a dispositivo/instalación, con secuencia y sincronización física. `tick()` no registra GPS si `OPEN/RECOVERING`; el worker de subida continúa. Tras ACK, compactación y ocupación <70 % por bytes/registros con reserva física, se persiste `RESOLVED` y el scheduler puede conciliar una nueva ventana. La autorización y permisos se evalúan nuevamente antes de capturar. El snapshot diagnóstico transporta el incidente; su semántica de alerta crítica remota sigue pendiente.

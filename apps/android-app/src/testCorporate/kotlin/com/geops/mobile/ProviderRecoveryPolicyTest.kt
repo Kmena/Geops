@@ -32,4 +32,13 @@ class ProviderRecoveryPolicyTest {
         assertTrue(ProviderRecoveryPolicy.shouldRecover(
             "FUSED_GMS", registered, registered, registered + 181_000L, false))
     }
+
+    @Test fun invalidCallbacksDoNotMaskLostValidGpsObservations() {
+        val registered = 1_000_000L
+        val now = registered + 13 * 60_000L
+        assertTrue(ProviderRecoveryPolicy.shouldRecover("FUSED_GMS", registered,
+            now - 10_000L, now, true, registered))
+        assertFalse(ProviderRecoveryPolicy.shouldRecover("FUSED_GMS", registered,
+            now - 10_000L, now, true, now - 10_000L))
+    }
 }

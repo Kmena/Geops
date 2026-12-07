@@ -1,5 +1,9 @@
 # Diseño de captura, movimiento, sync y telemetría
 
+## Adenda W3 — reconciliación del diseño anterior
+
+La instrucción W3 sustituye el alcance anterior de W3 que incluía sync 600 s; esa frecuencia y Alive Signal pasan a W4. Se implementó en laboratorio `MovementFilter` con Haversine y referencia durable en el mismo commit del fix. La decisión de calidad <100 m es conservadora y coincide con el gate de visita servidor, sin reescribir el fix. La persistencia de cada fix original continúa hasta demostrar equivalencia comercial de un contrato compacto. Por tanto las reducciones de la clasificación sombra no son reducciones reales del diario, API o PostGIS.
+
 ## Captura y calidad
 
 El foreground service autorizado mantiene la solicitud de 60 s sin `minDistance=50m`. Por callback: registrar hora de recepción y hora original de fix; verificar política/ventana, boot y ancla monotónica; rechazar timestamp antiguo/futuro y coordenadas inválidas; registrar razón. La base ya rechaza fixes >120 s y precisión >10 km, pero esto no equivale a precisión adecuada para movimiento o geozona. Añadir una decisión de calidad separada. Velocidad y saltos incompatibles son evidencia de sospecha, no permiso de reescribir captura. Un fix antiguo no refresca `last_valid_fix`. Se medirá precisión del Moto G06 para aprobar umbrales.

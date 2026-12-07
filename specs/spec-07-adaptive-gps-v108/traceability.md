@@ -1,5 +1,17 @@
 # Matriz de trazabilidad SPEC-07
 
+## Adenda W3 — evidencia y límites
+
+| Requisito | Evidencia actual | Gate abierto |
+|---|---|---|
+| GPS-002/003 | Captura nominal 60 s; Haversine y referencia durable en `MovementFilterTests` | Descarte real >50 m y política firmada configurable |
+| GPS-004/012 | Calificación <100 m; recovery usa última observación válida con umbrales v16, nunca posición persistida | GPS ausente vs inmóvil, ruido y calibración física |
+| GPS-005/015 | Cada fix original continúa en `LOCATION` y SPEC-06 intacto | Contrato compacto y equivalencia 600 s/cruces <50 m |
+| GPS-006/014/018 | Referencia en frame AES-GCM, ACK no la borra, reapertura JVM | Corte de energía, reboot Android, in-place y pendientes legacy físicos |
+| GPS-020 | Proyección sombra documentada | Reducción real de bytes, escritura, CPU, RSS y tráfico |
+
+W3 autorizado en laboratorio el 7 diciembre 2026; las referencias históricas a falta de autorización en W0–W2 no aplican a esta wave. W2 permanece `PARTIAL_LAB`; W4 no autorizado.
+
 ## Adenda W2-R2
 
 | Bloque | Invariante aprobado | Evidencia de salida |

@@ -512,7 +512,7 @@ class DiagnosticActivity : ComponentActivity() {
             gps?.optInt("capture_interval_s", 0)?.takeIf { it > 0 },
             time("last_capture_at"), time("last_ack_at"),
             gps?.optInt("pending_positions", -1)?.takeIf { it >= 0 },
-            System.currentTimeMillis()
+            System.currentTimeMillis(), time("last_valid_observation_at")
         )) {
             GpsSummaryState.STOPPED_OBSERVED -> "Servicio detenido confirmado por evento reciente"
             GpsSummaryState.OFFLINE -> "Dispositivo sin red; GPS y cola se evalúan por separado"

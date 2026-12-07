@@ -1,5 +1,9 @@
 # Alcance funcional y técnico
 
+## Adenda W3 — autorización de laboratorio y estado
+
+W3 está autorizado expresamente pese a W2 `PARTIAL_LAB`. Su alcance actual es el filtro de trayectoria >50 m y su evidencia comercial; sync 600 s y Alive Signal quedan para W4. La implementación incremental ha introducido distancia Haversine, clasificación de movimiento y referencia en metadatos AES-GCM independiente de ACK, sin descartar todavía `LOCATION`. El gate de salida es equivalencia de 600 s/geozonas en servidor con un contrato compacto versionado; mientras permanezca abierto no se activa reducción de posiciones y `SPEC07_W3_STATUS=PARTIAL_LAB`.
+
 ## Adenda W2-R2: capacidad segura y puertas de seguridad
 
 Al primer rechazo seguro de la cola por registros, bytes o reserva física, se persiste una pausa y se desregistra GPS sin borrar pendientes; la subida y la actualización de política continúan. La reanudación exige autorización vigente, condiciones Android, espacio físico y ocupación estrictamente inferior al 70 % por bytes y registros. El incidente `GPS_EXTENDED_DEAD_TIME_STORAGE_FULL` conserva ID, inicio y ciclo `OPEN/RECOVERING/RESOLVED`; su integración remota crítica y cierre confirmado aún son puertas de W2-R2. La cuota sigue en 128 MiB/100.000 registros y reserva de 64 MiB.

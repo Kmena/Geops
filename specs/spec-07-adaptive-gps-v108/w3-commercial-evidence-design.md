@@ -1,0 +1,5 @@
+# W3 — Evidencia comercial compacta
+
+SPEC-06 cuenta 600 s **acumulados** de observaciones GPS válidas dentro de geozona y jornada; consulta `position_event` original por hora/ID. Android no recibe la geometría completa. Una trayectoria con un solo punto en reposo no demuestra diez minutos, y un movimiento <50 m puede entrar o salir. Por ello no es seguro descartar observaciones originales con el contrato vigente.
+
+Diseño propuesto para un wire futuro: lote `COMMERCIAL_OBSERVATIONS` autenticado con cabecera compartida de identidad, tenant, sesión, asignación, revisión y ancla; cada muestra conserva ID, hora/elapsed, lat/lon, precisión y calidad. El backend valida individualmente, asigna digest/ACK por ID, conserva evidencia accesible al worker SPEC-06 y diferencia `trajectory=false`. Agrupar cabecera reduce bytes locales/de red, sin asumir permanencia entre muestras. Un ACK parcial conserva IDs restantes. La ingesta, RBAC/retención, migración, mapa y equivalencia aún no están implementados. El worker operativo permanece apagado.

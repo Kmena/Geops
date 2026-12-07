@@ -50,7 +50,9 @@ data class AgentState(
     var timeBootId: String? = null, var timeWallBaseMs: Long = -1,
     var timeElapsedBaseMs: Long = -1, var lastEvaluatedMs: Long = -1,
     var bufferUsageBytes: Int = 0, var bufferAlertLevel: Int = 0,
-    var autonomousEnabled: Boolean = false
+    var autonomousEnabled: Boolean = false,
+    var movementReference: MovementReference? = null,
+    var lastValidObservationAtMs: Long = -1
 )
 
 /** Only the authenticated corporate 24/7 assignment may replay a legacy STARTED once. */
@@ -77,10 +79,12 @@ interface AgentStore {
     fun captureStatus(): CaptureStoreStatus = read().let {
         CaptureStoreStatus(it.lastLocationDueMs, it.bufferAlertLevel)
     }
-    fun appendLocation(record: PendingRecord) = update {
+    fun appendLocation(record: PendingRecord, reference: MovementReference? = null) = update {
         it.pending.add(record)
         it.lastLocationDueMs = record.createdAtMs
         it.lastLocationCapturedMs = record.createdAtMs
+        it.lastValidObservationAtMs = record.createdAtMs
+        if (reference != null) it.movementReference = reference
         it.locationsCaptured++
     }
 }
@@ -215,6 +219,11 @@ internal object StateCodec {
             .put("time_elapsed_base", s.timeElapsedBaseMs).put("last_evaluated", s.lastEvaluatedMs)
             .put("buffer_bytes", s.bufferUsageBytes).put("buffer_alert", s.bufferAlertLevel)
             .put("autonomous_enabled", s.autonomousEnabled)
+            .put("last_valid_observation", s.lastValidObservationAtMs)
+        s.movementReference?.let { r -> o.put("movement_reference", JSONObject()
+            .put("format", r.formatVersion).put("event_id", r.eventId)
+            .put("latitude", r.latitude).put("longitude", r.longitude)
+            .put("captured_at", r.capturedAtMs).put("accuracy_m", r.accuracyM)) }
         s.snapshot?.let { v ->
             val snap = JSONObject().put("device", v.identity.deviceId).put("installation", v.identity.installationId)
                 .put("version", v.assignmentVersion).put("active", v.active).put("anchor", v.anchorId)
@@ -282,7 +291,12 @@ internal object StateCodec {
             lastEvaluatedMs = o.optLong("last_evaluated", -1),
             bufferUsageBytes = o.optInt("buffer_bytes", 0),
             bufferAlertLevel = o.optInt("buffer_alert", 0),
-            autonomousEnabled = o.optBoolean("autonomous_enabled", false))
+            autonomousEnabled = o.optBoolean("autonomous_enabled", false),
+            lastValidObservationAtMs = o.optLong("last_valid_observation", -1),
+            movementReference = o.optJSONObject("movement_reference")?.let { r ->
+                runCatching { MovementReference(r.getString("event_id"), r.getDouble("latitude"),
+                    r.getDouble("longitude"), r.getLong("captured_at"),
+                    r.getDouble("accuracy_m"), r.getInt("format")) }.getOrNull() })
         o.optJSONObject("snapshot")?.let { v ->
             val windows = v.getJSONArray("windows")
             val list = (0 until windows.length()).map { i -> windows.getJSONObject(i).let {

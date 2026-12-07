@@ -246,6 +246,11 @@ class TrackingController(
             return reject(DiagnosticReason.WAITING_INTERVAL)
         val id = UUID.randomUUID().toString()
         val priorBufferAlert = queuedState.bufferAlertLevel
+        val movementMetadata = store.readMetadata()
+        val referenceBefore = movementMetadata.movementReference
+        val movement = MovementFilter.assess(referenceBefore, fix, capturedAtMs = captured)
+        val newReference = if (movement.advanceReference)
+            MovementReference(id, fix.latitude, fix.longitude, captured, fix.accuracyM) else null
         val payload = JSONObject().put("event_id", id).put("client_session_id", session.clientId)
             .put("assignment_version", session.assignmentVersion).put("captured_at", utc(captured))
             .put("latitude", fix.latitude).put("longitude", fix.longitude).put("accuracy_m", fix.accuracyM)
@@ -254,8 +259,10 @@ class TrackingController(
             .put("elapsed_realtime_ms", fix.reading.elapsedMs)
             .put("capture_anchor_id", v2Time?.anchorId ?: allowed.snapshot.anchorId)
         try {
+            // W3 shadow classification: every original fix remains a LOCATION until the
+            // commercial evidence contract can preserve sub-50 m geofence crossings.
             store.appendLocation(PendingRecord(id, RecordKind.LOCATION, payload.toString(), captured,
-                wireVersion = if (allowed.snapshot.schemaVersion == 2) 3 else 2))
+                wireVersion = if (allowed.snapshot.schemaVersion == 2) 3 else 2), newReference)
         } catch (failure: Exception) {
             if (failure.message == "queue_full" || failure.message == "queue_bytes_full" ||
                 failure.message == "queue_device_space_full" ||
@@ -271,6 +278,14 @@ class TrackingController(
         diagnostics.recordSafely(base.copy(kind = DiagnosticKind.CAPTURE_ACCEPTED,
             assignmentVersion = session.assignmentVersion, policyRevision = session.policyRevision,
             windowStartMs = allowed.window.startMs, windowEndMs = allowed.window.endMs))
+        diagnostics.recordSafely(base.copy(kind = when (movement.state) {
+            MovementState.MOVING -> DiagnosticKind.GPS_MOVING
+            MovementState.STATIONARY_CONFIRMED -> DiagnosticKind.GPS_STATIONARY
+            MovementState.MOVEMENT_UNKNOWN -> DiagnosticKind.GPS_MOVEMENT_UNKNOWN
+        }))
+        if (movement.advanceReference && movement.distanceM == null &&
+            (referenceBefore != null || movementMetadata.locationsCaptured > 0))
+            diagnostics.recordSafely(base.copy(kind = DiagnosticKind.GPS_REFERENCE_RESET))
         diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.QUEUE_INSERTED, receivedAt,
             assignmentVersion = session.assignmentVersion, policyRevision = session.policyRevision,
             recordKind = RecordKind.LOCATION, count = 1))

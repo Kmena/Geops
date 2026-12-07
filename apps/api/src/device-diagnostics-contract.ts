@@ -81,6 +81,7 @@ export interface DiagnosticSnapshot {
     service: ServiceState;
     last_callback_at: string | null;
     last_capture_at: string | null;
+    last_valid_observation_at?: string | null;
     last_ack_at: string | null;
     pending_positions: number | null;
     upload_auth_blocked: boolean | null;
@@ -190,6 +191,7 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
     'service',
     'last_callback_at',
     'last_capture_at',
+    ...('last_valid_observation_at' in gps ? ['last_valid_observation_at'] : []),
     'last_ack_at',
     'pending_positions',
     'upload_auth_blocked',
@@ -298,8 +300,11 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
       state: oneOf(row.state, ['OPEN', 'RECOVERING', 'RESOLVED'] as const),
       opened_at: time(row.opened_at),
       updated_at: time(row.updated_at),
-      reason: oneOf(row.reason,
-        ['QUEUE_FULL', 'QUEUE_BYTES_FULL', 'QUEUE_DEVICE_SPACE_FULL'] as const),
+      reason: oneOf(row.reason, [
+        'QUEUE_FULL',
+        'QUEUE_BYTES_FULL',
+        'QUEUE_DEVICE_SPACE_FULL',
+      ] as const),
       pending_at_open: integer(row.pending_at_open, 0, 100_000),
     };
     if (Date.parse(storageIncident.updated_at) < Date.parse(storageIncident.opened_at)) fail();
@@ -334,6 +339,9 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
       service: oneOf(gps.service, ['RUNNING_OBSERVED', 'STOPPED_OBSERVED', 'UNKNOWN']),
       last_callback_at: nullable(gps.last_callback_at, time),
       last_capture_at: nullable(gps.last_capture_at, time),
+      ...('last_valid_observation_at' in gps
+        ? { last_valid_observation_at: nullable(gps.last_valid_observation_at, time) }
+        : {}),
       last_ack_at: nullable(gps.last_ack_at, time),
       pending_positions: nullable(gps.pending_positions, (v) => integer(v, 0, 100_000)),
       upload_auth_blocked: nullable(gps.upload_auth_blocked, bool),

@@ -27,11 +27,16 @@ export function evaluateDiagnostic(
 ): DiagnosticFinding[] {
   const noCommunication =
     lastCommunicationAt !== null && now.getTime() - lastCommunicationAt.getTime() > FIFTEEN_MIN;
-  const storageFinding: DiagnosticFinding[] = snapshot?.storage_incident &&
-    snapshot.storage_incident.state !== 'RESOLVED'
-    ? [{ code: 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL', classification: 'CONFIRMED',
-      source: 'GPS_V2_LOCAL' }]
-    : [];
+  const storageFinding: DiagnosticFinding[] =
+    snapshot?.storage_incident && snapshot.storage_incident.state !== 'RESOLVED'
+      ? [
+          {
+            code: 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL',
+            classification: 'CONFIRMED',
+            source: 'GPS_V2_LOCAL',
+          },
+        ]
+      : [];
   if (!snapshot || !receivedAt)
     return [
       ...(noCommunication
@@ -53,8 +58,10 @@ export function evaluateDiagnostic(
       { code: 'DIAGNOSTIC_STALE', classification: 'STALE', source: 'SERVER' },
     ];
   if (now.getTime() - observed > FIFTEEN_MIN || observed - now.getTime() > 5 * 60_000)
-    return [...storageFinding,
-      { code: 'DIAGNOSTIC_STALE', classification: 'STALE', source: 'SERVER' }];
+    return [
+      ...storageFinding,
+      { code: 'DIAGNOSTIC_STALE', classification: 'STALE', source: 'SERVER' },
+    ];
   const out: DiagnosticFinding[] = [];
   const add = (code: string, classification: FindingClass, source: DiagnosticFinding['source']) =>
     out.push({ code, classification, source });
@@ -103,9 +110,8 @@ export function evaluateDiagnostic(
     add('GPS_SERVICE_NOT_RUNNING', 'CONFIRMED', 'GPS_V2_LOCAL');
   if (snapshot.gps.service === 'UNKNOWN')
     add('GPS_SERVICE_STATE_UNKNOWN', 'INSUFFICIENT_EVIDENCE', 'GPS_V2_LOCAL');
-  const captureAge = snapshot.gps.last_capture_at
-    ? observed - Date.parse(snapshot.gps.last_capture_at)
-    : null;
+  const validAt = snapshot.gps.last_valid_observation_at ?? snapshot.gps.last_capture_at;
+  const captureAge = validAt ? observed - Date.parse(validAt) : null;
   if (
     snapshot.gps.tracking_mode === 'CONTINUOUS' &&
     snapshot.gps.service === 'RUNNING_OBSERVED' &&

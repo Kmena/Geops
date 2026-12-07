@@ -1,5 +1,16 @@
 # Plan por waves
 
+## W3 autorizado — ejecución incremental de laboratorio
+
+| Bloque | Resultado actual | Pendiente |
+|---|---|---|
+| A/B/C/D | Auditoría de flujo, Haversine >50 m, calificación <100 m, referencia cifrada y prueba de ACK/reapertura | Contrato de política configurable y reducción real de trayectoria |
+| E/F | Clasificación sombra y frescura local de observación válida; recovery v16 por callback conservado | Matriz de GPS ausente/reinicio/Android físico y remoto |
+| G/H | Originales `LOCATION` y cola/ACK conservados | Evento compacto, ingesta versionada, equivalencia SPEC-06/geozonas |
+| I/J/K/L | Baseline y proyección sombra, regresión JVM/Android | Reducción real, memoria/CPU/RSS/bytes/escrituras, matriz completa |
+
+El filtro no se activa mientras el bloque G esté abierto. W2 sigue `PARTIAL_LAB`; W4, release y despliegue no están autorizados. La tabla histórica W3 inferior refleja el plan anterior y queda supersedida por esta autorización.
+
 ## W2-R2 autorizado — estado de ejecución
 
 | Bloque | Estado verificado / restante |

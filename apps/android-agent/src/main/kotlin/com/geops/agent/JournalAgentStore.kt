@@ -119,13 +119,15 @@ class JournalAgentStore(
             Files.getFileStore(root).usableSpace, minimumFreeBytes)
     }
 
-    override fun appendLocation(record: PendingRecord): Unit = synchronized(context) {
+    override fun appendLocation(record: PendingRecord, reference: MovementReference?): Unit = synchronized(context) {
         require(record.kind == RecordKind.LOCATION) { "location_kind" }
         val before = load()
         require(before.pending.size < capacityRecords) { "queue_full" }
         require(before.pending.none { it.id == record.id }) { "queue_duplicate_id" }
         val metadata = before.copy(pending = mutableListOf(), lastLocationDueMs = record.createdAtMs,
-            lastLocationCapturedMs = record.createdAtMs, locationsCaptured = before.locationsCaptured + 1)
+            lastLocationCapturedMs = record.createdAtMs, locationsCaptured = before.locationsCaptured + 1,
+            lastValidObservationAtMs = record.createdAtMs,
+            movementReference = reference ?: before.movementReference)
         val entry = JSONObject().put("seq", context.sequence + 1)
             .put("metadata", JSONObject(StateCodec.encode(metadata, includePending = false)))
             .put("remove", JSONArray()).put("upsert", JSONArray().put(StateCodec.encodeRecord(record)))
@@ -134,6 +136,8 @@ class JournalAgentStore(
         state.pending.add(record.copy())
         state.lastLocationDueMs = record.createdAtMs
         state.lastLocationCapturedMs = record.createdAtMs
+        state.lastValidObservationAtMs = record.createdAtMs
+        if (reference != null) state.movementReference = reference
         state.locationsCaptured++
         refreshUsage(state)
         if (context.journalBytes >= COMPACT_BYTES) runCatching { compact() }
@@ -366,6 +370,8 @@ class JournalAgentStore(
         to.timeElapsedBaseMs = from.timeElapsedBaseMs; to.lastEvaluatedMs = from.lastEvaluatedMs
         to.bufferUsageBytes = from.bufferUsageBytes; to.bufferAlertLevel = from.bufferAlertLevel
         to.autonomousEnabled = from.autonomousEnabled
+        to.movementReference = from.movementReference
+        to.lastValidObservationAtMs = from.lastValidObservationAtMs
     }
 
     private fun copyState(state: AgentState): AgentState = state.copy(

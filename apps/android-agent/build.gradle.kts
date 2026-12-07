@@ -43,3 +43,9 @@ tasks.register<JavaExec>("storagePauseTest") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("com.geops.agent.StoragePauseTestsKt")
 }
+
+tasks.register<JavaExec>("movementFilterTest") {
+    dependsOn(tasks.named("testClasses"))
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.geops.agent.MovementFilterTestsKt")
+}

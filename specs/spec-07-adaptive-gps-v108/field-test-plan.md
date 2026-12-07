@@ -1,5 +1,9 @@
 # Protocolo físico de 48 horas — Motorola Moto G06
 
+## Adenda W3 — protocolo exclusivo de laboratorio
+
+Sin tocar dispositivos operativos, preparar fixtures de reposo 1/8/24 h, 10/25/49/50/51/55 m, caminata, vehículo, pérdida real de GPS, reinicio offline, ACK/compactación, almacenamiento lleno y revocación. Registrar solicitud/callback/fix válido/posición/evidencia comercial por separado. Para geozonas ensayar entrada 20 m, salida 30 m, cercanas/superpuestas, 600 s acumulados y huecos. Comparar los mismos fixes con SPEC-06 antes de activar descarte. La duración simulada no equivale a ensayo físico ni certifica Moto G06. Medir memoria retenida tras GC y RSS además de pico de heap, sin alterar la cuota W2.
+
 ## Adenda W2-R2 — exclusivamente laboratorio autorizado
 
 Medir en Moto G06 o equipo exclusivo autorizado: agotamiento por registros, bytes y reserva física; apertura única de incidente; listener retirado sin reinicios repetidos; reboot offline; proceso terminado; actualización in-place; ACK parcial/lost; compactación y reanudación <70 % con foreground permitido por Android; ausencia de reanudación tras revocación. Registrar heap/RSS, I/O, CPU, espacio temporal, batería, horas originales y conteos/digests. Las simulaciones JVM no sustituyen estas pruebas físicas. No tocar dispositivos operativos.

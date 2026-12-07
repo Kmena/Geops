@@ -1,5 +1,13 @@
 # Decisiones y aprobaciones
 
+## W3 — autorización y decisión de seguridad
+
+El propietario autorizó W3 exclusivamente en laboratorio el 7 diciembre 2026, aunque W2 siga `PARTIAL_LAB`. W3 se limita a captura adaptativa, filtro >50 m, referencia, recuperación GPS, evidencia comercial y medición. Transmisión a 600 s y Alive Signal pertenecen a W4. No hay release, instalación, ManageEngine ni despliegue.
+
+El motor SPEC-06 consume cada `position_event` original para geozonas y 600 s acumulados; Android no dispone del catálogo completo. Una observación a <50 m puede cruzar un límite. Por ello el filtro opera primero en **clasificación sombra**: cada fix autorizado sigue siendo `LOCATION` hasta que un contrato compacto versionado, ingesta y evaluación comercial demuestren equivalencia. La referencia se adelanta solo junto con una escritura duradera de la posición que la respalda. Esta decisión conserva la evidencia y deja W3 parcial; ninguna cifra de reducción teórica se presenta como ahorro real.
+
+El umbral geodésico propuesto es >50 m, con tolerancia numérica submicrométrica. Se califica movimiento solo con precisión <100 m, alineada con la evaluación comercial existente; observaciones de menor calidad siguen el contrato GPS actual y se clasifican `MOVEMENT_UNKNOWN` en sombra. El umbral y calidad requieren ensayo físico antes de activar el filtro.
+
 ## W2-R2 — autorización expresa del propietario
 
 - Corporate MDM conserva la última autorización corporativa auténtica sin vencimiento offline automático. Personal mantiene sus 12 horas y jornadas. Ningún fallo de red, API o MDM equivale a revocación.

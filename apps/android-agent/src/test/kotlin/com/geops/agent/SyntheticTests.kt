@@ -77,6 +77,9 @@ fun main() {
             ack = now - 5_000, pending = 0) == GpsSummaryState.CAPTURE_ACK_OBSERVED)
         check(result("RUNNING_OBSERVED", capture = now + 10_000, pending = 1) ==
             GpsSummaryState.UNKNOWN)
+        check(LocalDiagnosticRules.gpsSummary("RUNNING_OBSERVED", "VALIDATED", 60,
+            now - 8 * 3_600_000L, null, 0, now, now - 60_000L) !=
+            GpsSummaryState.CAPTURE_STALE)
     }
     test("local permissions distinguish declaration, applicability and effective grant") {
         check(LocalDiagnosticRules.permission(false, true, null) ==
@@ -803,6 +806,28 @@ fun main() {
         check(agent.onLocationResult(LocationFix(14.6, -90.5, 10.0, clock.read())) == LocationDecision.NO_WINDOW)
         agent.tick(); check(store.read().session == null && !runtime.running)
         check(store.read().pending.any { it.kind == RecordKind.LOCATION })
+    }
+    test("W3 controller advances reference only with durable qualified movement") {
+        val clock = FakeClock(); val (policy, store) = engine(clock)
+        policy.load(snap())
+        val diagnostics = RecordingDiagnostics()
+        val controller = TrackingController(Identity(device, installation), clock, policy,
+            store, FakeRuntime(), FakeHealth(), diagnostics)
+        controller.tick()
+        fun fix(meters: Double): LocationFix = LocationFix(0.0,
+            Math.toDegrees(meters / 6_371_008.8), 5.0, clock.read())
+        clock.advance(60_000L)
+        check(controller.onLocationDecision(fix(0.0)) == DiagnosticReason.NONE)
+        val initial = store.readMetadata().movementReference ?: error("reference_missing")
+        clock.advance(60_000L)
+        check(controller.onLocationDecision(fix(50.0)) == DiagnosticReason.NONE)
+        check(store.readMetadata().movementReference?.eventId == initial.eventId)
+        check(diagnostics.events.any { it.kind == DiagnosticKind.GPS_STATIONARY })
+        clock.advance(60_000L)
+        check(controller.onLocationDecision(fix(55.0)) == DiagnosticReason.NONE)
+        check(store.readMetadata().movementReference?.eventId != initial.eventId)
+        check(diagnostics.events.any { it.kind == DiagnosticKind.GPS_MOVING })
+        check(store.read().pending.count { it.kind == RecordKind.LOCATION } == 3)
     }
     test("health diagnosis separates GPS, network and uncertain battery cause") {
         val labels = HealthDiagnosis.classify(HealthObservation(2, false, false, true, false, false), false)
