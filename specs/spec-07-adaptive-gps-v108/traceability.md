@@ -1,5 +1,16 @@
 # Matriz de trazabilidad SPEC-07
 
+## W7-A — firma histórica Corporate
+
+| Requisito | Evidencia | Gate |
+|---|---|---|
+| Procedimiento original | runbook SPEC-04, Gradle histórico modificado localmente para 16, APK v16 de igual SHA-256 que instalado | RECUPERADO |
+| Certificado y package | `apksigner` v15/v16/build local: SHA-256 `539cc2a1…3374be8`, v2; `aapt`: `com.geops.corporate` | PASS firma local, código 14 no instalable |
+| Código 17 | instalado 16; sin release GitHub ni artefacto posterior revisado; historial MDM no disponible | SIN ASIGNAR |
+| Backend v4 | ruta autenticada v4, ACK GPS/Alive independientes, migraciones 0045/0046 | Requiere entorno compatible antes de actualizar |
+
+Véase [w7-a-signing-recovery-report.md](w7-a-signing-recovery-report.md). W6 conserva su estado histórico, W7-B no empezó.
+
 ## W6 — integración, actualización y límites
 
 | Requisito | Evidencia W6 | Gate |

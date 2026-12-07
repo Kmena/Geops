@@ -1,5 +1,16 @@
 # Plan por waves
 
+## W7-A — recuperación del mecanismo original de firma (7 diciembre 2026)
+
+- [x] Identificar el comando Docker/Gradle y almacén debug persistente de SPEC-04, el ajuste local 1.0.7.9/16 y el APK histórico idéntico al instalado.
+- [x] Verificar package, versiones, certificado y esquemas de firma de v15 y v16 con `aapt` y `apksigner`.
+- [x] Localizar copias idénticas del almacén original sin copiarlas, modificarlas ni exponer credenciales.
+- [x] Compilar Corporate debug local con el almacén histórico montado en lectura y confirmar certificado SHA-256 idéntico al instalado; no apto para actualizar por código 14.
+- [ ] Confirmar máximo versionCode publicado o reservado en ManageEngine antes de asignar 17; Git y GitHub no prueban ese inventario.
+- [ ] Preparar backend v4 y ensayo in-place en laboratorio durante W7-B autorizado; no ejecutados en W7-A.
+
+Detalle y gates en [w7-a-signing-recovery-report.md](w7-a-signing-recovery-report.md). W7-B/C/D no comenzaron.
+
 ## W6 — integración y actualización segura (7 diciembre 2026)
 
 - [x] Auditar identidad, versión/firma debug, backend v4, diario/KeyStore en fuente y gates heredados; registrar matriz de pendientes en [w6-integration-report.md](w6-integration-report.md).

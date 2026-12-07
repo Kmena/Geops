@@ -1,5 +1,9 @@
 # Decisiones y aprobaciones
 
+## W7-A — mecanismo de firma recuperado (7 diciembre 2026)
+
+Se mantiene el almacén debug persistente de SPEC-04 como mecanismo histórico de las APK Corporate v15/v16. No se crea ni sustituye clave. La coincidencia debe comprobarse en el certificado de una APK generada, además del hash del archivo de almacén. La versión instalada 16 es el piso verificable; 17 queda sin asignar hasta consultar códigos publicados y reservados en ManageEngine. La recuperación de firma no autoriza instalar, publicar o iniciar W7-B. Véase [w7-a-signing-recovery-report.md](w7-a-signing-recovery-report.md).
+
 ## W6 — decisión de cierre de laboratorio (7 diciembre 2026)
 
 W6 reutiliza funcionalidad y pruebas W1–W5 sin modificar parámetros GPS, regla comercial o backend operativo. La inspección ADB posterior confirmó Corporate instalado **1.0.7.9/16** y certificado SHA-256 `539cc2a13063cc67a58749d96179e5b928dd1daef7e70bc21f4089f0a3374be8`. El usuario eligió esta versión como base actual; 1.0.7.8/15 queda histórica. El debug local 1.0.7.7/14 lleva un certificado distinto y no puede actualizarla. No asignar versionCode definitivo ni firmar release hasta verificar máximo publicado y obtener firma candidata idéntica a la instalada. El backend sin v4 debe conservar pendientes y bloquear instalación operativa, sin degradar evidencia v4 a v3. La recuperación será hacia adelante con mismo certificado y versionCode mayor, conservando identidad, AndroidKeyStore y diario; no se supone rollback por reinstalación antigua. W6 queda parcial; W7 y W8 requieren autorización separada.

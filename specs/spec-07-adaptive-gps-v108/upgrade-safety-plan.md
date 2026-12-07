@@ -1,5 +1,9 @@
 # Protocolo de actualización segura Corporate 1.0.8
 
+## W7-A — actualización del preflight de firma (7 diciembre 2026)
+
+Se recuperó el APK histórico v15 y el almacén debug persistente de SPEC-04 usado para v15/v16. La APK v16 conservada en el worktree histórico tiene el mismo SHA-256 que la instalada; ambas versiones presentan el mismo certificado v2 SHA-256 `539cc2a13063cc67a58749d96179e5b928dd1daef7e70bc21f4089f0a3374be8`. El debug local W6 con certificado distinto sigue siendo incompatible; solo un build con el mecanismo histórico y certificado resultante idéntico puede servir de base de firma para el preflight. Este hallazgo no valida todavía migración de datos ni actualización in-place. VersionCode 17 continúa sin asignar hasta leer el historial de publicación/reserva del MDM. Véase [w7-a-signing-recovery-report.md](w7-a-signing-recovery-report.md).
+
 ## W6 — preflight y recuperación, sin instalación (7 diciembre 2026)
 
 La lectura ADB del Moto G06 confirmó **Corporate instalado 1.0.7.9/versionCode 16**, `com.geops.corporate`, certificado SHA-256 `539cc2a13063cc67a58749d96179e5b928dd1daef7e70bc21f4089f0a3374be8`. La APK instalada copiada en modo lectura tiene SHA-256 `c992c94be746792b527002c53a0f48ef0f825a459342b30fdc6a0d7c3bc7c3f8`. El debug local sigue `1.0.7.7`/14 y su certificado SHA-256 `d92df464b13ab2a23ef0d89ad6edfb20e6d1de7e66759a54bb3a6618c25036c8` **no coincide**, aunque ambos se llamen Android Debug. El usuario eligió 1.0.7.9/16 como base actual; 1.0.7.8/15 queda como referencia histórica no disponible. No se elige 17 ni otra versión final hasta constatar máximo publicado y firma candidata. La inspección no accedió a datos privados ni modificó el teléfono.
