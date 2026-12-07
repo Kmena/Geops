@@ -64,6 +64,8 @@ No se ha aprobado decisión destructiva ni promoción operativa.
 
 Se aprueban conjuntamente el radio comercial circular mínimo de 60 m, radio predeterminado de 100 m, trayectoria >50 m, evidencia comercial compacta, transmisión nominal 600 s, Alive Signal, recuperación y jitter. El mínimo se aplica a nuevas revisiones; revisiones históricas son inmutables y no se corrigen sin revisión de negocio. La regla SPEC-06 de 600 s acumulados no cambia. Una política firmada antigua de 300 s sigue siendo válida hasta sustitución verificable; no se reescribe localmente. La activación del descarte de puntos depende de equivalencia comercial exacta y ACK durable. W2 permanece `PARTIAL_LAB`. No se autoriza W5, release, despliegue, MDM ni datos operativos.
 
+Se añadió wire v4 de sesiones/posiciones con cabecera de cliente/asignación y tuplas que preservan cada fix original. Solo capturas nuevas Corporate MDM continuas lo emiten; Personal y pendientes v2/v3 conservan el wire anterior. El API expande v4 a v3 antes de autorizar y persistir. Un 404/405 no permite descartar ni degradar automáticamente los pendientes v4; cualquier rollout exige backend v4 previamente disponible. Esta optimización de wire no cumple el gate de evidencia comercial compacta local ni autoriza el filtro >50 m.
+
 ## Alcance y decisiones W2
 
 - W2 se autorizó para persistencia segura, capacidad de 43 200 posiciones nominales con margen, migración y regresión de laboratorio. El filtro >50 m, sincronización 600 s y Alive Signal no se implementan aquí.

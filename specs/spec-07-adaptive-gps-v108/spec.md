@@ -26,6 +26,8 @@ SPEC-07 prepara Corporate 1.0.8 mediante W0 documental. Se conservan la autoriza
 
 Toda geozona circular comercial nueva debe tener radio >=60 m; el valor inicial es 100 m. El API rechaza radios menores y expone el límite, mientras que las revisiones históricas se leen sin alteración. La trayectoria representa únicamente la primera observación válida y desplazamientos estrictamente >50 m desde su referencia persistida; la evidencia comercial conserva cada fix necesario para reproducciones exactas de SPEC-06, incluso cruces menores de 50 m y huecos. La transmisión nominal es 600 s, con desfase estable por instalación, recuperación anticipada y reintentos con backoff; los ACK deben gobernar el borrado. Un Alive identifica comunicación y estado, no GPS nuevo ni permanencia. Corporate mantiene continuidad autorizada y Personal su jornada/límite de 12 h. Ninguna funcionalidad W3-R1/W4 se considera PASS sin pruebas de equivalencia y reducción real.
 
+El wire v4 probado en laboratorio agrupa campos repetidos de sesiones y posiciones nuevas Corporate MDM, manteniendo los originales cifrados localmente y cada observación en `position_event`. El API usa el flujo de ingesta v3 tras expandir las tuplas. No es el formato durable de evidencia comercial solicitado; el filtro sigue en sombra y la reducción total de red, almacenamiento y registros queda pendiente de medición. Los pendientes anteriores no se reescriben.
+
 ## Requisitos
 
 1. **Captura independiente (GPS-001/002):** solicitar ubicación cada 60 s durante la ventana autorizada aun sin Internet. Distinguir solicitud, callback, fix válido/rechazado/antiguo, persistencia y clasificación. La conectividad nunca reinicia el motor de captura ni elimina cola.

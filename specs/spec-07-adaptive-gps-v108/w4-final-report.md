@@ -2,7 +2,7 @@
 
 **Estado: `SPEC07_W4_PARTIAL_LAB`.** Se implementaron nominal 600 s para políticas nuevas, Alive tipado mediante diagnóstico, jitter 60 s, backoff con jitter, y sondeo autenticado acotado para Wi-Fi no VALIDATED en servicio foreground. El APK continúa honrando políticas firmadas antiguas; el barrido de seguridad de 15 min permanece. No se midió la ejecución real de 600 s en Moto G06, ni reducción total de HTTP/bytes, capacidad 25/50/100 o integración de evidencia comercial compacta. W3-R1 y W2 siguen parciales; no corresponde activar filtro ni release. No hubo instalaciones, MDM, staging, producción ni datos operativos modificados.
 
-Incremento posterior: el endpoint PoP/TLS v4 para sesión/posición comparte metadatos y expande a v3 sin alterar los fixes. Unitario: 2 pruebas de igualdad de payload/digest y rechazos. PostGIS sintético: integración GPS mixta de 79 aserciones, incluidas aceptación, valores exactos, replay cruzado v3/v4 y rechazos v4. Android no produce v4 y no existe tipo comercial compacto, de modo que las métricas reales y el estado parcial permanecen.
+Incremento posterior: el endpoint PoP/TLS v4 para sesión/posición comparte metadatos y expande a v3 sin alterar los fixes. Unitario: 2 pruebas de igualdad de payload/digest y rechazos. PostGIS sintético: integración GPS mixta de 79 aserciones, incluidas aceptación, valores exactos, replay cruzado v3/v4 y rechazos v4. Android Corporate MDM continuo produce v4 solo para capturas nuevas y conserva el payload completo cifrado; Personal y pendientes anteriores siguen en v2/v3. La prueba Kotlin de archivo cifrado, reintento y ACK midió 1132 bytes v3 frente a 799 bytes v4 para un fixture (29,4 % menos). No existe tipo comercial compacto ni reducción de filas, y no se midió el volumen total de red: estado parcial.
 
 ## Gates antes de W5 y release
 
@@ -39,7 +39,9 @@ GPS_WIFI_WITHOUT_VALIDATED_RECOVERY=PENDING_MOTO_G06
 GPS_TRANSMISSION_JITTER=PASS_SYNTHETIC_10000
 GPS_RETRY_BACKOFF=PASS_UNIT_WITH_RETRY_AFTER
 GPS_LEGACY_PROTOCOL_COMPATIBILITY=PASS_EXISTING_REGRESSION
-GPS_V4_SHARED_WIRE_BACKEND=PASS_POSTGIS_SYNTHETIC_NO_ANDROID_PRODUCER
+GPS_V4_SHARED_WIRE_BACKEND=PASS_POSTGIS_SYNTHETIC
+GPS_V4_CORPORATE_CLIENT=PASS_JVM_SYNTHETIC_DEBUG_BUILD
+GPS_V4_WIRE_BYTES_FIXTURE=1132_TO_799_BYTES_NOT_TOTAL_NETWORK
 GPS_ACK_INTEGRITY=PASS_EXISTING_REGRESSION
 GPS_PENDING_DATA_INTEGRITY=PARTIAL_NO_COMPACT_FORMAT
 GPS_TRAJECTORY_REDUCTION=0_PERCENT_REAL

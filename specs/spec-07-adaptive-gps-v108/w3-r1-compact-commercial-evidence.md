@@ -2,7 +2,7 @@
 
 **Estado: diseño abierto.** La estructura actual conserva una `LOCATION` cifrada por fix. `position_event` alimenta SPEC-06 por fix original; la referencia de movimiento W3 solo clasifica en sombra. Un formato compacto seguro requerirá ventanas durables incrementales, cabecera común autenticada, ID/timestamp/latitud/longitud/precisión/boot/ancla por observación, marcadores de hueco, política/tenant y digest por ID. El servidor deberá expandir sin alterar el orden lógico de `position_event`, ACKear solo observaciones persistidas y retener el lote ante ACK parcial o perdido. Se medirá bytes, registros, heap y recuperación antes de cambiar el formato local. No se sustituyeron registros por representaciones de tamaño equivalente.
 
-El endpoint v4 incorporado en W4 elimina campos repetidos **solo en el cuerpo de red** y expande a v3 sin pérdida de valores ni digest. No hay productor Android, diario de observaciones comerciales ni reducción real de filas; por ello no satisface todavía esta pieza ni permite habilitar el filtro.
+El endpoint v4 incorporado en W4 elimina campos repetidos **solo en el cuerpo de red** y expande a v3 sin pérdida de valores ni digest. Android Corporate MDM continuo codifica capturas nuevas en v4, conservando el payload original completo en el diario cifrado. Un fixture sintético midió 1132 bytes v3 frente a 799 bytes v4 (29,4 % menos en ese lote); no representa ahorro total de red ni de almacenamiento. No hay diario de observaciones comerciales ni reducción real de filas; por ello no satisface todavía esta pieza ni permite habilitar el filtro.
 
 ## Diseño para el siguiente incremento
 

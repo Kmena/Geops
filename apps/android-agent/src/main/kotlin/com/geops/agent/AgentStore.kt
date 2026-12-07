@@ -353,7 +353,7 @@ internal object StateCodec {
     fun decodeRecord(it: JSONObject): PendingRecord = PendingRecord(
             it.getString("id"), RecordKind.valueOf(it.getString("kind")), it.getString("payload"),
             it.getLong("created"), it.getInt("attempts"), it.getLong("retry"), it.getBoolean("quarantined"),
-            it.optInt("wire_version", 2).also { version -> require(version in 2..3) { "queue_protocol" } },
+            it.optInt("wire_version", 2).also { version -> require(version in 2..4) { "queue_protocol" } },
             it.optBoolean("recovery_attempted", false),
             it.optInt("rejection_status", 0).also { status ->
                 require(status == 0 || status in 400..599) { "queue_rejection_status" }

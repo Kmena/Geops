@@ -262,7 +262,7 @@ class TrackingController(
             // W3 shadow classification: every original fix remains a LOCATION until the
             // commercial evidence contract can preserve sub-50 m geofence crossings.
             store.appendLocation(PendingRecord(id, RecordKind.LOCATION, payload.toString(), captured,
-                wireVersion = if (allowed.snapshot.schemaVersion == 2) 3 else 2), newReference)
+                wireVersion = wireVersion(allowed.snapshot)), newReference)
         } catch (failure: Exception) {
             if (failure.message == "queue_full" || failure.message == "queue_bytes_full" ||
                 failure.message == "queue_device_space_full" ||
@@ -408,7 +408,13 @@ class TrackingController(
             .put("capture_anchor_id", snapshot.anchorId).put("reason_code", reason)
         if (type == "STARTED") payload.put("scheduled_session_id", session.scheduledId)
         return PendingRecord(id, RecordKind.SESSION, payload.toString(), at,
-            wireVersion = if (snapshot.schemaVersion == 2) 3 else 2)
+            wireVersion = wireVersion(snapshot))
+    }
+
+    private fun wireVersion(snapshot: Snapshot): Int = when {
+        snapshot.schemaVersion != 2 -> 2
+        snapshot.ownership == "CORPORATE_MANAGED" && snapshot.policy?.mdmContinuous == true -> 4
+        else -> 3
     }
 }
 

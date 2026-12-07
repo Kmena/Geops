@@ -55,7 +55,7 @@ El párrafo anterior registra el cierre histórico de W2. La autorización W2-R1
 ## Ejecución W3-R1 + W4 (7 diciembre 2026)
 
 - [x] Radio mínimo API/Web 60 m, predeterminado 100 m; auditoría SQL y migración sintética por nueva revisión.
-- [ ] Evidencia comercial compacta durable e igualdad exacta SPEC-06. La expansión v4 de sesiones/posiciones en backend ya está implementada y probada, sin productor Android ni tipo comercial.
+- [ ] Evidencia comercial compacta durable e igualdad exacta SPEC-06. El wire v4 de sesiones/posiciones y su productor Corporate están probados sintéticamente, pero el almacenamiento sigue usando una `LOCATION` completa por fix y no existe tipo comercial.
 - [ ] Activación del filtro >50 m y medición real de trayectoria, registros, almacenamiento y red.
 - [x] Valor nominal 600 s para política Corporate MDM nueva y editor de nuevas políticas; políticas firmadas previas se conservan.
 - [x] Alive tipado mediante diagnóstico autenticado y periódico Corporate, sin crear `position_event`.
