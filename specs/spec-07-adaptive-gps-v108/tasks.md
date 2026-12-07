@@ -5,8 +5,9 @@
 - [x] Auditar identidad, versión/firma debug, backend v4, diario/KeyStore en fuente y gates heredados; registrar matriz de pendientes en [w6-integration-report.md](w6-integration-report.md).
 - [x] Ensayar en JVM respuesta HTTP perdida después de commit remoto, reapertura AES-GCM, replay idempotente y 404 v4 sin downgrade; repetir continuidad Corporate/Personal y pausa de almacenamiento.
 - [x] Actualizar [upgrade-safety-plan.md](upgrade-safety-plan.md), [field-test-plan.md](field-test-plan.md) y trazabilidad sin cambiar parámetros de captura.
-- [ ] Validar APK 1.0.7.8 auténtica, certificado, máximo versionCode e in-place: faltan artefacto y firma verificables.
-- [ ] Instrumentar AndroidKeyStore, proceso/reboot, outbox/ACK, concurrencia y Doze: no hay AVD, system image, `/dev/kvm` ni dispositivo autorizado conectado.
+- [x] Inspeccionar por ADB la APK Corporate realmente instalada: 1.0.7.9/versionCode 16, package y certificado verificados; copia local y SHA-256 registrados sin tocar datos de app.
+- [ ] Validar firma candidata idéntica, máximo versionCode publicado e in-place desde 1.0.7.9: debug local 1.0.7.7/14 tiene firma distinta.
+- [ ] Instrumentar AndroidKeyStore, proceso/reboot, outbox/ACK, concurrencia y Doze: el Moto G06 solo se usó para lectura de APK; W6 no autoriza instalar. No hay AVD, system image ni `/dev/kvm`.
 - [ ] Cerrar gates W2 heredados y validación física Moto G06 antes de piloto/distribución.
 
 W6 termina `SPEC07_W6_PARTIAL_LAB`. W7/W8 no comenzaron; el código de producción y SPEC-06 permanecen intactos.

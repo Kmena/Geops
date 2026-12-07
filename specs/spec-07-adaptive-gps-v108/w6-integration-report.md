@@ -1,6 +1,6 @@
 # SPEC-07 W6 — integración, validación y actualización segura
 
-**Estado: `SPEC07_W6_PARTIAL_LAB`.** Fecha: 7 diciembre 2026. Rama `codex/spec07-adaptive-gps-v108`; base `fa98b4692f0dd401811e556a5416e6d4e124b017`, worktree limpio al inicio. W6 no añade funcionalidad operativa. El gate in-place no puede declararse aprobado sin la APK auténtica 1.0.7.8, firma/historial de publicación y Android descartable. Las pruebas independientes se ejecutaron y el alcance termina en W6.
+**Estado: `SPEC07_W6_PARTIAL_LAB`.** Fecha: 7 diciembre 2026. Rama `codex/spec07-adaptive-gps-v108`; base `fa98b4692f0dd401811e556a5416e6d4e124b017`, worktree limpio al inicio. W6 no añade funcionalidad operativa. Una verificación ADB posterior constató que el Moto G06 conectado tiene Corporate **1.0.7.9/versionCode 16**, no 1.0.7.8/15. El usuario indicó tomar 1.0.7.9 como base actual. El gate in-place sigue bloqueado por firma incompatible del debug local, versionCode inferior, historial de publicación incompleto y falta de ensayo autorizado en Android descartable. La lectura ADB fue solo de APK/metadatos; no hubo instalación ni lectura de datos privados.
 
 ## Estado consolidado y reutilización
 
@@ -22,18 +22,20 @@ No se repitieron los ensayos de capacidad 54.000–100.000 ni la matriz PostGIS 
 | Replay GPS+Alive tras respuesta perdida y reapertura de diario | Resoluble en laboratorio | PASS JVM W6; ACK Android real aún requiere instrumentación. |
 | Política Corporate 48 h/7 d/30 d y Personal 12 h | Resoluble en laboratorio | PASS JVM reutilizado y repetido en test enfocado; sin nueva autorización temporal. |
 | 404 v4 de backend antiguo | Requiere backend compatible | PASS JVM: retiene ID/payload y reintenta sin degradar a v3; instalación queda dependiente del backend v4. |
-| APK histórica, certificado y esquema real 1.0.7.8 | Requiere APK histórica auténtica | No hallada en repositorio/adjuntos autorizados; obtener artefacto y digest verificable. |
-| Máximo versionCode publicado y firma de release | Requiere firma autorizada | Fuente 14, referencia 15 sin verificación; confirmar historial y certificado sin exportar clave privada. |
-| AndroidKeyStore real, outbox y proceso/reboot | Requiere Android instrumentado | Imagen Docker tiene herramientas pero ningún AVD, system image, `/dev/kvm` ni dispositivo conectado. |
+| APK y esquema de la versión realmente instalada | Requiere APK histórica auténtica | APK 1.0.7.9/16 extraída por ADB y verificada; símbolos de alias/formato presentes, pero no se leyó ciphertext ni se probó migración. 1.0.7.8/15 no está disponible. |
+| Máximo versionCode publicado y firma de release | Requiere firma autorizada | Instalado 16; debug local 14 y certificado distinto. Confirmar máximo publicado y firma candidata sin exportar clave privada. |
+| AndroidKeyStore real, outbox y proceso/reboot | Requiere Android instrumentado | Moto G06 conectado solo para inspección de APK; W6 no autoriza instalarlo. Imagen Docker sin AVD, system image ni `/dev/kvm`. |
 | Doze, GPS real, energía, temperatura, 48 h Moto G06 | Requiere dispositivo físico | W7 tras autorización separada; sin simulación física sustitutiva. |
 | Antirollback transaccional, ACK revocación, cuarentena, alerta, memoria W2 | Resoluble parcialmente en laboratorio | Gates W2 heredados abiertos; no se ocultaron ni se cambiaron por W6. |
 | Backend destino v4 y rollout | Requiere backend compatible / autorización operativa | No se desplegó; comprobar destino antes de instalar v1.0.8. |
 
 ## Actualización y AndroidKeyStore
 
-La APK debug local inspeccionada con `aapt`/`apksigner` declara `com.geops.corporate`, `versionName=1.0.7.7`, `versionCode=14` y certificado **Android Debug**, SHA-256 `d92df464b13ab2a23ef0d89ad6edfb20e6d1de7e66759a54bb3a6618c25036c8`. No se encontró APK 1.0.7.8 auténtica ni historial de publicación. La referencia versionCode 15 procede del reporte histórico, no de un APK verificado. No se asume que 16 esté libre ni se cambia Gradle a 1.0.8 sin ese historial. No se firmó release ni instaló APK.
+ADB identificó `com.geops.corporate` instalado en el Moto G06 conectado: `versionName=1.0.7.9`, `versionCode=16`, instalación inicial 27 noviembre 2026 y última actualización 5 diciembre 2026. Se copió **solo** `base.apk` por `adb pull` a evidencia local ignorada por Git; SHA-256 del archivo `c992c94be746792b527002c53a0f48ef0f825a459342b30fdc6a0d7c3bc7c3f8`. `aapt` confirmó package/versión y `apksigner verify` confirmó certificado **Android Debug** SHA-256 `539cc2a13063cc67a58749d96179e5b928dd1daef7e70bc21f4089f0a3374be8`.
 
-En fuente, la identidad y firma de dispositivo usan alias `geops-test-identity-v1`, el estado usa `geops-test-state-v1`, y la identidad reside en `geops_agent_identity`. `AgentRuntime` no genera una nueva clave de estado cuando detecta archivos previos sin clave; el diario segmentado y la referencia de movimiento conservan pendientes tras reapertura JVM. Esto **no valida AndroidKeyStore real ni migración desde el ciphertext de la APK histórica**. La imagen de laboratorio carece de AVD y system image; no hubo pruebas instrumentadas, Doze ni in-place. La estrategia de preflight, ensayo y corrección hacia adelante figura en [upgrade-safety-plan.md](upgrade-safety-plan.md).
+La APK debug construida desde este worktree declara el mismo package, pero `versionName=1.0.7.7`, `versionCode=14` y otro certificado Android Debug SHA-256 `d92df464b13ab2a23ef0d89ad6edfb20e6d1de7e66759a54bb3a6618c25036c8`. **No puede actualizar in-place a la instalada** por versión inferior y firma distinta. El nombre común `CN=Android Debug` no vuelve intercambiables los certificados. El versionCode instalado es 16; el máximo publicado aún no está verificado y no se supone que 17 esté libre. La referencia 1.0.7.8/15 sigue sin APK verificable, pero el usuario eligió 1.0.7.9/16 como base real para el siguiente ensayo. No se firmó release ni instaló APK.
+
+En fuente, la identidad y firma de dispositivo usan alias `geops-test-identity-v1`, el estado usa `geops-test-state-v1`, y la identidad reside en `geops_agent_identity`. Los cuatro DEX de la APK instalada contienen esos nombres, `agent-state.bin`, `diagnostic-outbox` y `EncryptedFileAgentStore`; no contienen el nombre `JournalAgentStore`. Esto orienta el ensayo de migración legacy, **sin probar el formato de los datos privados instalados**. `AgentRuntime` no genera una nueva clave de estado cuando detecta archivos previos sin clave; el diario segmentado y la referencia de movimiento conservan pendientes tras reapertura JVM. La inspección de APK **no valida AndroidKeyStore real ni migración de su ciphertext**. La imagen de laboratorio carece de AVD y system image; no hubo pruebas instrumentadas, Doze ni in-place. La estrategia de preflight, ensayo y corrección hacia adelante figura en [upgrade-safety-plan.md](upgrade-safety-plan.md).
 
 ## ACK, reinicios y concurrencia
 
@@ -49,6 +51,7 @@ La ruta Android existente serializa el drenaje foreground/job con `UploadDrainGa
 |---|---|---|
 | Corporate 1.0.7.8 auténtico | Legacy | **BLOCKED:** APK y backend histórico verificable no disponibles. |
 | Corporate 1.0.7.8 auténtico | SPEC-07 candidato | **PARTIAL:** v1/v2/v3 se mantienen en API y pruebas sintéticas, sin APK auténtica. |
+| Corporate 1.0.7.9 instalado | SPEC-07 candidato | **PARTIAL:** package/versionCode/certificado inspeccionados; sin tráfico o actualización desde esa APK. El debug local no coincide en firma ni versión. |
 | Personal existente | SPEC-07 candidato | **PASS_LAB** para contratos y 12 h offline sintéticos; APK instalada no inspeccionada. |
 | Corporate v1.0.8 candidato | SPEC-07 candidato | **PARTIAL:** v4/Alive, PoP, ACK, replay y PostGIS 89 aserciones W4-R2; no existe APK 1.0.8 firmada. |
 | Corporate v1.0.8 candidato | Backend sin v4 | **PASS_LAB del fallo seguro:** 404 conserva pendientes y reintenta; **BLOCKED para instalación** hasta backend compatible. |
@@ -57,7 +60,7 @@ El endpoint `/v4/device/gps/batches` valida PoP/TLS, tenant, tiempo, batch/IDs y
 
 ## Rendimiento y seguridad de almacenamiento
 
-W6 no tiene un binario 1.0.7.8 auténtico para comparación equivalente. El único par HTTP medido en loopback W4-R2 redujo 2 solicitudes a 1, con JSON 1.422→1.445 bytes (+23); no mide cabeceras/TLS, batería ni costo AWS. El fixture W4-R1 preservó 1.440 evidencias aunque redujo la trayectoria visual a 1 punto. El scheduler sintético nominal incluyó 25 dispositivos; W6 no repitió 50/100/250 ni hizo inferencias de escala física. No se midió CPU o RSS nuevos porque el código de producción no cambió. La cuota sigue 128 MiB, 100.000 registros, reserva 64 MiB y avisos 70/85/95/100 %; el gate W2 de margen de memoria sigue fallido y 100.000 no son capacidad garantizada bajo cualquier mezcla.
+W6 dispone ahora del archivo de la APK instalada 1.0.7.9, pero no ejecutó escenarios equivalentes bajo esa versión ni midió sus recursos. El único par HTTP medido en loopback W4-R2 redujo 2 solicitudes a 1, con JSON 1.422→1.445 bytes (+23); no mide cabeceras/TLS, batería ni costo AWS. El fixture W4-R1 preservó 1.440 evidencias aunque redujo la trayectoria visual a 1 punto. El scheduler sintético nominal incluyó 25 dispositivos; W6 no repitió 50/100/250 ni hizo inferencias de escala física. No se midió CPU o RSS nuevos porque el código de producción no cambió. La cuota sigue 128 MiB, 100.000 registros, reserva 64 MiB y avisos 70/85/95/100 %; el gate W2 de margen de memoria sigue fallido y 100.000 no son capacidad garantizada bajo cualquier mezcla.
 
 ## Gates independientes
 
@@ -68,8 +71,8 @@ CORPORATE_OFFLINE_POLICY=PASS_LAB
 PERSONAL_OFFLINE_POLICY=PASS_LAB
 ENCRYPTED_JOURNAL_INTEGRITY=PASS_LAB_JVM
 ANDROID_KEYSTORE_VALIDATION=BLOCKED
-CORPORATE_SIGNATURE_VALIDATION=BLOCKED
-VERSION_CODE_VALIDATION=BLOCKED
+CORPORATE_SIGNATURE_VALIDATION=FAIL_LAB
+VERSION_CODE_VALIDATION=FAIL_LAB
 IN_PLACE_UPGRADE_VALIDATION=BLOCKED
 PENDING_POSITION_PRESERVATION=PARTIAL
 ANDROID_ACK_LOSS_RECOVERY=PARTIAL
@@ -103,4 +106,4 @@ W7_STARTED=NO
 W8_STARTED=NO
 ```
 
-**Paso hacia W7:** obtener APK histórica auténtica, certificado e historial de versión, backend v4 de laboratorio y Android descartable para validar in-place/KeyStore/ACK/Doze. Luego se requerirá autorización explícita para candidata definitiva y Moto G06. El [protocolo físico](field-test-plan.md) está preparado y no se ejecutó.
+**Paso hacia W7:** usar 1.0.7.9/16 como base instalada verificada, obtener firma candidata compatible y máximo versionCode publicado, y preparar backend v4 y Android descartable para validar in-place/KeyStore/ACK/Doze. Luego se requerirá autorización explícita para candidata definitiva y Moto G06. El [protocolo físico](field-test-plan.md) está preparado y no se ejecutó.

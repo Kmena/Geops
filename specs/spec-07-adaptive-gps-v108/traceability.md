@@ -7,7 +7,7 @@
 | Pendientes/ACK GPS y Alive | `combinedAliveWireTest`: pérdida de respuesta tras commit, reapertura AES-GCM y replay de IDs/batch; recibos separados | PASS JVM; Android instrumentado pendiente |
 | Backend legacy frente a v4 | 404 deja EVIDENCE original pendiente, sin downgrade v3 | PASS fallo seguro; backend v4 requerido para instalación |
 | Offline Corporate/Personal | `corporateContinuityTest`: 48 h/7 d/30 d+, revocación y Personal 12 h | PASS JVM; gates W2 de revocación/antirollback completos abiertos |
-| Actualización 1.0.7.8→1.0.8 | debug inspeccionado `com.geops.corporate`/14/Android Debug; APK 15/firma/historial ausentes | BLOCKED in-place/KeyStore real |
+| Actualización 1.0.7.9→1.0.8 | Moto G06 ADB: instalado `com.geops.corporate`/16, certificado `539cc2a1…3374be8`; debug local /14 con certificado diferente | FAIL_LAB comparación de firma/versionCode; BLOCKED in-place/KeyStore real |
 | Watchdog y almacenamiento | JUnit W5, `storagePauseTest`, límites 128 MiB/100.000/64 MiB | PARTIAL; Doze/fix físico/margen W2 pendientes |
 | Comercial y SPEC-06 | 27/27 legacy y 27/27 compacto reutilizados; ningún cambio de reglas o rama SPEC-06 | PASS_LAB sintético; campo pendiente |
 
