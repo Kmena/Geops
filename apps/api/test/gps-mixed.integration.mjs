@@ -1000,6 +1000,167 @@ try {
     offlineAck.statusCode === 200 && offlineAck.json().accepted_event_ids.length === 2,
     'previously delivered offline policy commits STARTED and point after deferred revocation',
   );
+  await pool.query('DELETE FROM gps_event_request_quota WHERE device_id=$1', [deviceId]);
+  const compactPoint = {
+    ...offlinePoint,
+    event_id: randomUUID(),
+    captured_at: at(tomorrow, 3000),
+    elapsed_realtime_ms: 4000,
+  };
+  const compactBatch = {
+    schema_version: 4,
+    batch_id: randomUUID(),
+    device_id: deviceId,
+    installation_id: installationId,
+    client_session_id: offlineClient,
+    assignment_version: offline.assignment_version,
+    entries: [
+      [
+        0,
+        [
+          compactPoint.event_id,
+          compactPoint.captured_at,
+          compactPoint.latitude,
+          compactPoint.longitude,
+          compactPoint.accuracy_m,
+          compactPoint.boot_id,
+          compactPoint.anchor_elapsed_realtime_ms,
+          compactPoint.elapsed_realtime_ms,
+          compactPoint.capture_anchor_id,
+        ],
+      ],
+    ],
+  };
+  const v4Path = '/v4/device/gps/batches';
+  check(
+    (await app.inject({ method: 'POST', url: v4Path, payload: compactBatch })).statusCode === 401,
+    'v4 requires device authentication',
+  );
+  const compactAck = await device('POST', v4Path, compactBatch);
+  if (compactAck.statusCode !== 200)
+    console.error('v4-compact', compactAck.statusCode, compactAck.payload);
+  check(
+    compactAck.statusCode === 200 &&
+      compactAck.json().accepted_event_ids[0] === compactPoint.event_id,
+    'v4 accepts original offline position ID',
+  );
+  const mixedV4 = {
+    ...compactBatch,
+    batch_id: randomUUID(),
+    entries: [
+      [
+        1,
+        {
+          event_id: offlineStart.event_id,
+          scheduled_session_id: offlineStart.scheduled_session_id,
+          type: offlineStart.type,
+          occurred_at: offlineStart.occurred_at,
+          boot_id: offlineStart.boot_id,
+          elapsed_realtime_ms: offlineStart.elapsed_realtime_ms,
+          anchor_elapsed_realtime_ms: offlineStart.anchor_elapsed_realtime_ms,
+          capture_anchor_id: offlineStart.capture_anchor_id,
+          reason_code: offlineStart.reason_code,
+        },
+      ],
+      [
+        0,
+        [
+          offlinePoint.event_id,
+          offlinePoint.captured_at,
+          offlinePoint.latitude,
+          offlinePoint.longitude,
+          offlinePoint.accuracy_m,
+          offlinePoint.boot_id,
+          offlinePoint.anchor_elapsed_realtime_ms,
+          offlinePoint.elapsed_realtime_ms,
+          offlinePoint.capture_anchor_id,
+        ],
+      ],
+    ],
+  };
+  const mixedV4Replay = await device('POST', v4Path, mixedV4);
+  check(
+    mixedV4Replay.statusCode === 200 &&
+      mixedV4Replay.json().duplicate_event_ids.includes(offlineStart.event_id) &&
+      mixedV4Replay.json().duplicate_event_ids.includes(offlinePoint.event_id),
+    'v4 session and position preserve v3 per-event digests',
+  );
+  const compactStored = (
+    await pool.query(
+      `SELECT captured_at, ST_Y(geom::geometry) AS latitude,
+       ST_X(geom::geometry) AS longitude, accuracy_m, boot_id,
+       anchor_elapsed_realtime_ms, elapsed_realtime_ms, capture_anchor_id
+     FROM position_event WHERE event_id=$1`,
+      [compactPoint.event_id],
+    )
+  ).rows[0];
+  check(
+    compactStored &&
+      new Date(compactStored.captured_at).toISOString() === compactPoint.captured_at &&
+      Number(compactStored.latitude) === compactPoint.latitude &&
+      Number(compactStored.longitude) === compactPoint.longitude &&
+      Number(compactStored.accuracy_m) === compactPoint.accuracy_m &&
+      compactStored.boot_id === compactPoint.boot_id &&
+      Number(compactStored.anchor_elapsed_realtime_ms) ===
+        compactPoint.anchor_elapsed_realtime_ms &&
+      Number(compactStored.elapsed_realtime_ms) === compactPoint.elapsed_realtime_ms &&
+      compactStored.capture_anchor_id === compactPoint.capture_anchor_id,
+    'v4 persists exact position values used by v3',
+  );
+  const compactReplay = await device('POST', v4Path, compactBatch);
+  check(
+    compactReplay.statusCode === 200 &&
+      compactReplay.json().persisted_at === compactAck.json().persisted_at,
+    'v4 lost ACK retry keeps original receipt',
+  );
+  check(
+    (
+      await device('POST', v4Path, {
+        ...compactBatch,
+        entries: [
+          [
+            0,
+            [
+              ...compactBatch.entries[0][1].slice(0, 2),
+              14.62,
+              ...compactBatch.entries[0][1].slice(3),
+            ],
+          ],
+        ],
+      })
+    ).statusCode === 409,
+    'v4 cannot mutate a signed batch after ACK',
+  );
+  check(
+    (await app.inject({ method: 'POST', url: `${v4Path}?debug=1`, payload: compactBatch }))
+      .statusCode === 400,
+    'v4 rejects query strings before proof verification',
+  );
+  check(
+    (
+      await device('POST', v4Path, {
+        ...compactBatch,
+        batch_id: randomUUID(),
+        device_id: randomUUID(),
+      })
+    ).statusCode === 403,
+    'v4 body cannot override authenticated device identity',
+  );
+  check(
+    (
+      await device('POST', v4Path, {
+        ...compactBatch,
+        batch_id: randomUUID(),
+        entries: [
+          [
+            0,
+            [...compactBatch.entries[0][1].slice(0, 2), 91, ...compactBatch.entries[0][1].slice(3)],
+          ],
+        ],
+      })
+    ).statusCode === 422,
+    'v4 rejects invalid coordinates before persistence',
+  );
   check(
     (
       await pool.query('SELECT state FROM gps_scheduled_session WHERE id=$1', [
@@ -1008,6 +1169,7 @@ try {
     ).rows[0]?.state === 'CANCELLED',
     'historical ingest never reactivates the cancelled scheduled session',
   );
+  await pool.query('DELETE FROM gps_event_request_quota WHERE device_id=$1', [deviceId]);
   const replay = await device('POST', v3Path, offlineBatch);
   check(
     replay.statusCode === 200 && replay.json().persisted_at === offlineAck.json().persisted_at,

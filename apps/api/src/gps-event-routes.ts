@@ -9,6 +9,7 @@ import {
   parseGpsBatch,
   parseGpsV2Batch,
   parseGpsV3Batch,
+  parseGpsV4Batch,
 } from './gps-event-contracts.js';
 import { GpsRateLimited, type GpsEventService } from './gps-event-service.js';
 
@@ -55,6 +56,27 @@ export function registerGpsEventRoutes(
     try {
       await events.checkQuota(principal.deviceId, 'SESSION');
       const batch = parseGpsV3Batch(request.body, exactBody(request).length);
+      const result = await events.ingestOffline(principal, batch, request.id);
+      reply.code('pending_event_ids' in result ? 202 : 200);
+      return result;
+    } catch (error) {
+      if (error instanceof GpsRateLimited) reply.header('Retry-After', error.retryAfter);
+      if (error instanceof GpsValidationError) {
+        reply.code(422);
+        return {
+          code: error.code,
+          correlation_id: request.id,
+          invalid_event_ids: error.invalidIds,
+        };
+      }
+      throw error;
+    }
+  });
+  app.post('/v4/device/gps/batches', { bodyLimit: 256 * 1024 }, async (request, reply) => {
+    const principal = await sessions.verifyRequest(request, exactBody(request));
+    try {
+      await events.checkQuota(principal.deviceId, 'SESSION');
+      const batch = parseGpsV4Batch(request.body, exactBody(request).length);
       const result = await events.ingestOffline(principal, batch, request.id);
       reply.code('pending_event_ids' in result ? 202 : 200);
       return result;

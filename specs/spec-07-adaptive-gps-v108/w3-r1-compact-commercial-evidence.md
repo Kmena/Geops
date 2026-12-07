@@ -2,6 +2,8 @@
 
 **Estado: diseño abierto.** La estructura actual conserva una `LOCATION` cifrada por fix. `position_event` alimenta SPEC-06 por fix original; la referencia de movimiento W3 solo clasifica en sombra. Un formato compacto seguro requerirá ventanas durables incrementales, cabecera común autenticada, ID/timestamp/latitud/longitud/precisión/boot/ancla por observación, marcadores de hueco, política/tenant y digest por ID. El servidor deberá expandir sin alterar el orden lógico de `position_event`, ACKear solo observaciones persistidas y retener el lote ante ACK parcial o perdido. Se medirá bytes, registros, heap y recuperación antes de cambiar el formato local. No se sustituyeron registros por representaciones de tamaño equivalente.
 
+El endpoint v4 incorporado en W4 elimina campos repetidos **solo en el cuerpo de red** y expande a v3 sin pérdida de valores ni digest. No hay productor Android, diario de observaciones comerciales ni reducción real de filas; por ello no satisface todavía esta pieza ni permite habilitar el filtro.
+
 ## Diseño para el siguiente incremento
 
 1. Un diario de observaciones separado de la cola legacy, cifrado con AES-GCM, deberá confirmar cada fix antes de avanzar la referencia de movimiento. Cada frame tendrá nonce único, tamaño acotado, checksum/etiqueta y cabecera vinculada a instalación, tenant, sesión y revisión. Un manifiesto atómico identificará segmentos confirmados; un tail incompleto se truncará solo hasta el último frame autenticado. No se usará un acumulador exclusivamente en RAM.

@@ -2,6 +2,8 @@
 
 **Estado: `SPEC07_W4_PARTIAL_LAB`.** Se implementaron nominal 600 s para políticas nuevas, Alive tipado mediante diagnóstico, jitter 60 s, backoff con jitter, y sondeo autenticado acotado para Wi-Fi no VALIDATED en servicio foreground. El APK continúa honrando políticas firmadas antiguas; el barrido de seguridad de 15 min permanece. No se midió la ejecución real de 600 s en Moto G06, ni reducción total de HTTP/bytes, capacidad 25/50/100 o integración de evidencia comercial compacta. W3-R1 y W2 siguen parciales; no corresponde activar filtro ni release. No hubo instalaciones, MDM, staging, producción ni datos operativos modificados.
 
+Incremento posterior: el endpoint PoP/TLS v4 para sesión/posición comparte metadatos y expande a v3 sin alterar los fixes. Unitario: 2 pruebas de igualdad de payload/digest y rechazos. PostGIS sintético: integración GPS mixta de 79 aserciones, incluidas aceptación, valores exactos, replay cruzado v3/v4 y rechazos v4. Android no produce v4 y no existe tipo comercial compacto, de modo que las métricas reales y el estado parcial permanecen.
+
 ## Gates antes de W5 y release
 
 Priorizar codec compacto durable, ingesta/ACK por observación y equivalencia exacta SPEC-06; solo después activar el filtro y medir reducción real con los mismos fixtures. Medir cadencia, Wi-Fi no VALIDATED, memoria y capacidad en laboratorio físico antes de considerar W5. Los gates heredados W2 siguen: antirollback transaccional, doble falla de política, ACK de revocación, evidencia ambigua restringida, alerta crítica remota, margen de memoria, firma/actualización MDM y Moto G06. W5 requiere autorización independiente.
@@ -37,6 +39,7 @@ GPS_WIFI_WITHOUT_VALIDATED_RECOVERY=PENDING_MOTO_G06
 GPS_TRANSMISSION_JITTER=PASS_SYNTHETIC_10000
 GPS_RETRY_BACKOFF=PASS_UNIT_WITH_RETRY_AFTER
 GPS_LEGACY_PROTOCOL_COMPATIBILITY=PASS_EXISTING_REGRESSION
+GPS_V4_SHARED_WIRE_BACKEND=PASS_POSTGIS_SYNTHETIC_NO_ANDROID_PRODUCER
 GPS_ACK_INTEGRITY=PASS_EXISTING_REGRESSION
 GPS_PENDING_DATA_INTEGRITY=PARTIAL_NO_COMPACT_FORMAT
 GPS_TRAJECTORY_REDUCTION=0_PERCENT_REAL

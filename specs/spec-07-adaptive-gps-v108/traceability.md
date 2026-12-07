@@ -71,7 +71,7 @@ En W1 (`SPEC07_W1_PASS_LAB`): GPS-001/002/007/012/014/018 se cotejaron mediante 
 | Requisito | Implementación/evidencia | Estado |
 |---|---|---|
 | Geozona nueva >=60 m, historial preservado | `client-catalog.ts`, `ClientCatalog.tsx`, integración PostGIS sintética 81 checks, `scripts/spec07-w3r1-geofence-audit.sql` | PASS_LAB |
-| Evidencia comercial y filtro real >50 m | clasificación sombra W3; sin lote compacto/ACK/equivalencia | OPEN |
+| Evidencia comercial y filtro real >50 m | clasificación sombra W3; v4 backend expande posiciones originales y comparte campos de wire, sin formato local comercial/ACK de tipo/equivalencia | OPEN |
 | Cadencia 600 s | política MDM nueva, editor y fallback Android; firmas previas conservadas | PARTIAL_LAB |
 | Alive | snapshot de diagnóstico opcional tipado, sin `position_event` | PARTIAL_LAB |
 | Jitter | SHA-256 60 s, benchmark 10.000 instalaciones; backoff y `Retry-After` | PARTIAL_LAB |
