@@ -90,6 +90,7 @@ export interface DiagnosticSnapshot {
     valid_observations_recent?: number | null;
     last_ack_at: string | null;
     pending_positions: number | null;
+    pending_commercial_evidence?: number | null;
     upload_auth_blocked: boolean | null;
     capture_interval_s: number | null;
     sync_interval_s: number | null;
@@ -206,6 +207,7 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
     ...('valid_observations_recent' in gps ? ['valid_observations_recent'] : []),
     'last_ack_at',
     'pending_positions',
+    ...('pending_commercial_evidence' in gps ? ['pending_commercial_evidence'] : []),
     'upload_auth_blocked',
     'capture_interval_s',
     'sync_interval_s',
@@ -387,6 +389,13 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
         : {}),
       last_ack_at: nullable(gps.last_ack_at, time),
       pending_positions: nullable(gps.pending_positions, (v) => integer(v, 0, 100_000)),
+      ...('pending_commercial_evidence' in gps
+        ? {
+            pending_commercial_evidence: nullable(gps.pending_commercial_evidence, (v) =>
+              integer(v, 0, 100_000),
+            ),
+          }
+        : {}),
       upload_auth_blocked: nullable(gps.upload_auth_blocked, bool),
       capture_interval_s: nullable(gps.capture_interval_s, (v) => integer(v, 15, 86_400)),
       sync_interval_s: nullable(gps.sync_interval_s, (v) => integer(v, 15, 86_400)),

@@ -52,7 +52,21 @@ W1 cerró `SPEC07_W1_PASS_LAB`. W2 cerró `SPEC07_W2_PARTIAL`: capacidad sintét
 
 El párrafo anterior registra el cierre histórico de W2. La autorización W2-R1 al inicio de este documento amplía exclusivamente la continuidad Corporate MDM verificada; no cambia Personal ni habilita W3.
 
-## Ejecución W3-R1 + W4 (7 diciembre 2026)
+## Ejecución W4-R1 (7 diciembre 2026)
+
+- [x] Almacenamiento AES-GCM `EVIDENCE` con ACK por observación, tag 2 v4 y tabla PostGIS separada.
+- [x] Filtro >50 m activado para Corporate debug con política firmada; Personal y legacy conservados.
+- [x] Vista comercial y lectura por evaluadores SPEC-06, continuidad y diagnóstico.
+- [x] Alive diagnóstico ampliado con conteo de evidencia pendiente; sin trayectoria artificial.
+- [x] Migración limpia 0046 y regresión GPS mixta sintética.
+- [x] Demostrar ingesta tag 2 bajo política Corporate firmada y rechazo no Corporate en PostGIS sintético.
+- [x] Demostrar equivalencia de visita/extra visita del fixture SPEC-06 R2 en PostGIS: 27/27 por variante.
+- [ ] Consolidar Alive diagnóstico y evidencia en una solicitud con reducción HTTP demostrada.
+- [ ] Reducir registros totales y escrituras físicas sin perder durabilidad.
+- [ ] Perfil de memoria/energía, carga de ingesta 25/50/100 y Moto G06 de laboratorio.
+- [ ] Cerrar gates W2, firma/MDM, actualización in-place y W5 solo con autorización separada.
+
+## Ejecución W3-R1 + W4 (7 diciembre 2026; estado histórico)
 
 - [x] Radio mínimo API/Web 60 m, predeterminado 100 m; auditoría SQL y migración sintética por nueva revisión.
 - [ ] Evidencia comercial compacta durable e igualdad exacta SPEC-06. El wire v4 de sesiones/posiciones y su productor Corporate están probados sintéticamente, pero el almacenamiento sigue usando una `LOCATION` completa por fix y no existe tipo comercial.

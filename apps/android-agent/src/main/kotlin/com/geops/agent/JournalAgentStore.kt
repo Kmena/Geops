@@ -119,13 +119,21 @@ class JournalAgentStore(
             Files.getFileStore(root).usableSpace, minimumFreeBytes)
     }
 
-    override fun appendLocation(record: PendingRecord, reference: MovementReference?): Unit = synchronized(context) {
-        require(record.kind == RecordKind.LOCATION) { "location_kind" }
+    override fun appendLocation(record: PendingRecord, reference: MovementReference?): Unit =
+        appendCaptured(record, reference)
+
+    override fun appendEvidence(record: PendingRecord): Unit = appendCaptured(record, null)
+
+    private fun appendCaptured(record: PendingRecord, reference: MovementReference?): Unit = synchronized(context) {
+        require(record.kind == RecordKind.LOCATION ||
+            (record.kind == RecordKind.EVIDENCE && record.wireVersion == 4)) { "capture_kind" }
+        val trajectory = record.kind == RecordKind.LOCATION
         val before = load()
         require(before.pending.size < capacityRecords) { "queue_full" }
         require(before.pending.none { it.id == record.id }) { "queue_duplicate_id" }
         val metadata = before.copy(pending = mutableListOf(), lastLocationDueMs = record.createdAtMs,
-            lastLocationCapturedMs = record.createdAtMs, locationsCaptured = before.locationsCaptured + 1,
+            lastLocationCapturedMs = if (trajectory) record.createdAtMs else before.lastLocationCapturedMs,
+            locationsCaptured = before.locationsCaptured + if (trajectory) 1 else 0,
             lastValidObservationAtMs = record.createdAtMs,
             movementReference = reference ?: before.movementReference)
         val entry = JSONObject().put("seq", context.sequence + 1)
@@ -135,10 +143,10 @@ class JournalAgentStore(
         val state = load()
         state.pending.add(record.copy())
         state.lastLocationDueMs = record.createdAtMs
-        state.lastLocationCapturedMs = record.createdAtMs
+        if (trajectory) state.lastLocationCapturedMs = record.createdAtMs
         state.lastValidObservationAtMs = record.createdAtMs
         if (reference != null) state.movementReference = reference
-        state.locationsCaptured++
+        if (trajectory) state.locationsCaptured++
         refreshUsage(state)
         if (context.journalBytes >= COMPACT_BYTES) runCatching { compact() }
         Unit

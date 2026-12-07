@@ -13,6 +13,7 @@ const url=process.env.DATABASE_URL;
 if (!url || !/^geops_verify_[0-9]+$/.test(new URL(url).pathname.slice(1)) || process.env.GEOPS_DATA_MODE!=='synthetic')
   throw new Error('Disposable synthetic PostGIS database required');
 const pool=new pg.Pool({connectionString:url,max:5});
+const compactFixture=process.env.GEOPS_W4_R1_COMPACT_FIXTURE==='1';
 const origin='https://geops.example.invalid';
 let checks=0;
 const check=(value,label)=>{assert.ok(value,label);checks++;};
@@ -26,7 +27,7 @@ try {
   const start=new Date('2026-12-02T14:00:00.000Z');
   const end=new Date('2026-12-02T16:00:00.000Z');
   const at=(minute)=>new Date(start.getTime()+minute*60000).toISOString();
-  for (const permission of ['visit.schedule.write','visit.schedule.read','visit.evaluation.recompute','visit.result.read','visit.device.read','gps.session.read','gps.location.read'])
+  for (const permission of ['visit.schedule.write','visit.schedule.read','visit.evaluation.recompute','visit.result.read','visit.device.read','visit.catalog.read','gps.session.read','gps.location.read'])
     await pool.query(`INSERT INTO admin_permission(admin_id,permission,granted_by,reason)
       VALUES($1,$2,$1,'Synthetic R2 authorized test') ON CONFLICT DO NOTHING`,[owner,permission]);
   await pool.query("INSERT INTO agent(id,tenant_id,code,name,created_by,updated_by) VALUES($1,$2,'R2EXTRA','Vendedor R2',$3,$3)",[agent,tenant,owner]);
@@ -72,13 +73,24 @@ try {
   const recompute={agent_id:agent,local_date:'2026-12-02',reason:'Synthetic R2 evaluation'};
   check((await call(outsider,'POST','/v1/admin/commercial-extra-visits/recompute',recompute)).statusCode===403,'RBAC denies recompute');
   const missing=await call(admin,'POST','/v1/admin/commercial-extra-visits/recompute',recompute);
-  check(missing.statusCode===200 && missing.json().workday_source==='MISSING','missing authorized workday does not accredit');
+  check(missing.statusCode===200 && missing.json().workday_source==='MISSING',
+    `missing authorized workday does not accredit: ${missing.statusCode} ${missing.body}`);
   const window={agent_id:agent,local_date:'2026-12-02',time_zone:'UTC',starts_at:at(0),ends_at:at(30),reason:'Synthetic authorized workday'};
   const workday=await call(admin,'POST','/v1/admin/commercial-workdays',window);
   check(workday.statusCode===200,`workday created: ${workday.body}`);
   check((await call(admin,'GET',`/v1/admin/commercial-workdays?agent_id=${agent}&local_date=2026-12-02`)).json().items.length===1,'workday readable');
   const addPosition=async(minute)=>{
     const event=randomUUID();
+    if(compactFixture && minute>0) {
+      await pool.query(`INSERT INTO gps_compact_commercial_evidence(device_id,event_id,session_id,assignment_version,
+        captured_at,received_at,capture_anchor_id,boot_id,anchor_elapsed_realtime_ms,
+        elapsed_realtime_ms,latitude,longitude,accuracy_m,payload_digest,quality_state,
+        tenant_id,mdm_binding_id,installation_id,time_evidence)
+        VALUES($1,$2,$3,1,$4,$5,$6,$7,0,$8,15.2,-90.1,5,$9,'DEVICE_REPORTED',$10,$11,$12,'SERVER_ANCHORED_V1')`,
+        [device,event,session,at(minute),new Date('2026-12-04T11:00:00Z'),anchor,boot,
+          minute*60000,randomBytes(32),tenant,binding,installation]);
+      return event;
+    }
     await pool.query(`INSERT INTO position_event(device_id,event_id,session_id,assignment_version,captured_at,received_at,capture_anchor_id,boot_id,anchor_elapsed_realtime_ms,elapsed_realtime_ms,geom,accuracy_m,payload_digest,quality_state,tenant_id,mdm_binding_id,installation_id)
       VALUES($1,$2,$3,1,$4,$5,$6,$7,0,$8,ST_SetSRID(ST_MakePoint(-90.1,15.2),4326)::geography,5,$9,'DEVICE_REPORTED',$10,$11,$12)`,
       [device,event,session,at(minute),new Date('2026-12-04T11:00:00Z'),anchor,boot,minute*60000,randomBytes(32),tenant,binding,installation]);
@@ -132,6 +144,16 @@ try {
       [tenant,assignment,stops[index],client,siteId,index+1,code,name,latitude]);
   for(let minute=40;minute<=50;minute++) {
     const event=randomUUID();
+    if(compactFixture && minute>40) {
+      await pool.query(`INSERT INTO gps_compact_commercial_evidence(device_id,event_id,session_id,assignment_version,
+        captured_at,received_at,capture_anchor_id,boot_id,anchor_elapsed_realtime_ms,
+        elapsed_realtime_ms,latitude,longitude,accuracy_m,payload_digest,quality_state,
+        tenant_id,mdm_binding_id,installation_id,time_evidence)
+        VALUES($1,$2,$3,1,$4,$5,$6,$7,0,$8,15.204,-90.1,5,$9,'DEVICE_REPORTED',$10,$11,$12,'SERVER_ANCHORED_V1')`,
+        [device,event,session,at(minute),new Date('2026-12-04T11:00:00Z'),anchor,boot,
+          minute*60000,randomBytes(32),tenant,binding,installation]);
+      continue;
+    }
     await pool.query(`INSERT INTO position_event(device_id,event_id,session_id,assignment_version,captured_at,received_at,capture_anchor_id,boot_id,anchor_elapsed_realtime_ms,elapsed_realtime_ms,geom,accuracy_m,payload_digest,quality_state,tenant_id,mdm_binding_id,installation_id)
       VALUES($1,$2,$3,1,$4,$5,$6,$7,0,$8,ST_SetSRID(ST_MakePoint(-90.1,15.204),4326)::geography,5,$9,'DEVICE_REPORTED',$10,$11,$12)`,
       [device,event,session,at(minute),new Date('2026-12-04T11:00:00Z'),anchor,boot,minute*60000,randomBytes(32),tenant,binding,installation]);
@@ -178,5 +200,5 @@ try {
     tstzrange(starts_at,ends_at,'[)') @> '2026-12-05T01:00:00Z'::timestamptz AS at_end
     FROM commercial_workday_window WHERE id=$1`,[overnight.json().id])).rows[0];
   check(exact.at_start===true && exact.at_end===false,'start inclusive and end exclusive');
-  console.log(`SPEC-06 R2 extra visit integration: ${checks} checks passed (synthetic PostGIS)`);
+  console.log(`SPEC-06 R2 extra visit integration: ${checks} checks passed (synthetic PostGIS, ${compactFixture?'compact':'legacy'})`);
 } finally {if(app) await app.close();await pool.end();}

@@ -1,5 +1,9 @@
 # Alcance funcional y técnico
 
+## Adenda W4-R1 — captura y evidencia
+
+En laboratorio Corporate debug con autorización MDM firmada, la primera observación GPS válida crea trayectoria; las siguientes crean trayectoria solo si el desplazamiento desde la referencia persistida es estrictamente >50 m. Toda observación estacionaria o de movimiento incierto se conserva como evidencia comercial compacta con ID, tiempo, coordenadas, precisión, sesión y ancla originales. Un Alive puede informar observación y cola sin convertirse en trayectoria. El backend conserva evidencia fuera de `position_event` y SPEC-06 evalúa ambas fuentes con la regla existente de 600 s y radios 60/100 m. Personal, datos legacy, retención, cuota y pendientes conservan sus garantías. La activación actual está limitada a `BuildConfig.DEBUG`; la liberación requiere equivalencia PostGIS de la ingesta nueva, ahorro medido y gates W2.
+
 ## Adenda W3 — autorización de laboratorio y estado
 
 W3 está autorizado expresamente pese a W2 `PARTIAL_LAB`. Su alcance actual es el filtro de trayectoria >50 m y su evidencia comercial; sync 600 s y Alive Signal quedan para W4. La implementación incremental ha introducido distancia Haversine, clasificación de movimiento y referencia en metadatos AES-GCM independiente de ACK, sin descartar todavía `LOCATION`. El gate de salida es equivalencia de 600 s/geozonas en servidor con un contrato compacto versionado; mientras permanezca abierto no se activa reducción de posiciones y `SPEC07_W3_STATUS=PARTIAL_LAB`.

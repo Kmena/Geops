@@ -470,7 +470,7 @@ export class ComplianceDashboardService {
              LEFT JOIN LATERAL (
                SELECT ST_Y(pe.geom::geometry) AS latitude,ST_X(pe.geom::geometry) AS longitude,
                  pe.accuracy_m,pe.captured_at,pe.received_at
-               FROM position_event pe JOIN agent_device_link l ON l.tenant_id=pe.tenant_id
+               FROM gps_visit_observation pe JOIN agent_device_link l ON l.tenant_id=pe.tenant_id
                  AND l.device_id=pe.device_id AND l.agent_id=selected.agent_id AND l.state<>'REVOKED'
                  AND pe.captured_at>=l.valid_from
                  AND pe.captured_at<coalesce(l.valid_to,'infinity'::timestamptz)

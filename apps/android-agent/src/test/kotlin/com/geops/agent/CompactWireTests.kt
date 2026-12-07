@@ -94,6 +94,28 @@ fun main() {
     now = recovered.read().pending.maxOf { it.retryAfterMs } + 1
     check(sync.once(RecordKind.LOCATION) == SyncOutcome.ACKED && calls == 4)
     check(EncryptedFileAgentStore(path, key).read().pending.isEmpty())
+    val evidenceId = UUID.randomUUID().toString()
+    val evidence = location.put("event_id", evidenceId).put("captured_at", utc(startedAt + 120_000))
+    val evidenceStore = MemoryAgentStore()
+    evidenceStore.appendEvidence(PendingRecord(evidenceId, RecordKind.EVIDENCE,
+        CompactEvidence.encode(evidence), startedAt + 120_000, wireVersion = 4))
+    val evidenceTransport = object : BatchTransport {
+        override fun post(kind: RecordKind, body: String): HttpResult = error("legacy_route")
+        override fun supportsCompact() = true
+        override fun postCompact(body: String): HttpResult {
+            val batch = JSONObject(body)
+            val entry = batch.getJSONArray("entries").getJSONArray(0)
+            check(entry.getInt(0) == 2)
+            check(entry.getJSONArray(1).getString(0) == evidenceId)
+            return HttpResult(200, JSONObject().put("batch_id", batch.getString("batch_id"))
+                .put("persisted_at", utc(now)).put("accepted_event_ids", JSONArray().put(evidenceId))
+                .put("duplicate_event_ids", JSONArray()).put("session_mappings", JSONArray())
+                .toString(), null)
+        }
+    }
+    check(BatchSync(identity, evidenceStore, clock, evidenceTransport)
+        .once(RecordKind.LOCATION) == SyncOutcome.ACKED)
+    check(evidenceStore.pendingCount() == 0)
     println("compact_wire=PASS v3_bytes=${v3.toString().toByteArray().size} v4_bytes=${firstBody.toByteArray().size}")
     Files.deleteIfExists(path)
     Files.deleteIfExists(root)

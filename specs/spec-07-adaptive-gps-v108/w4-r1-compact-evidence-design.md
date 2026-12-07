@@ -1,0 +1,3 @@
+# W4-R1 — Diseño de evidencia compacta
+
+Cada fix autorizado obtiene un ID. Primera observación y desplazamiento estrictamente >50 m producen `LOCATION` y adelantan la referencia durable; las restantes producen `EVIDENCE` sin adelantarla. El array local conserva sin redondeo ID, sesión cliente, asignación, timestamp, latitud, longitud, precisión, boot, tiempos monotónicos y ancla. En wire v4, el tag 2 comparte sesión/asignación del lote y transmite la misma tupla de nueve valores que tag 0. No se genera trayectoria por 600 s ni por Alive. SPEC-06 recibe todas las observaciones mediante `gps_visit_observation`; los cruces <50 m siguen visibles. Las posiciones v2/v3, Personal y legacy nunca se convierten.

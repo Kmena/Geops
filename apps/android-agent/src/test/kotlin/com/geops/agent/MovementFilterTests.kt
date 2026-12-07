@@ -45,6 +45,30 @@ fun main() {
     check(reopened.pendingCount() == 0)
     check(reopened.readMetadata().movementReference?.eventId == id)
     check(reopened.readMetadata().lastValidObservationAtMs == 0L)
+    val evidenceId = UUID.randomUUID().toString()
+    val evidencePoint = JSONObject().put("event_id", evidenceId)
+        .put("client_session_id", UUID.randomUUID().toString())
+        .put("assignment_version", 7).put("captured_at", "2026-12-07T12:01:00Z")
+        .put("latitude", 14.61000012).put("longitude", -90.52000034)
+        .put("accuracy_m", 8.5).put("boot_id", UUID.randomUUID().toString())
+        .put("anchor_elapsed_realtime_ms", 1000).put("elapsed_realtime_ms", 62000)
+        .put("capture_anchor_id", UUID.randomUUID().toString())
+    val compactBytes = CompactEvidence.encode(evidencePoint)
+    check(compactBytes.toByteArray().size < evidencePoint.toString().toByteArray().size)
+    reopened.appendEvidence(PendingRecord(evidenceId, RecordKind.EVIDENCE, compactBytes,
+        60_000L, wireVersion = 4))
+    val recoveredEvidence = JournalAgentStore(path, key, minimumFreeBytes = 0)
+    check(recoveredEvidence.read().pending.single().id == evidenceId)
+    check(recoveredEvidence.readMetadata().movementReference?.eventId == id)
+    check(recoveredEvidence.readMetadata().lastValidObservationAtMs == 60_000L)
+    check(CompactEvidence.decode(recoveredEvidence.read().pending.single().payload)
+        .getDouble("longitude") == evidencePoint.getDouble("longitude"))
+    recoveredEvidence.compact()
+    check(JournalAgentStore(path, key, minimumFreeBytes = 0).read().pending.single().id == evidenceId)
+    recoveredEvidence.updateWithAck(setOf(evidenceId)) { state ->
+        state.pending.removeIf { it.id == evidenceId }
+    }
+    check(JournalAgentStore(path, key, minimumFreeBytes = 0).pendingCount() == 0)
     val constrained = JournalAgentStore(root.resolve("full-state.bin"), key,
         capacityRecords = 10_000, minimumFreeBytes = 0)
     constrained.appendLocation(record, reference.copy(eventId = id))

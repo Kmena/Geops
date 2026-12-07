@@ -12,6 +12,8 @@ const url = process.env.DATABASE_URL;
 if (!url || !/^geops_verify_[0-9]+(?:_restore)?$/.test(new URL(url).pathname.slice(1)) ||
     process.env.GEOPS_DATA_MODE !== 'synthetic') throw new Error('Disposable DB required');
 const pool = new pg.Pool({ connectionString: url, max: 12 });
+const deviceCount = Number(process.env.GEOPS_SYNTHETIC_DEVICES ?? '25');
+if (![25, 50, 100].includes(deviceCount)) throw new Error('Synthetic device count must be 25, 50 or 100');
 assert.match((await pool.query('SELECT current_database() AS name')).rows[0].name, /^geops_verify_[0-9]+(?:_restore)?$/);
 await pool.query('TRUNCATE admin_user, geops_device, audit_event CASCADE');
 let checks = 0;
@@ -24,9 +26,9 @@ try {
   await pool.query("INSERT INTO gps_policy(id,name,state,draft_config,created_by,current_revision) VALUES($1,'Synthetic 25-device load','ACTIVE','{}',$2,1)", [policyId,adminId]);
   await pool.query(`INSERT INTO gps_policy_revision(policy_id,revision,days_iso,start_local,end_local,time_zone,
     capture_interval_s,sync_interval_s,heartbeat_missing_after_s,health_interval_s,valid_from,valid_until,created_by,reason)
-    VALUES($1,1,ARRAY[1,2,3,4,5,6,7]::smallint[],'08:00','17:00','America/Guatemala',60,300,900,300,$2,$3,$4,'Synthetic load approval')`,
+    VALUES($1,1,ARRAY[1,2,3,4,5,6,7]::smallint[],'08:00','17:00','America/Guatemala',60,600,900,300,$2,$3,$4,'Synthetic load approval')`,
   [policyId,new Date(now-86_400_000),new Date(now+20*86_400_000),adminId]);
-  for (let index=0; index<25; index++) {
+  for (let index=0; index<deviceCount; index++) {
     const deviceId = randomUUID(), assignmentId=randomUUID();
     await pool.query("INSERT INTO geops_device(id,status,display_label) VALUES($1,'ACTIVE',$2)", [deviceId,`Synthetic OEM ${index%4}`]);
     await pool.query(`INSERT INTO gps_policy_assignment(id,policy_id,revision,scope_type,device_id,valid_from,valid_until)
@@ -47,13 +49,13 @@ try {
   const [first, second] = await Promise.all([scheduler.tick(),scheduler.tick()]);
   const elapsed = performance.now()-start;
   const coverage = await pool.query('SELECT count(DISTINCT device_id)::int AS n,count(*)::int AS windows FROM gps_scheduled_session');
-  check(coverage.rows[0].n === 25 && coverage.rows[0].windows >= 125,
-    'all 25 synthetic devices receive IANA UTC windows');
+  check(coverage.rows[0].n === deviceCount && coverage.rows[0].windows >= deviceCount * 5,
+    'all synthetic devices receive IANA UTC windows');
   check(first.windows_created + second.windows_created === coverage.rows[0].windows,
     'concurrent ticks materialize each window once');
-  check(elapsed < 30_000, '25-device synthetic scheduler completes under 30 seconds locally');
+  check(elapsed < 120_000, 'synthetic scheduler completes under 120 seconds locally');
   const repeat = await scheduler.tick();
   check(repeat.windows_created === 0 && repeat.versions_advanced === 0,
     'next tick is idempotent without transition');
-  console.log(`gps-scheduler-load PASS: ${checks} assertions, 25 devices, ${coverage.rows[0].windows} windows, ${Math.round(elapsed)} ms`);
+  console.log(`gps-scheduler-load PASS: ${checks} assertions, ${deviceCount} devices, ${coverage.rows[0].windows} windows, ${Math.round(elapsed)} ms`);
 } finally { await pool.end(); }

@@ -266,7 +266,7 @@ export class VisitEvaluationService {
       p.capture_anchor_id,p.boot_id,p.captured_at,p.received_at,p.payload_digest,p.accuracy_m,p.quality_state,
       ST_Distance(p.geom,ST_SetSRID(ST_MakePoint($3,$4),4326)::geography) AS distance_m,
       ST_Distance(p.geom,LAG(p.geom) OVER(PARTITION BY p.device_id ORDER BY p.captured_at,p.event_id)) AS move_distance_m
-      FROM position_event p JOIN ${operational ? 'agent_device_link' : 'visit_lab_agent_device_link'} l
+      FROM gps_visit_observation p JOIN ${operational ? 'agent_device_link' : 'visit_lab_agent_device_link'} l
         ON l.tenant_id=p.tenant_id AND l.device_id=p.device_id AND l.agent_id=$2
         ${operational ? "AND l.state<>'REVOKED'" : ''}
         AND p.captured_at>=l.valid_from
@@ -579,7 +579,7 @@ export class VisitEvaluationService {
           AND l.valid_from<a.ends_at
           AND coalesce(l.valid_to,'infinity'::timestamptz)>a.starts_at
           ${Number(selected.algorithm_revision) === 1 ? '' : "AND l.state<>'REVOKED'"}
-        JOIN position_event p ON p.tenant_id=a.tenant_id AND p.device_id=l.device_id
+        JOIN gps_visit_observation p ON p.tenant_id=a.tenant_id AND p.device_id=l.device_id
           AND p.captured_at>=greatest(a.starts_at,l.valid_from)
           AND p.captured_at<least(a.ends_at,coalesce(l.valid_to,'infinity'::timestamptz))
         WHERE a.tenant_id=$1 AND a.id=$2`,
@@ -658,7 +658,7 @@ export class VisitEvaluationService {
         FROM route_assignment a JOIN visit_lab_agent_device_link l
           ON l.tenant_id=a.tenant_id AND l.agent_id=a.agent_id
           AND l.valid_from<a.ends_at AND l.valid_to>a.starts_at
-        LEFT JOIN position_event p ON p.tenant_id=a.tenant_id AND p.device_id=l.device_id
+        LEFT JOIN gps_visit_observation p ON p.tenant_id=a.tenant_id AND p.device_id=l.device_id
           AND p.captured_at>=greatest(a.starts_at,l.valid_from)
           AND p.captured_at<least(a.ends_at,l.valid_to)
         LEFT JOIN visit_evaluation_job j ON j.tenant_id=a.tenant_id AND j.assignment_id=a.id
@@ -731,7 +731,7 @@ export class VisitEvaluationService {
           ON l.tenant_id=a.tenant_id AND l.agent_id=a.agent_id AND l.state<>'REVOKED'
           AND l.valid_from<a.ends_at
           AND coalesce(l.valid_to,'infinity'::timestamptz)>a.starts_at
-        LEFT JOIN position_event p ON p.tenant_id=a.tenant_id AND p.device_id=l.device_id
+        LEFT JOIN gps_visit_observation p ON p.tenant_id=a.tenant_id AND p.device_id=l.device_id
           AND p.captured_at>=greatest(a.starts_at,l.valid_from)
           AND p.captured_at<least(a.ends_at,coalesce(l.valid_to,'infinity'::timestamptz))
         LEFT JOIN visit_evaluation_job j ON j.tenant_id=a.tenant_id AND j.assignment_id=a.id
@@ -1011,8 +1011,8 @@ export class VisitEvaluationService {
         (a.event_id IS NOT NULL) AS event_a_available,
         (b.event_id IS NOT NULL) AS event_b_available
         FROM visit_evaluation_interval i
-        LEFT JOIN position_event a ON a.device_id=i.device_id AND a.event_id=i.event_id_a AND a.tenant_id=$2
-        LEFT JOIN position_event b ON b.device_id=i.device_id AND b.event_id=i.event_id_b AND b.tenant_id=$2
+        LEFT JOIN gps_visit_observation a ON a.device_id=i.device_id AND a.event_id=i.event_id_a AND a.tenant_id=$2
+        LEFT JOIN gps_visit_observation b ON b.device_id=i.device_id AND b.event_id=i.event_id_b AND b.tenant_id=$2
         WHERE i.evaluation_id=$1 ORDER BY i.interval_no LIMIT 5000`,
         [evaluation, tenant],
       );
@@ -1090,7 +1090,7 @@ export class VisitEvaluationService {
          ST_Y(p.geom::geometry) AS latitude,ST_X(p.geom::geometry) AS longitude,
          p.accuracy_m,p.quality_state,
          ST_Distance(p.geom,ST_SetSRID(ST_MakePoint($3,$4),4326)::geography) AS distance_m
-         FROM position_event p JOIN agent_device_link l
+         FROM gps_visit_observation p JOIN agent_device_link l
            ON l.tenant_id=p.tenant_id AND l.device_id=p.device_id
            AND l.agent_id=$2 AND l.state<>'REVOKED'
            AND p.captured_at>=l.valid_from

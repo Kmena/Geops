@@ -610,7 +610,7 @@ export class AgentDeviceLinkService {
                 (SELECT max(received_at) FROM (
                   SELECT max(received_at) AS received_at FROM gps_device_health_event WHERE device_id=d.id AND tenant_id=$1
                   UNION ALL SELECT max(received_at) FROM gps_session_event WHERE device_id=d.id AND tenant_id=$1
-                  UNION ALL SELECT max(received_at) FROM position_event WHERE device_id=d.id AND tenant_id=$1
+                  UNION ALL SELECT max(received_at) FROM gps_visit_observation WHERE device_id=d.id AND tenant_id=$1
                 ) communication) AS last_communication_at
          FROM agent_operational_identity i
          JOIN geops_device d ON d.id=i.device_id

@@ -266,9 +266,19 @@ export function parseGpsV3Batch(body: unknown, bytes: number): GpsBatchV3 {
 
 /** Compact v4 shares identity/assignment while retaining every original fix value.
  * It expands to the verified v3 ingestion path before authorization and storage.
- * Entry tags: 1 = session object, 0 = position tuple.
+ * Entry tags: 1 = session object, 0 = trajectory tuple, 2 = compact commercial observation.
  */
 export function parseGpsV4Batch(body: unknown, bytes: number): GpsBatchV3 {
+  return parseGpsV4Envelope(body, bytes).batch;
+}
+
+export function parseGpsV4Envelope(
+  body: unknown,
+  bytes: number,
+): {
+  batch: GpsBatchV3;
+  evidenceIds: string[];
+} {
   if (bytes > 256 * 1024) throw new ApiError(413, 'batch_too_large', 'Request too large', true);
   const b = object(body, [
     'schema_version',
@@ -291,6 +301,7 @@ export function parseGpsV4Batch(body: unknown, bytes: number): GpsBatchV3 {
     b.entries.length > 100
   )
     throw new GpsValidationError();
+  const evidenceIds: string[] = [];
   const events = b.entries.map((raw): GpsMixedEvent => {
     if (!Array.isArray(raw) || raw.length !== 2) throw new GpsValidationError();
     if (raw[0] === 1) {
@@ -314,7 +325,7 @@ export function parseGpsV4Batch(body: unknown, bytes: number): GpsBatchV3 {
         }),
       };
     }
-    if (raw[0] === 0 && Array.isArray(raw[1]) && raw[1].length === 9) {
+    if ((raw[0] === 0 || raw[0] === 2) && Array.isArray(raw[1]) && raw[1].length === 9) {
       const [
         event_id,
         captured_at,
@@ -326,21 +337,23 @@ export function parseGpsV4Batch(body: unknown, bytes: number): GpsBatchV3 {
         elapsed_realtime_ms,
         capture_anchor_id,
       ] = raw[1];
+      const parsed = position({
+        event_id,
+        client_session_id: b.client_session_id,
+        assignment_version: b.assignment_version,
+        captured_at,
+        latitude,
+        longitude,
+        accuracy_m,
+        boot_id,
+        anchor_elapsed_realtime_ms,
+        elapsed_realtime_ms,
+        capture_anchor_id,
+      });
+      if (raw[0] === 2) evidenceIds.push(parsed.event_id);
       return {
         kind: 'POSITION',
-        payload: position({
-          event_id,
-          client_session_id: b.client_session_id,
-          assignment_version: b.assignment_version,
-          captured_at,
-          latitude,
-          longitude,
-          accuracy_m,
-          boot_id,
-          anchor_elapsed_realtime_ms,
-          elapsed_realtime_ms,
-          capture_anchor_id,
-        }),
+        payload: parsed,
       };
     }
     throw new GpsValidationError();
@@ -353,7 +366,8 @@ export function parseGpsV4Batch(body: unknown, bytes: number): GpsBatchV3 {
     client_session_id: b.client_session_id,
     events,
   };
-  return parseGpsV3Batch(expanded, Buffer.byteLength(JSON.stringify(expanded)));
+  const batch = parseGpsV3Batch(expanded, Buffer.byteLength(JSON.stringify(expanded)));
+  return { batch, evidenceIds };
 }
 
 function parseMixedBatch(body: unknown, bytes: number, version: 2 | 3): GpsBatchV2 | GpsBatchV3 {

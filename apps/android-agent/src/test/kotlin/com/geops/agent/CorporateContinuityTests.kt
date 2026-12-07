@@ -91,6 +91,45 @@ fun main() {
     val authorized = signed(body())
     check(verifier.verify(authorized))
     engine.acceptFetched(authorized, clock.read(), clock.read())
+    fun captureFixture(corporate: Boolean): List<PendingRecord> {
+        val fixtureClock = TestClock()
+        val fixtureStore = MemoryAgentStore()
+        val fixtureEngine = PolicyEngine(Identity(DEVICE, INSTALLATION), fixtureClock,
+            fixtureStore, if (corporate) verifier else null,
+            if (corporate) TestFloor() else null) { "test" }
+        val policy = if (corporate) authorized else ConfigParser.parse(body(corporate = false)
+            .toString(), Identity(DEVICE, INSTALLATION))
+        fixtureEngine.acceptFetched(policy, fixtureClock.read(), fixtureClock.read())
+        val runtime = object : TrackingRuntime {
+            var running = false
+            override fun startVisibleAndRegister(intervalSeconds: Int): Boolean {
+                running = true; return true
+            }
+            override fun stopAndUnregister() { running = false }
+            override fun isRegistered() = running
+        }
+        val health = object : HealthProbe {
+            override fun observe() = HealthObservation(80, false, false, false, true, true)
+        }
+        val controller = TrackingController(Identity(DEVICE, INSTALLATION), fixtureClock,
+            fixtureEngine, fixtureStore, runtime, health, adaptiveCaptureLab = true)
+        controller.tick()
+        for (east in listOf(0.0, 40.0, 55.0)) {
+            if (east > 0) fixtureClock.advance(60_000L)
+            val fix = LocationFix(0.0, Math.toDegrees(east / 6_371_008.8), 5.0,
+                fixtureClock.read())
+            check(controller.onLocationDecision(fix) == DiagnosticReason.NONE)
+        }
+        return fixtureStore.read().pending.filter {
+            it.kind == RecordKind.LOCATION || it.kind == RecordKind.EVIDENCE
+        }
+    }
+    val adaptive = captureFixture(true)
+    check(adaptive.map { it.kind } == listOf(RecordKind.LOCATION,
+        RecordKind.EVIDENCE, RecordKind.LOCATION))
+    check(CompactEvidence.decode(adaptive[1].payload).getString("event_id") == adaptive[1].id)
+    check(captureFixture(false).all { it.kind == RecordKind.LOCATION })
+    println("PASS W4-R1 Corporate debug capture filter and Personal isolation")
     for (target in listOf(12 * HOUR, 48 * HOUR, 7 * DAY, 30 * DAY, 35 * DAY)) {
         clock.advance(target - (clock.now - epoch))
         check(engine.assess().window != null && engine.autonomousEligible())

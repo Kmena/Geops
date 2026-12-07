@@ -1,5 +1,9 @@
 # Contratos y compatibilidad
 
+## Contrato W4-R1 implementado en laboratorio
+
+Wire v4 mantiene los tags `1` sesión y `0` trayectoria y agrega `2` observación comercial compacta. Tag 2 usa la misma tupla exacta de nueve campos de tag 0: `event_id`, `captured_at`, `latitude`, `longitude`, `accuracy_m`, `boot_id`, `anchor_elapsed_realtime_ms`, `elapsed_realtime_ms`, `capture_anchor_id`. Cabecera: dispositivo, instalación, sesión cliente y versión de asignación. El tipo local `EVIDENCE` almacena esos datos más sesión y versión como array de once campos, sin redondeo. El servidor exige ancla de política Corporate MDM continua, tenant e instalación correspondientes, sesión válida y controles offline v3; ACK por cada ID tras commit. El FK `capture_anchor_id` vincula la evidencia a política y revisión firmada sin copiarlas ni reescribirlas. `gps_visit_observation` expone exactamente las mismas columnas comerciales de `position_event`; el tipo de origen no cambia la regla SPEC-06. El diagnóstico `ALIVE` schema 1 agrega opcionalmente `gps.pending_commercial_evidence`, validado 0..100.000; no acredita permanencia por sí mismo. Los tags 0/1, v2/v3 y Personal siguen compatibles.
+
 ## Propuesta W3 de evidencia compacta (sin wire operativo)
 
 El snapshot diagnóstico existente (schema 1) admite opcionalmente `gps.last_valid_observation_at` en UTC. Android lo envía desde la última observación persistida; API lo valida y `GPS_CAPTURE_STALE` prefiere esa hora, conservando fallback a `last_capture_at` para APK anteriores. No contiene coordenadas ni acredita visita. La cola de posiciones y su wire v3 permanecen sin cambios.

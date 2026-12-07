@@ -316,6 +316,7 @@ internal object LocalDiagnostics {
                 .put("valid_observations_recent", nullable(runtime?.validObservationsRecent))
                 .put("last_ack_at", epoch(runtime?.lastAckAtMs))
                 .put("pending_positions", nullable(runtime?.pendingLocations))
+                .put("pending_commercial_evidence", nullable(runtime?.pendingEvidence))
                 .put("upload_auth_blocked", nullable(runtime?.uploadAuthBlocked))
                 .put("capture_interval_s", nullable(runtime?.captureIntervalS))
                 .put("sync_interval_s", nullable(runtime?.syncIntervalS))

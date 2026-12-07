@@ -99,7 +99,7 @@ test('historical technical preview computes dwell without writing visit evaluati
         };
       if (sql.includes('SELECT 1 FROM agent_device_link'))
         return { rows: [{ one: 1 }], rowCount: 1 };
-      if (sql.includes('FROM position_event p JOIN agent_device_link'))
+      if (sql.includes('FROM gps_visit_observation p JOIN agent_device_link'))
         return {
           rows: [
             sample('99999999-9999-4999-8999-999999999999', '2026-10-29T00:10:00Z', null),

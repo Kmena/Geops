@@ -12,7 +12,7 @@ import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class RecordKind { SESSION, LOCATION, HEALTH }
+enum class RecordKind { SESSION, LOCATION, HEALTH, EVIDENCE }
 data class PendingRecord(
     val id: String, val kind: RecordKind, val payload: String, val createdAtMs: Long,
     var attempts: Int = 0, var retryAfterMs: Long = 0, var quarantined: Boolean = false,
@@ -86,6 +86,13 @@ interface AgentStore {
         it.lastValidObservationAtMs = record.createdAtMs
         if (reference != null) it.movementReference = reference
         it.locationsCaptured++
+    }
+    /** One durable observation, independent of transmission and trajectory ACKs. */
+    fun appendEvidence(record: PendingRecord) = update {
+        require(record.kind == RecordKind.EVIDENCE && record.wireVersion == 4) { "evidence_kind" }
+        it.pending.add(record)
+        it.lastLocationDueMs = record.createdAtMs
+        it.lastValidObservationAtMs = record.createdAtMs
     }
 }
 

@@ -1,5 +1,17 @@
 # Matriz de trazabilidad SPEC-07
 
+## W4-R1 — trazabilidad de laboratorio
+
+| Requisito | Implementación | Evidencia / límite |
+|---|---|---|
+| Trayectoria >50 m y primera referencia | `TrackingController`, `MovementFilter`, build Corporate debug | Fixture Corporate/Personal JVM; liberación bloqueada |
+| Evidencia durable y ACK | `CompactEvidence`, diario AES-GCM, `BatchSync` tag 2 | Reapertura, compactación y ACK JVM; migración de APK física pendiente |
+| Autorización/tenant | PoP v4, ancla Corporate MDM, trigger de tenant | Integración Corporate firmada tag 2 PASS; ruta PoP v4 y rechazo no Corporate en GPS mixto |
+| SPEC-06 600 s y cruces <50 m | `gps_visit_observation`, evaluador sin regla nueva | Fixtures puros 60/100 m; SPEC-06 R2 27/27 legacy y 27/27 compacto en PostGIS |
+| Ahorro | Diario compacto, tabla sin GiST, wire v4 | Medición sintética; número de registros/escrituras no baja |
+| Alive | Diagnóstico tipado con pendiente comercial | Contrato unitario PASS; consolidación HTTP pendiente |
+| Capacidad | Scheduler 600 s sintético | 25/50/100 PASS scheduler; ingesta/carga extremo a extremo pendiente |
+
 ## Adenda W3 — evidencia y límites
 
 | Requisito | Evidencia actual | Gate abierto |

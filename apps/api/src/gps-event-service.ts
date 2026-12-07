@@ -491,8 +491,9 @@ export class GpsEventService {
     principal: DevicePrincipal,
     batch: GpsBatchV3,
     requestId: string,
+    evidenceIds: readonly string[] = [],
   ): Promise<GpsBatchAck | Pending> {
-    return this.ingestMixed(principal, batch, requestId);
+    return this.ingestMixed(principal, batch, requestId, evidenceIds);
   }
 
   /** V2/v3 commit local STARTED, canonical session, positions and receipt together. */
@@ -500,15 +501,28 @@ export class GpsEventService {
     principal: DevicePrincipal,
     batch: GpsBatchV2 | GpsBatchV3,
     requestId: string,
+    evidenceIds: readonly string[] = [],
   ): Promise<GpsBatchAck | Pending> {
     const offline = batch.schema_version === 3;
+    if (evidenceIds.length && !offline) throw new GpsValidationError([...evidenceIds]);
+    const evidence = new Set(evidenceIds);
+    if (
+      evidence.size !== evidenceIds.length ||
+      evidenceIds.some(
+        (id) =>
+          !batch.events.some((event) => event.kind === 'POSITION' && event.payload.event_id === id),
+      )
+    )
+      throw new GpsValidationError([...evidenceIds]);
     if (batch.device_id !== principal.deviceId)
       throw new ApiError(403, 'device_mismatch', 'Forbidden', true);
     const db = await this.pool.connect();
     try {
       await db.query('BEGIN');
       const scope = await this.scope(db, principal, batch.installation_id);
-      const fingerprint = digest(batch);
+      const fingerprint = evidence.size
+        ? digest({ batch, evidenceIds: [...evidence].sort() })
+        : digest(batch);
       const receipt = await db.query<Receipt>(
         'SELECT * FROM gps_mixed_batch_receipt WHERE device_id=$1 AND batch_id=$2 FOR UPDATE',
         [principal.deviceId, batch.batch_id],
@@ -604,6 +618,15 @@ export class GpsEventService {
         );
       }
       for (const event of positions) {
+        if (evidence.has(event.event_id)) {
+          const anchor = anchors.get(event.capture_anchor_id);
+          if (
+            !anchor?.corporate_continuity ||
+            anchor.health_mdm_binding_id !== scope.bindingId ||
+            anchor.health_tenant_id !== scope.tenantId
+          )
+            invalid(event.event_id);
+        }
         const isDuplicate = await this.positionEvent(
           db,
           principal.deviceId,
@@ -611,6 +634,8 @@ export class GpsEventService {
           event,
           anchors,
           offline,
+          undefined,
+          evidence.has(event.event_id),
         );
         (isDuplicate ? duplicate : accepted).push(event.event_id);
         await db.query(
@@ -1152,16 +1177,24 @@ export class GpsEventService {
     anchors: Map<string, Anchor>,
     offline = false,
     lockedSession?: Effective,
+    compact = false,
   ): Promise<boolean> {
     const hash = digest(event);
     const previous = await db.query<{ payload_digest: Buffer }>(
-      'SELECT payload_digest FROM position_event WHERE device_id=$1 AND event_id=$2',
+      `SELECT payload_digest FROM ${compact ? 'gps_compact_commercial_evidence' : 'position_event'}
+       WHERE device_id=$1 AND event_id=$2`,
       [deviceId, event.event_id],
     );
     if (previous.rows[0]) {
       if (!previous.rows[0].payload_digest.equals(hash)) conflict();
       return true;
     }
+    const other = await db.query(
+      `SELECT 1 FROM ${compact ? 'position_event' : 'gps_compact_commercial_evidence'}
+       WHERE device_id=$1 AND event_id=$2`,
+      [deviceId, event.event_id],
+    );
+    if (other.rowCount) conflict('event_kind_conflict');
     const effective =
       lockedSession ?? (await this.effective(db, deviceId, scope, event.client_session_id));
     if (!effective) invalid(event.event_id);
@@ -1211,6 +1244,35 @@ export class GpsEventService {
       [deviceId, effective.id, event.captured_at],
     );
     if (!['STARTED', 'RESUMED'].includes(last.rows[0]?.type ?? '')) invalid(event.event_id);
+    if (compact) {
+      await db.query(
+        `INSERT INTO gps_compact_commercial_evidence(device_id,event_id,session_id,assignment_version,
+         captured_at,capture_anchor_id,boot_id,anchor_elapsed_realtime_ms,elapsed_realtime_ms,
+         latitude,longitude,accuracy_m,payload_digest,quality_state,tenant_id,mdm_binding_id,
+         installation_id,time_evidence)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'DEVICE_REPORTED',$14,$15,$16,$17)`,
+        [
+          deviceId,
+          event.event_id,
+          effective.id,
+          event.assignment_version,
+          event.captured_at,
+          event.capture_anchor_id,
+          event.boot_id,
+          event.anchor_elapsed_realtime_ms,
+          event.elapsed_realtime_ms,
+          event.latitude,
+          event.longitude,
+          event.accuracy_m,
+          hash,
+          scope.tenantId,
+          scope.bindingId,
+          scope.installationId,
+          offline ? 'DEVICE_CLOCK_OFFLINE_V2' : 'SERVER_ANCHORED_V1',
+        ],
+      );
+      return false;
+    }
     await db.query(
       `INSERT INTO position_event(device_id,event_id,session_id,assignment_version,
        captured_at,capture_anchor_id,boot_id,anchor_elapsed_realtime_ms,elapsed_realtime_ms,
@@ -1754,6 +1816,11 @@ export class GpsEventService {
         'DELETE FROM position_event WHERE ctid IN (SELECT ctid FROM position_event WHERE captured_at<$1 LIMIT $2)',
         [cutoff, limit],
       );
+      const compact = await db.query(
+        `DELETE FROM gps_compact_commercial_evidence WHERE ctid IN
+           (SELECT ctid FROM gps_compact_commercial_evidence WHERE captured_at<$1 LIMIT $2)`,
+        [cutoff, limit],
+      );
       const pending = await db.query(
         `UPDATE gps_event_quarantine SET reason_code='dependency_expired',
            encrypted_payload_ref='expired',payload_ciphertext=decode('','hex')
@@ -1776,7 +1843,11 @@ export class GpsEventService {
         action: 'gps.events.purge',
         outcome: 'success',
         correlationId: randomUUID(),
-        metadata: { positions: positions.rowCount ?? 0, quarantined: pending.rowCount ?? 0 },
+        metadata: {
+          positions: positions.rowCount ?? 0,
+          compact_evidence: compact.rowCount ?? 0,
+          quarantined: pending.rowCount ?? 0,
+        },
       });
       await db.query('COMMIT');
       return { positions: positions.rowCount ?? 0, quarantined: pending.rowCount ?? 0 };

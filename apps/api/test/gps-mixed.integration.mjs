@@ -1044,6 +1044,19 @@ try {
       compactAck.json().accepted_event_ids[0] === compactPoint.event_id,
     'v4 accepts original offline position ID',
   );
+    const unauthorizedEvidenceId = randomUUID();
+    const unauthorizedEvidence = { ...compactBatch, batch_id: randomUUID(), entries: [
+      [2, [unauthorizedEvidenceId, ...compactBatch.entries[0][1].slice(1)]],
+    ] };
+    const evidenceRejection = await device('POST', v4Path, unauthorizedEvidence);
+    check(evidenceRejection.statusCode === 422 &&
+      evidenceRejection.json().invalid_event_ids.includes(unauthorizedEvidenceId),
+    'tag 2 cannot relabel a non-Corporate policy delivery');
+    check((await pool.query(
+      'SELECT 1 FROM gps_compact_commercial_evidence WHERE event_id=$1',
+      [unauthorizedEvidenceId])).rowCount === 0,
+    'rejected tag 2 has no commercial row');
+    await pool.query('DELETE FROM gps_event_request_quota WHERE device_id=$1', [deviceId]);
   const mixedV4 = {
     ...compactBatch,
     batch_id: randomUUID(),

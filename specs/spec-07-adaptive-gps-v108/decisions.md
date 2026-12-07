@@ -47,6 +47,10 @@ Estos valores no prueban que la política instalada ya los use. Se conserva la r
 
 ## Diseño provisional sujeto a validación
 
+## W4-R1 — decisión de laboratorio (7 diciembre 2026)
+
+Se activa el filtro >50 m solo en build Corporate debug con política Corporate MDM continua y firmada. Cada fix autorizado produce exactamente un ID durable: `LOCATION` si es la primera referencia o supera 50 m; `EVIDENCE` compacto en los demás casos. La referencia de trayectoria no avanza por tiempo, ACK ni evidencia compacta. Personal y pendientes legacy conservan su formato y conducta. El tag 2 aditivo de wire v4 transporta la observación exacta y el servidor la persiste en una tabla comercial separada, con validación Corporate y la misma autorización temporal, sesión e idempotencia. SPEC-06 consume una vista de trayectoria y evidencia; el mapa GPS conserva solo trayectoria. No se modifica la regla de 600 s ni las geozonas de 60/100 m. El Alive diagnóstico añade el conteo de evidencia pendiente. El envío en una única solicitud con el Alive diagnóstico y la reducción de escrituras físicas siguen abiertos; por ello el cierre W4-R1 no debe inferirse de la reducción de trayectoria.
+
 1. **Base W1:** la autorización del propietario permitió reconciliar SPEC-06 y GPS v16 mediante tres cherry-picks funcionales auditados. La regresión y muestra de rendimiento W1 cerraron `PASS_LAB` con límites documentados; no autoriza W2.
 2. **Permanencia:** primera implementación con fix original e identificación/clasificación aditiva, sin compactación destructiva; demostrar equivalencia antes de cualquier compresión.
 3. **Calidad/histéresis:** usar timestamp, reloj monotónico y precisión del fix; definir umbrales numéricos mediante Moto G06 y fixtures de campo. No acreditar saltos inciertos.

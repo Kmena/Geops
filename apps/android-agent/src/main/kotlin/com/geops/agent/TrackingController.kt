@@ -26,6 +26,7 @@ class TrackingController(
     private val store: AgentStore, private val runtime: TrackingRuntime, private val health: HealthProbe,
     private val diagnostics: DiagnosticRecorder = NoopDiagnostics,
     private val storagePause: StoragePauseJournal? = null,
+    private val adaptiveCaptureLab: Boolean = false,
     private val onPendingQueued: () -> Unit = {}
 ) {
     private var lastWindowObservation: Triple<Long?, Long?, DiagnosticReason>? = null
@@ -258,10 +259,15 @@ class TrackingController(
             .put("anchor_elapsed_realtime_ms", v2Time?.anchorElapsedMs ?: policy.anchorElapsedMs())
             .put("elapsed_realtime_ms", fix.reading.elapsedMs)
             .put("capture_anchor_id", v2Time?.anchorId ?: allowed.snapshot.anchorId)
+        val compact = adaptiveCaptureLab && allowed.snapshot.ownership == "CORPORATE_MANAGED" &&
+            allowed.snapshot.corporateContinuity && allowed.snapshot.policy.mdmContinuous &&
+            wireVersion(allowed.snapshot) == 4 &&
+            !movement.advanceReference
+        val kind = if (compact) RecordKind.EVIDENCE else RecordKind.LOCATION
         try {
-            // W3 shadow classification: every original fix remains a LOCATION until the
-            // commercial evidence contract can preserve sub-50 m geofence crossings.
-            store.appendLocation(PendingRecord(id, RecordKind.LOCATION, payload.toString(), captured,
+            if (compact) store.appendEvidence(PendingRecord(id, kind,
+                CompactEvidence.encode(payload), captured, wireVersion = 4))
+            else store.appendLocation(PendingRecord(id, kind, payload.toString(), captured,
                 wireVersion = wireVersion(allowed.snapshot)), newReference)
         } catch (failure: Exception) {
             if (failure.message == "queue_full" || failure.message == "queue_bytes_full" ||
@@ -269,7 +275,7 @@ class TrackingController(
                 failure is java.io.IOException) {
                 pauseForStorageFailure(failure)
                 diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.BUFFER_ALERT, receivedAt,
-                    DiagnosticReason.BUFFER_UNAVAILABLE, recordKind = RecordKind.LOCATION, count = 100))
+                    DiagnosticReason.BUFFER_UNAVAILABLE, recordKind = kind, count = 100))
                 return reject(DiagnosticReason.BUFFER_UNAVAILABLE)
             }
             reject(DiagnosticReason.BUFFER_UNAVAILABLE)
@@ -288,12 +294,12 @@ class TrackingController(
             diagnostics.recordSafely(base.copy(kind = DiagnosticKind.GPS_REFERENCE_RESET))
         diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.QUEUE_INSERTED, receivedAt,
             assignmentVersion = session.assignmentVersion, policyRevision = session.policyRevision,
-            recordKind = RecordKind.LOCATION, count = 1))
+            recordKind = kind, count = 1))
         val bufferAlert = store.captureStatus().bufferAlertLevel
         if (bufferAlert > priorBufferAlert)
             diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.BUFFER_ALERT, receivedAt,
-                recordKind = RecordKind.LOCATION, count = bufferAlert))
-        notifyPending(RecordKind.LOCATION)
+                recordKind = kind, count = bufferAlert))
+        notifyPending(kind)
         return DiagnosticReason.NONE
     }
 

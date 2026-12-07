@@ -1,0 +1,3 @@
+# W4-R1 — Integridad y ACK
+
+Los tags 0 y 2 conservan ID individual. `BatchSync` no quita un ID hasta recibir un ACK completo, coherente con batch y timestamp; 404/405 de wire v4 retiene todo y reintenta sin degradar. Un rechazo 422 pone en cuarentena solo IDs identificados; 401/403 bloquea la subida, no la autorización Corporate de captura. La prueba JVM comprobó escritura cifrada, reapertura, compactación y remoción tras ACK de una evidencia; la prueba de wire verificó el tag 2 y ACK. La integración PostGIS Corporate firmada confirmó replay idempotente del mismo lote tag 2 y un único registro compacto. La pérdida real de respuesta HTTP, reinicio Android y ACK concurrente con compactación permanecen pendientes.

@@ -1,0 +1,3 @@
+# W4-R1 — Persistencia durable
+
+`JournalAgentStore.appendEvidence` confirma registro, último instante válido y cuota en un frame AES-GCM sincronizado. La evidencia usa la misma segmentación, recuperación, compactación y validación de ACK del diario W2. El array compacto es un payload inmutable; la retransmisión mantiene ID y timestamp. La prueba JVM recuperó evidencia tras reapertura y compactación, confirmó que la referencia de trayectoria sobrevive, y solo quitó el registro tras ACK específico. La cuota continúa en 128 MiB, 100.000 registros y reserva física de 64 MiB. Cada fix estacionario aún consume un registro y una escritura sincronizada; reducción de esos dos indicadores pendiente.

@@ -79,6 +79,14 @@ test('Alive is a typed diagnostic snapshot and never a position', () => {
   assert.equal(alive.gps.last_capture_at, legacy.gps.last_capture_at);
   assert.equal(alive.gps.movement_state, 'STATIONARY');
   assert.equal(alive.gps.valid_observations_recent, 8);
+  const withEvidence = parse({ ...original, signal_kind: 'ALIVE', gps: {
+    ...original.gps, pending_commercial_evidence: 25,
+    last_ack_at: new Date(now.getTime() - 40 * 60_000).toISOString(),
+  } });
+  assert.equal(withEvidence.gps.pending_commercial_evidence, 25);
+  const evidenceCodes = evaluateDiagnostic(withEvidence, now, now).map((finding) => finding.code);
+  assert.ok(evidenceCodes.includes('SYNC_QUEUE_BACKLOG'));
+  assert.ok(evidenceCodes.includes('GPS_TRANSMISSION_STALE'));
   assert.throws(() => parse({ ...fixture(), signal_kind: 'POSITION' }), DiagnosticValidationError);
   assert.throws(
     () => parse({ ...fixture(), gps: { ...original.gps, last_trajectory_accuracy_m: -1 } }),

@@ -1,5 +1,9 @@
 # Protocolo físico de 48 horas — Motorola Moto G06
 
+## Adenda W4-R1 pendiente de campo
+
+En Moto G06 exclusivo de laboratorio, con APK debug Corporate y política MDM firmada, registrar durante 48 h IDs/tiempos de todos los fixes, trayectoria >50 m, evidencia compacta, ACK y bytes del diario. Incluir 10 min inmóvil, cruce <50 m de geozonas de 60 y 100 m, GPS apagado, proceso terminado, reinicio offline, Wi-Fi sin VALIDATED, revocación válida, almacenamiento lleno y recuperación. Comparar evaluación SPEC-06 de los mismos fixes en modo legacy y compacto y verificar 600 s nominales, jitter 60 s, energía, RSS y escrituras físicas. Repetir con Personal para confirmar aislamiento. No ejecutar sobre dispositivos ni datos operativos; el estado permanece `PENDING_FIELD`.
+
 ## Adenda W3-R1 + W4, pendiente de ejecución física
 
 En un Moto G06 exclusivo de laboratorio y autorizado, verificar radio mínimo 60 m sin alterar geozonas operativas, cruces <50 m, equivalencia de visitas con lotes compactos, 600 s solicitados frente a tiempos reales, Alive sin GPS, Wi-Fi con INTERNET y sin VALIDATED, reconexión con backlog, jitter entre 25/50/100 dispositivos y ACK/compactación/reboot. Registrar bytes HTTP, número de requests, heap/RSS, consumo y digest de pendientes. Mantener worker comercial operativo apagado. La simulación y los builds debug no certifican esta matriz.

@@ -93,7 +93,8 @@ internal data class LocalRuntimeEvidence(
     val lastTrajectoryAccuracyM: Double? = null,
     val movementState: String? = null,
     val oldestPendingAtMs: Long? = null,
-    val validObservationsRecent: Int? = null
+    val validObservationsRecent: Int? = null,
+    val pendingEvidence: Int = 0
 )
 
 internal object TransmissionContinuityRules {
@@ -269,7 +270,8 @@ object AgentRuntime {
                 } catch (_: RejectedExecutionException) { /* Service is stopping. */ }
             }
             controller = TrackingController(identity, clock, policy, store, runtime,
-                AndroidHealthProbe(context), diagnostics, storagePause) {
+                AndroidHealthProbe(context), diagnostics, storagePause,
+                adaptiveCaptureLab = BuildConfig.DEBUG && AppVariant.corporate) {
                 val queued = store.read()
                 if (!queued.uploadAuthBlocked) {
                     try { SyncJobs.enqueuePending(context,
@@ -931,7 +933,8 @@ object AgentRuntime {
                 ?.kind?.name?.removePrefix("GPS_"),
             state.pending.filter { !it.quarantined }.minOfOrNull { it.createdAtMs },
             events.count { it.kind == DiagnosticKind.CAPTURE_ACCEPTED &&
-                System.currentTimeMillis() - it.atMs in 0..600_000L }
+                System.currentTimeMillis() - it.atMs in 0..600_000L },
+            state.pending.count { it.kind == RecordKind.EVIDENCE && !it.quarantined }
         )
         }.getOrNull()
     }

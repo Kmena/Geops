@@ -1,5 +1,9 @@
 # Diseño de arquitectura (propuesto)
 
+## Adenda W4-R1 — flujo aditivo
+
+`TrackingController` decide `LOCATION`/`EVIDENCE` después de autorizar y evaluar Haversine. `CompactEvidence` guarda once valores originales en un array posicional; `JournalAgentStore.appendEvidence` confirma el registro y `lastValidObservationAtMs` en un único frame AES-GCM. El ACK solo quita IDs confirmados. `BatchSync` mezcla sesiones, trayectoria (tag 0) y evidencia (tag 2) bajo la cabecera v4, sin degradar ante 404/405. La API valida la prueba PoP y el lote, expande tag 2 a `PositionEvent` exacto, exige ancla Corporate MDM continua y confirma en `gps_compact_commercial_evidence`. La vista `gps_visit_observation` une ambas fuentes para SPEC-06, continuidad y diagnóstico. Las consultas de trayectoria del mapa permanecen en `position_event`. La vista construye `geography` desde latitud/longitud sin índice GiST para la evidencia compacta; su costo a escala requiere medir. El worker comercial solo puede ejecutarse en base sintética descartable.
+
 ## Adenda W3 — flujo implementado y gate
 
 `TrackingController` valida autorización, sesión, tiempo y coordenadas; `MovementFilter` calcula Haversine contra `AgentState.movementReference`. `JournalAgentStore.appendLocation` confirma en el mismo frame AES-GCM la posición, hora de última observación válida y, cuando corresponde, la nueva referencia. Un ACK/compactación elimina únicamente pendientes y conserva la referencia en metadata; reapertura reproduce el frame. La ruta de 60 s del proveedor, cola y sync 300 s no cambian. `ProviderRecoveryPolicy` conserva los umbrales v16 pero compara última observación válida para que callbacks inválidos no oculten una pérdida real. La clasificación sombra emite diagnósticos sin coordenadas.

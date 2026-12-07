@@ -9,7 +9,7 @@ import {
   parseGpsBatch,
   parseGpsV2Batch,
   parseGpsV3Batch,
-  parseGpsV4Batch,
+  parseGpsV4Envelope,
 } from './gps-event-contracts.js';
 import { GpsRateLimited, type GpsEventService } from './gps-event-service.js';
 
@@ -76,8 +76,8 @@ export function registerGpsEventRoutes(
     const principal = await sessions.verifyRequest(request, exactBody(request));
     try {
       await events.checkQuota(principal.deviceId, 'SESSION');
-      const batch = parseGpsV4Batch(request.body, exactBody(request).length);
-      const result = await events.ingestOffline(principal, batch, request.id);
+      const { batch, evidenceIds } = parseGpsV4Envelope(request.body, exactBody(request).length);
+      const result = await events.ingestOffline(principal, batch, request.id, evidenceIds);
       reply.code('pending_event_ids' in result ? 202 : 200);
       return result;
     } catch (error) {

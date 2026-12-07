@@ -14,6 +14,7 @@ import { GpsAdministrationService } from '../src/gps-administration.ts';
 import { GpsEventService } from '../src/gps-event-service.ts';
 import { GpsPolicyService } from '../src/gps-policy-service.ts';
 import { GpsContinuityMonitor } from '../src/gps-continuity-monitor.ts';
+import { parseGpsV4Envelope } from '../src/gps-event-contracts.ts';
 
 const url = process.env.DATABASE_URL;
 if (
@@ -24,7 +25,7 @@ if (
   throw new Error('Disposable synthetic DB required');
 const pool = new pg.Pool({ connectionString: url });
 try {
-  assert.equal((await applyMigrations(pool)).length, 45);
+  assert.equal((await applyMigrations(pool)).length, 46);
   const auth = new AdminAuthService(pool, {
     sessionKey: Buffer.alloc(32, 11),
     csrfKey: Buffer.alloc(32, 12),
@@ -497,6 +498,35 @@ try {
     2,
     'new corporate STARTED and original position IDs ACK after same-window restart',
   );
+  const commercialFix = pointEvent(secondClient, 123_000, 124_000);
+  const commercialWire = {
+    schema_version: 4, batch_id: randomUUID(), device_id: authorized.id,
+    installation_id: managedConfig.installation_id, client_session_id: secondClient,
+    assignment_version: managedConfig.assignment_version,
+    entries: [[2, [commercialFix.event_id, commercialFix.captured_at,
+      commercialFix.latitude, commercialFix.longitude, commercialFix.accuracy_m,
+      commercialFix.boot_id, commercialFix.anchor_elapsed_realtime_ms,
+      commercialFix.elapsed_realtime_ms, commercialFix.capture_anchor_id]]],
+  };
+  const parsedCommercial = parseGpsV4Envelope(commercialWire,
+    Buffer.byteLength(JSON.stringify(commercialWire)));
+  const commercialAck = await gpsEvents.ingestOffline(gpsPrincipal,
+    parsedCommercial.batch, randomUUID(), parsedCommercial.evidenceIds);
+  assert.deepEqual(commercialAck.accepted_event_ids, [commercialFix.event_id]);
+  const storedCommercial = (await pool.query(
+    `SELECT count(*)::int AS commercial,
+      (SELECT count(*)::int FROM position_event WHERE event_id=$1) AS trajectory,
+      (SELECT count(*)::int FROM gps_visit_observation WHERE event_id=$1) AS visit,
+      min(captured_at) AS captured_at
+     FROM gps_compact_commercial_evidence WHERE event_id=$1`,
+    [commercialFix.event_id])).rows[0];
+  assert.equal(storedCommercial.commercial, 1);
+  assert.equal(storedCommercial.trajectory, 0);
+  assert.equal(storedCommercial.visit, 1);
+  assert.equal(storedCommercial.captured_at.toISOString(), commercialFix.captured_at);
+  const commercialReplay = await gpsEvents.ingestOffline(gpsPrincipal,
+    parsedCommercial.batch, randomUUID(), parsedCommercial.evidenceIds);
+  assert.equal(commercialReplay.persisted_at, commercialAck.persisted_at);
   const states = await pool.query(
     `SELECT client_session_id,state,evidence_state FROM gps_effective_session
      WHERE device_id=$1 AND client_session_id=ANY($2::uuid[])`,

@@ -459,13 +459,13 @@ export class GpsContinuityMonitor {
   private async evidence(db: PoolClient, window: WindowRow, at: Date): Promise<EvidenceRow> {
     const result = await db.query<EvidenceRow>(
       `SELECT
-         (SELECT max(p.captured_at) FROM position_event p
+         (SELECT max(p.captured_at) FROM gps_visit_observation p
           JOIN gps_effective_session e ON e.id=p.session_id AND e.device_id=p.device_id
           WHERE e.scheduled_session_id=$1 AND p.tenant_id=$2
             AND p.mdm_binding_id IS NOT DISTINCT FROM $6 AND p.installation_id=$7
             AND p.captured_at >= $3 AND p.captured_at <= $4 AND p.received_at <= $4)
            AS last_position_captured_at,
-         (SELECT max(p.received_at) FROM position_event p
+         (SELECT max(p.received_at) FROM gps_visit_observation p
           JOIN gps_effective_session e ON e.id=p.session_id AND e.device_id=p.device_id
           WHERE e.scheduled_session_id=$1 AND p.tenant_id=$2
             AND p.mdm_binding_id IS NOT DISTINCT FROM $6 AND p.installation_id=$7

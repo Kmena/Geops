@@ -120,10 +120,11 @@ export function evaluateDiagnostic(
   )
     add('GPS_CAPTURE_STALE', 'POSSIBLE', 'GPS_V2_LOCAL');
   const ackAge = snapshot.gps.last_ack_at ? observed - Date.parse(snapshot.gps.last_ack_at) : null;
-  if ((snapshot.gps.pending_positions ?? 0) >= 20)
-    add('SYNC_QUEUE_BACKLOG', 'POSSIBLE', 'GPS_V2_LOCAL');
+  const pendingGps =
+    (snapshot.gps.pending_positions ?? 0) + (snapshot.gps.pending_commercial_evidence ?? 0);
+  if (pendingGps >= 20) add('SYNC_QUEUE_BACKLOG', 'POSSIBLE', 'GPS_V2_LOCAL');
   if (
-    (snapshot.gps.pending_positions ?? 0) > 0 &&
+    pendingGps > 0 &&
     snapshot.gps.sync_interval_s !== null &&
     (ackAge === null || ackAge > Math.max(300_000, snapshot.gps.sync_interval_s * 3_000))
   )

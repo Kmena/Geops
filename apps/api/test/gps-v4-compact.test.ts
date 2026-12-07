@@ -4,6 +4,7 @@ import {
   digest,
   parseGpsV3Batch,
   parseGpsV4Batch,
+  parseGpsV4Envelope,
   GpsValidationError,
 } from '../src/gps-event-contracts.js';
 
@@ -97,6 +98,15 @@ test('v4 expands exactly to v3 events and stable canonical digests', () => {
     );
   }
   assert.ok(Buffer.byteLength(JSON.stringify(v4)) < Buffer.byteLength(JSON.stringify(v3)));
+});
+
+test('v4 compact commercial evidence retains the exact observed fix and distinct tag', () => {
+  const compact = { ...v4, entries: [v4.entries[0], [2, v4.entries[1][1]]] };
+  const { batch, evidenceIds } = parseGpsV4Envelope(
+    compact, Buffer.byteLength(JSON.stringify(compact)));
+  assert.deepEqual(evidenceIds, [point.event_id]);
+  assert.deepEqual(batch.events[1], { kind: 'POSITION', payload: point });
+  assert.deepEqual(parse(compact), batch);
 });
 
 test('v4 rejects malformed, duplicated and manipulated observations', () => {
