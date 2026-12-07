@@ -31,7 +31,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export class DeviceDiagnosticsService {
   private readonly communication = `GREATEST(s.received_at,
     (SELECT max(h.received_at) FROM gps_device_health_event h WHERE h.device_id=s.device_id AND h.tenant_id=s.tenant_id),
-    (SELECT max(p.received_at) FROM position_event p WHERE p.device_id=s.device_id AND p.tenant_id=s.tenant_id),
+    (SELECT max(p.received_at) FROM gps_visit_observation p WHERE p.device_id=s.device_id AND p.tenant_id=s.tenant_id),
     (SELECT max(e.received_at) FROM gps_session_event e WHERE e.device_id=s.device_id AND e.tenant_id=s.tenant_id)) AS last_communication_at`;
   constructor(
     private readonly pool: Pool,
@@ -43,6 +43,11 @@ export class DeviceDiagnosticsService {
     const observed = Date.parse(snapshot.observed_at);
     if (observed > now.getTime() + 5 * 60_000 || observed < now.getTime() - 30 * 86_400_000)
       throw new ApiError(422, 'diagnostic_time_out_of_range', 'Invalid request', true);
+    if (
+      snapshot.storage_incident &&
+      Date.parse(snapshot.storage_incident.updated_at) > observed + 5 * 60_000
+    )
+      throw new ApiError(422, 'diagnostic_event_time_out_of_range', 'Invalid request', true);
     if (
       snapshot.lifecycle_events?.some((event) => {
         const at = Date.parse(event.occurred_at);

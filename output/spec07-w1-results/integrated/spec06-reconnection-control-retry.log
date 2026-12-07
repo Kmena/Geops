@@ -1,0 +1,4 @@
+client catalog integration: 76 checks passed
+SPEC-06 R2 extra visit integration: 27 checks passed (synthetic PostGIS)
+W6-R2 reconnection 25 synchronized worker=true started
+W6-R2 reconnection 25: 765/765, p95 10651.1 ms, errors=42, drain=true

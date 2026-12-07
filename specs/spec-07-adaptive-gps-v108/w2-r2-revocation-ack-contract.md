@@ -1,0 +1,7 @@
+# W2-R2 — Contrato de ACK de aplicación de revocación
+
+**Estado: diseño; implementación y prueba PostgreSQL pendientes.** Un GET firmado registra entrega, nunca prueba detención del listener. El cliente debe distinguir `issued_at` de la autoridad, `received_at` local, verificación de firma, persistencia del piso revocado, `capture_stopped_at` observado y `ack_sent_at`. El servidor debe guardar `ack_received_at` y asociarlo a la entrega firmada exacta, dispositivo, instalación, tenant y versión de autorización. El ACK debe ser idempotente por `(capture_anchor_id, installation_id, authorization_version)`; un reintento no cambia la primera hora de aplicación. Un ACK fuera de orden no puede rebajar el piso.
+
+Propuesta de wire: `POST /v3/device/config/revocation-acks` con bearer y PoP/TLS existentes, `capture_anchor_id`, `authorization_version`, `received_at`, `verified_at`, `persisted_at`, `capture_stopped_at`, `ack_id`. El backend comprueba que el ancla es una revocación Corporate firmada del mismo ámbito antes de confirmar. Una respuesta HTTP sin ACK persistido se reintenta sin alterar los timestamps; no se transmite una afirmación de parada hasta que el listener haya sido realmente retirado. La cola de posiciones queda intacta.
+
+Hasta implementar este contrato, el backend **no puede afirmar** que una revocación remota llegó o fue aplicada solo porque la emitió. Las posiciones capturadas mientras el teléfono estuvo desconectado conservan hora y evidencia originales para conciliación supervisada.

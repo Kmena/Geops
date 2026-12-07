@@ -13,7 +13,8 @@ export function registerDeviceBodyCapture(app: FastifyInstance): void {
     if (
       (request.url.startsWith('/v1/device/') ||
         request.url.startsWith('/v2/device/') ||
-        request.url.startsWith('/v3/device/')) &&
+        request.url.startsWith('/v3/device/') ||
+        request.url.startsWith('/v4/device/')) &&
       request.url.includes('?')
     ) {
       throw new ApiError(400, 'query_rejected', 'Invalid request', true);
@@ -24,6 +25,7 @@ export function registerDeviceBodyCapture(app: FastifyInstance): void {
       !request.url.startsWith('/v1/device/') &&
       !request.url.startsWith('/v2/device/') &&
       !request.url.startsWith('/v3/device/') &&
+      !request.url.startsWith('/v4/device/') &&
       !request.url.startsWith('/v1/admin/gps-')
     ) {
       done(null, payload);
@@ -38,7 +40,8 @@ export function registerDeviceBodyCapture(app: FastifyInstance): void {
       const limit =
         request.url === '/v1/device/locations/batches' ||
         request.url === '/v2/device/gps/batches' ||
-        request.url === '/v3/device/gps/batches'
+        request.url === '/v3/device/gps/batches' ||
+        request.url === '/v4/device/gps/batches'
           ? 256 * 1024
           : request.url === '/v1/device/health/batches' ||
               request.url === '/v1/device/gps-session-events/batches'

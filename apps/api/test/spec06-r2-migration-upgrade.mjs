@@ -10,14 +10,14 @@ if (!url || !/^geops_verify_[0-9]+$/.test(new URL(url).pathname.slice(1)) || pro
 const pool = new pg.Pool({ connectionString: url, max: 1 });
 try {
   const migrations = await loadMigrations();
-  assert.equal(migrations.length, 44);
-  assert.equal(migrations.at(-2)?.version, '0043_spec06_commercial_workdays.sql');
+  assert.equal(migrations.length, 46);
+  assert.equal(migrations.at(-4)?.version, '0043_spec06_commercial_workdays.sql');
   const db = await pool.connect();
   const actor = randomUUID(), agent = randomUUID(), client = randomUUID(), site = randomUUID();
   try {
     await db.query('BEGIN');
     await db.query('CREATE TABLE geops_schema_migrations (version text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
-    for (const migration of migrations.slice(0, -2)) {
+    for (const migration of migrations.slice(0, -4)) {
       await db.query(migration.sql);
       await db.query('INSERT INTO geops_schema_migrations(version,checksum) VALUES($1,$2)', [migration.version, migration.checksum]);
     }
@@ -32,7 +32,7 @@ try {
     await db.query('ROLLBACK');
     throw error;
   } finally { db.release(); }
-  assert.deepEqual(await applyMigrations(pool), ['0043_spec06_commercial_workdays.sql', '0044_spec06_commercial_queue.sql']);
+  assert.deepEqual(await applyMigrations(pool), ['0043_spec06_commercial_workdays.sql', '0044_spec06_commercial_queue.sql', '0045_corporate_policy_continuity.sql', '0046_gps_compact_commercial_evidence.sql']);
   assert.equal(await checkReadiness(pool), true);
   const intact = (await pool.query(`SELECT
     (SELECT count(*)::int FROM agent WHERE id=$1) AS agents,
@@ -41,6 +41,6 @@ try {
     (SELECT count(*)::int FROM commercial_workday_window) AS workdays`, [agent, client, site])).rows[0];
   assert.deepEqual(intact, { agents: 1, clients: 1, sites: 1, workdays: 0 });
   const applied = (await pool.query('SELECT version FROM geops_schema_migrations ORDER BY version DESC LIMIT 1')).rows[0]?.version;
-  assert.equal(applied, '0044_spec06_commercial_queue.sql');
-  console.log('SPEC-06 migration upgrade: 0042 populated schema preserved, 0043/0044 applied, readiness passed.');
+  assert.equal(applied, '0046_gps_compact_commercial_evidence.sql');
+  console.log('SPEC-06 migration upgrade: 0042 populated schema preserved, 0043-0046 applied, readiness passed.');
 } finally { await pool.end(); }

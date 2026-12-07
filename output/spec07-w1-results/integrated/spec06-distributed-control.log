@@ -1,0 +1,4 @@
+client catalog integration: 76 checks passed
+SPEC-06 R2 extra visit integration: 27 checks passed (synthetic PostGIS)
+W6-R2 nominal 25 distributed worker=true started
+W6-R2 nominal 25: 120/120, p95 4599.4 ms, errors=15, drain=true

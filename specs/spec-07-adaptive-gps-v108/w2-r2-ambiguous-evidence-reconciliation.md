@@ -1,0 +1,7 @@
+# W2-R2 — Conciliación de evidencia ambigua
+
+**Estado: procedimiento definido; endpoint/tabla, RBAC y pruebas pendientes.** Conservar en el dispositivo todo evento rechazado sin ACK definitivo. El servidor debe distinguir recepción en cuarentena de aceptación como posición; un recibo de cuarentena nunca autoriza a `BatchSync` a borrar el original. El operador autorizado debe ver identidad, tenant, versión de política, emisión de revocación, recepción verificable y aplicación, digest/ID/timestamp originales y código de rechazo, con coordenadas solo bajo permiso ya existente y auditoría.
+
+Estados propuestos por ID inmutable: `PENDING_REVIEW`, `ACCEPTED_WITH_ORIGINAL_EVIDENCE`, `REJECTED_WITH_REASON`, `RETAINED_FOR_PRIVACY_REVIEW`. Las transiciones requieren permiso explícito, ámbito tenant, motivo y auditoría; no cambian payload, firma, ID ni hora. Una política posterior no autentica retroactivamente una posición antigua. Un evento posterior a una revocación conocida no entra automáticamente a la tabla de posiciones aceptadas. Una purga por retención exige la política y autorización correspondientes, no un ACK de ingesta ambiguo.
+
+La cuarentena técnica existente `gps_event_quarantine` trata dependencias de sesión y tiene expiración; no satisface por sí sola la retención ni revisión restringida de evidencia histórica Corporate. Se mantiene como mecanismo separado hasta un contrato nuevo probado con PostGIS.

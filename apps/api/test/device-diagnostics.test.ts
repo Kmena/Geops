@@ -58,6 +58,75 @@ test('strict contract preserves typed Android evidence and stable digest', () =>
   assert.deepEqual(evaluateDiagnostic(sample, now, now), []);
 });
 
+test('Alive is a typed diagnostic snapshot and never a position', () => {
+  const legacy = parse(fixture());
+  assert.equal(legacy.signal_kind, undefined);
+  const original = fixture();
+  const alive = parse({
+    ...original,
+    signal_kind: 'ALIVE',
+    gps: {
+      ...original.gps,
+      last_valid_observation_at: now.toISOString(),
+      last_trajectory_at: now.toISOString(),
+      last_trajectory_accuracy_m: 5.5,
+      movement_state: 'STATIONARY',
+      oldest_pending_at: null,
+      valid_observations_recent: 8,
+    },
+  });
+  assert.equal(alive.signal_kind, 'ALIVE');
+  assert.equal(alive.gps.last_capture_at, legacy.gps.last_capture_at);
+  assert.equal(alive.gps.movement_state, 'STATIONARY');
+  assert.equal(alive.gps.valid_observations_recent, 8);
+  const withEvidence = parse({
+    ...original,
+    signal_kind: 'ALIVE',
+    gps: {
+      ...original.gps,
+      pending_commercial_evidence: 25,
+      last_ack_at: new Date(now.getTime() - 40 * 60_000).toISOString(),
+    },
+  });
+  assert.equal(withEvidence.gps.pending_commercial_evidence, 25);
+  const evidenceCodes = evaluateDiagnostic(withEvidence, now, now).map((finding) => finding.code);
+  assert.ok(evidenceCodes.includes('SYNC_QUEUE_BACKLOG'));
+  assert.ok(evidenceCodes.includes('GPS_TRANSMISSION_STALE'));
+  assert.throws(() => parse({ ...fixture(), signal_kind: 'POSITION' }), DiagnosticValidationError);
+  assert.throws(
+    () => parse({ ...fixture(), gps: { ...original.gps, last_trajectory_accuracy_m: -1 } }),
+    DiagnosticValidationError,
+  );
+});
+
+test('Alive distinguishes provider recovery without claiming a valid GPS fix', () => {
+  const original = fixture();
+  const recovering = parse({
+    ...original,
+    signal_kind: 'ALIVE',
+    gps: {
+      ...original.gps,
+      last_callback_at: null,
+      last_capture_at: null,
+      provider_recovery_state: 'RECOVERING',
+      movement_state: 'UNKNOWN',
+    },
+  });
+  assert.equal(recovering.gps.provider_recovery_state, 'RECOVERING');
+  assert.equal(recovering.gps.last_capture_at, null);
+  assert.throws(
+    () =>
+      parse({
+        ...original,
+        gps: {
+          ...original.gps,
+          provider_recovery_state: 'RECOVERED_WITHOUT_FIX',
+        },
+      }),
+    DiagnosticValidationError,
+  );
+});
+
 test('corporate lifecycle events preserve original event time and a bounded, sanitized reason', () => {
   const event = {
     event_id: randomUUID(),
@@ -151,6 +220,29 @@ test('separates confirmed permissions, capture and transmission problems', () =>
   assert.ok(codes.includes('SYNC_QUEUE_BACKLOG'));
 });
 
+test('W3 valid stationary GPS observations prevent false capture stale findings', () => {
+  const sample = fixture();
+  sample.gps.last_capture_at = new Date(now.getTime() - 8 * 3_600_000).toISOString();
+  const withObservation = {
+    ...sample,
+    gps: { ...sample.gps, last_valid_observation_at: now.toISOString() },
+  };
+  assert.ok(
+    !evaluateDiagnostic(parse(withObservation), now, now).some(
+      (finding) => finding.code === 'GPS_CAPTURE_STALE',
+    ),
+  );
+  assert.ok(
+    evaluateDiagnostic(parse(sample), now, now).some(
+      (finding) => finding.code === 'GPS_CAPTURE_STALE',
+    ),
+  );
+  assert.throws(
+    () => parse({ ...sample, gps: { ...sample.gps, last_valid_observation_at: 'invalid' } }),
+    DiagnosticValidationError,
+  );
+});
+
 test('offline and stale reports do not imply stopped GPS', () => {
   assert.deepEqual(
     evaluateDiagnostic(null, null, now).map((f) => f.code),
@@ -184,5 +276,65 @@ test('ownership and explicit minimum version expose configuration drift', () => 
     !evaluateDiagnostic(parse(sample), now, now, now).some(
       (item) => item.code === 'APP_VERSION_OUTDATED',
     ),
+  );
+});
+
+test('storage incident is bounded, retained by ID and visible as a distinct finding', () => {
+  const incident = {
+    incident_id: randomUUID(),
+    state: 'OPEN',
+    opened_at: new Date(now.getTime() - 48 * 3_600_000).toISOString(),
+    updated_at: now.toISOString(),
+    reason: 'QUEUE_BYTES_FULL',
+    pending_at_open: 54_000,
+  };
+  const parsed = parse({ ...fixture(), storage_incident: incident });
+  assert.deepEqual(parsed.storage_incident, incident);
+  assert.ok(
+    evaluateDiagnostic(parsed, now, now).some(
+      (finding) =>
+        finding.code === 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL' &&
+        finding.classification === 'CONFIRMED',
+    ),
+  );
+  assert.ok(
+    evaluateDiagnostic(parsed, new Date(now.getTime() - 20 * 60_000), now).some(
+      (finding) => finding.code === 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL',
+    ),
+  );
+  assert.ok(
+    !evaluateDiagnostic(
+      parse({
+        ...fixture(),
+        storage_incident: {
+          ...incident,
+          state: 'RESOLVED',
+        },
+      }),
+      now,
+      now,
+    ).some((finding) => finding.code === 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL'),
+  );
+  assert.throws(
+    () =>
+      parse({
+        ...fixture(),
+        storage_incident: {
+          ...incident,
+          coordinates: [1, 2],
+        },
+      }),
+    DiagnosticValidationError,
+  );
+  assert.throws(
+    () =>
+      parse({
+        ...fixture(),
+        storage_incident: {
+          ...incident,
+          pending_at_open: 100_001,
+        },
+      }),
+    DiagnosticValidationError,
   );
 });

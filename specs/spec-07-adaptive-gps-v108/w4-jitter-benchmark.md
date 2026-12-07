@@ -1,0 +1,3 @@
+# W4 — Jitter y backoff
+
+`TransmissionJitter` usa SHA-256 de dispositivo/instalación y ventana inclusiva 0–60.000 ms. Benchmark reproducible de 10.000 IDs sintéticos (`scripts/spec07-w4-jitter-benchmark.mjs`): pico de solicitudes/segundo sincronizadas 10.000; ventana 30 s pico 365; 60 s pico 198; 120 s pico 107. Se seleccionó 60 s para reducir el pico 98,02 % con demora adicional máxima 60 s. Es simulación de fase, no medición de red ni de Android. El backoff exponencial conserva tope de intento 9 (base máxima 512 s), suma jitter determinista <=20 % y <=60 s (máximo 572 s); `Retry-After` se respeta íntegro. El gate por proceso evita duplicar drenajes; falta medir reconexión masiva real.

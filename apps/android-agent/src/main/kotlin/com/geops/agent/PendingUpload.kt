@@ -11,7 +11,8 @@ class PendingUpload(
     private val clock: AgentClock,
     private val sync: BatchSync
 ) {
-    fun run(maxBatches: Int = 12, shouldStop: () -> Boolean = { false }): UploadResult {
+    fun run(maxBatches: Int = 12, shouldStop: () -> Boolean = { false },
+            expedite: Boolean = false): UploadResult {
         require(maxBatches in 1..100)
         val initial = store.read()
         if (initial.uploadAuthBlocked) return UploadResult(UploadStatus.AUTH_REQUIRED)
@@ -20,9 +21,9 @@ class PendingUpload(
         sync.recoverQuarantinedCorporateSessions()
         val oldest = store.read().pending.filter { !it.quarantined }.minOfOrNull { it.createdAtMs }
             ?: return UploadResult(UploadStatus.EMPTY)
-        val intervalMs = (snapshot.policy?.syncIntervalS ?: 300) * 1000L
-        val waitMs = oldest + intervalMs - clock.read().wallMs
-        if (waitMs > 0) return UploadResult(UploadStatus.PENDING, waitMs)
+        val intervalMs = (snapshot.policy?.syncIntervalS ?: 600) * 1000L
+        val waitMs = oldest + intervalMs + TransmissionJitter.delayMs(identity) - clock.read().wallMs
+        if (waitMs > 0 && !expedite) return UploadResult(UploadStatus.PENDING, waitMs)
         var processed = 0
         while (processed < maxBatches && !shouldStop()) {
             var progressed = false

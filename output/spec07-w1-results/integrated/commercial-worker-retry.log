@@ -1,0 +1,10 @@
+client catalog integration: 76 checks passed
+route catalog integration: 76 checks passed
+visit schedule integration: 70 checks passed
+SPEC-03 Wave 4A integration: 41 checks passed (synthetic PostGIS)
+Wave 4B agent/device and persisted-GPS integration: 62 checks passed
+SPEC-03 Wave 5 performance: 1d: 63 visits, p95 186ms; 7d: 372 visits, p95 113ms; 31d: 1574 visits, p95 211ms
+SPEC-03 Wave 5 dashboard integration: 76 checks passed
+SPEC-06 R1: 6 PostGIS integration scripts passed in disposable geops_verify_20261206042034.
+SPEC-06 R2 extra visit integration: 27 checks passed (synthetic PostGIS)
+SPEC-06 W5 worker: 18 checks passed (synthetic PostGIS)

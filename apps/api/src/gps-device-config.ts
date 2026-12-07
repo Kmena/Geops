@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createSign, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { appendAudit } from './audit/index.js';
@@ -39,12 +39,14 @@ export class GpsDeviceConfigService {
   constructor(
     private readonly pool: Pool,
     private readonly now: () => Date = () => new Date(),
+    private readonly corporateSigningKeyPem?: string,
   ) {}
 
   async snapshot(
     principal: DevicePrincipal,
     requestId: string,
     contractVersion = 1,
+    corporateProofRequested = false,
   ): Promise<Record<string, unknown>> {
     if (contractVersion !== 1 && contractVersion !== 2) throw new Error('invalid_config_contract');
     const db = await this.pool.connect();
@@ -148,7 +150,9 @@ export class GpsDeviceConfigService {
           now.getTime() + 12 * 3_600_000,
           assignment?.assignment_until.getTime() ?? Number.POSITIVE_INFINITY,
           assignment?.valid_until.getTime() ?? Number.POSITIVE_INFINITY,
-          authorization?.valid_until?.getTime() ?? Number.POSITIVE_INFINITY,
+          assignment
+            ? (authorization?.valid_until?.getTime() ?? Number.POSITIVE_INFINITY)
+            : Number.POSITIVE_INFINITY,
           firstWindowEnd,
         ),
       );
@@ -238,11 +242,43 @@ export class GpsDeviceConfigService {
             },
           }
         : common;
+      let signedPayload: Buffer | null = null;
+      let signedSignature: Buffer | null = null;
+      if (
+        corporateProofRequested &&
+        contractVersion === 2 &&
+        authorization?.ownership === 'CORPORATE_MANAGED' &&
+        this.corporateSigningKeyPem
+      ) {
+        body.tenant_id = holder.tenant_id;
+        body.corporate_decision = !authorization.tracking_authorized
+          ? 'REVOKE'
+          : assignment
+            ? 'AUTHORIZE'
+            : 'NO_CHANGE';
+        body.corporate_continuity = true;
+        const payload = Buffer.from(JSON.stringify(body), 'utf8');
+        const signer = createSign('RSA-SHA256');
+        signer.update(
+          Buffer.concat([Buffer.from('GEOPS-CORPORATE-POLICY-V1\n', 'ascii'), payload]),
+        );
+        signer.end();
+        const signature = signer.sign(this.corporateSigningKeyPem);
+        signedPayload = payload;
+        signedSignature = signature;
+        body.corporate_proof = {
+          algorithm: 'RS256',
+          payload: payload.toString('base64url'),
+          signature: signature.toString('base64url'),
+        };
+      }
       await db.query(
         `INSERT INTO gps_policy_delivery(capture_anchor_id,device_id,installation_id,
            assignment_version,server_time,offline_not_after,health_mdm_binding_id,health_tenant_id,
-           contract_version,policy_id,policy_revision,assignment_start,authorized_until)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+           contract_version,policy_id,policy_revision,assignment_start,authorized_until,
+           corporate_continuity,corporate_decision,corporate_policy_payload,
+           corporate_policy_signature)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
         [
           anchorId,
           principal.deviceId,
@@ -265,6 +301,13 @@ export class GpsDeviceConfigService {
                 ),
               )
             : null,
+          corporateProofRequested &&
+            contractVersion === 2 &&
+            Boolean(assignment?.mdm_continuous) &&
+            Boolean(this.corporateSigningKeyPem),
+          body.corporate_decision ?? null,
+          signedPayload,
+          signedSignature,
         ],
       );
       await appendAudit(db, {
@@ -300,6 +343,12 @@ export function registerGpsDeviceConfigRoute(
   app.get('/v2/device/config', async (request, reply) => {
     const principal = await sessions.verifyRequest(request, exactBody(request));
     const body = await config.snapshot(principal, request.id, 2);
+    reply.header('Cache-Control', 'no-store');
+    return body;
+  });
+  app.get('/v3/device/config', async (request, reply) => {
+    const principal = await sessions.verifyRequest(request, exactBody(request));
+    const body = await config.snapshot(principal, request.id, 2, true);
     reply.header('Cache-Control', 'no-store');
     return body;
   });

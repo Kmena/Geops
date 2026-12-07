@@ -1,0 +1,3 @@
+# W4-R1 — Activación del filtro
+
+La activación es efectiva en `BuildConfig.DEBUG && AppVariant.corporate` y requiere política Corporate MDM continua firmada. En fixture JVM del controlador, tres fixes a 0/40/55 m de la referencia produjeron `LOCATION`, `EVIDENCE`, `LOCATION`; la ejecución Personal produjo tres `LOCATION`. Sin flags de laboratorio, el valor predeterminado del controlador mantiene el comportamiento anterior. La referencia solo avanza con trayectoria calificada y se conserva tras ACK/compactación. Una simulación de 24 h inmóvil clasifica 1 trayectoria de 1.440 observaciones; no equivale a 24 h físicas ni certifica Moto G06.

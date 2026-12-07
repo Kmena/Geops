@@ -1,0 +1,9 @@
+SPEC-07 W1 synthetic PostGIS snapshot/restore
+Source GPS v16: 9fbc315a27ce6fa3dedba1768d81885c37342581
+Integrated SPEC-07: migrations 0043 and 0044 added to source schema 0042
+DB 7010 before: 42 migrations, 3 positions, digest f5a747c9f0e5dddb35b6cc4343626039
+Snapshot SHA-256: 9611ee991bc988af25ac56b67c841a3df5fce8cc5982d62345202cc755d17ca2
+DB 7010 after: 44 migrations, 3 positions, same digest
+DB 7011 restored: 42 migrations, 3 positions, same digest
+GPS v16 migration CLI on restored DB: 0 applied, exit 0
+No operational database used. Direct GPS v16 binary rollback onto schema 44 is unsupported.

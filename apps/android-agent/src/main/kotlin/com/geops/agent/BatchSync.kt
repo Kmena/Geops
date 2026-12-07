@@ -12,6 +12,15 @@ interface BatchTransport {
     fun postMixed(body: String): HttpResult = throw UnsupportedOperationException("mixed_not_supported")
     fun supportsOffline(): Boolean = false
     fun postOffline(body: String): HttpResult = throw UnsupportedOperationException("offline_not_supported")
+    fun supportsCompact(): Boolean = false
+    fun postCompact(body: String): HttpResult = throw UnsupportedOperationException("compact_not_supported")
+}
+
+/** Optional v4 diagnostic attachment. GPS and Alive receipts remain independent. */
+interface CombinedAliveBridge {
+    fun pending(): String?
+    fun sent() {}
+    fun confirm(sent: String, responseBody: String): Boolean
 }
 
 /** Health ingestion is a proposed SDD delta; disabled against current backend by default. */
@@ -20,12 +29,15 @@ class PopBatchTransport(private val http: PopHttpClient, private val healthContr
     override fun postMixed(body: String): HttpResult = http.request("POST", "/v2/device/gps/batches", body)
     override fun supportsOffline(): Boolean = true
     override fun postOffline(body: String): HttpResult = http.request("POST", "/v3/device/gps/batches", body)
+    override fun supportsCompact(): Boolean = true
+    override fun postCompact(body: String): HttpResult = http.request("POST", "/v4/device/gps/batches", body)
     override fun post(kind: RecordKind, body: String): HttpResult {
         val path = when (kind) {
             RecordKind.SESSION -> "/v1/device/gps-session-events/batches"
             RecordKind.LOCATION -> "/v1/device/locations/batches"
             RecordKind.HEALTH -> if (healthContractApproved) "/v1/device/health/batches"
                 else throw IllegalStateException("health_contract_pending")
+            RecordKind.EVIDENCE -> throw IllegalStateException("evidence_requires_v4")
         }
         return http.request("POST", path, body)
     }
@@ -37,11 +49,16 @@ enum class SyncDetail { NONE, WAITING_SESSION, BACKOFF, NETWORK, INVALID_ACK, SE
 
 class BatchSync(private val identity: Identity, private val store: AgentStore,
                 private val clock: AgentClock, private val transport: BatchTransport,
-                private val diagnostics: DiagnosticRecorder = NoopDiagnostics) {
+                private val diagnostics: DiagnosticRecorder = NoopDiagnostics,
+                private val attemptSource: DiagnosticReason = DiagnosticReason.NONE,
+                private val combinedAlive: CombinedAliveBridge? = null) {
     @Volatile var lastDetail: SyncDetail = SyncDetail.NONE
         private set
     private var mixedAvailable = transport.supportsMixed()
     private val offlineAvailable = transport.supportsOffline()
+    private val compactAvailable = transport.supportsCompact()
+    private fun payload(record: PendingRecord): JSONObject = if (record.kind == RecordKind.EVIDENCE)
+        CompactEvidence.decode(record.payload) else JSONObject(record.payload)
 
     /** Replay old quarantined corporate sessions once, preserving every signed event payload. */
     fun recoverQuarantinedCorporateSessions(): Int {
@@ -99,7 +116,7 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
         val all = store.read().pending
         val pending = all.filter { !it.quarantined }
         if (pending.isEmpty()) return null
-        fun client(record: PendingRecord) = JSONObject(record.payload).optString("client_session_id")
+        fun client(record: PendingRecord) = payload(record).optString("client_session_id")
         val blockedClients = all.filter { it.kind == RecordKind.SESSION && it.quarantined &&
             JSONObject(it.payload).optString("type") == "STARTED" }
             .map { it.wireVersion to client(it) }.toSet()
@@ -114,11 +131,11 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
                 RecordKind.SESSION -> if (record.wireVersion == 2 && mixedAvailable && pending.any {
                     it.kind == RecordKind.LOCATION && it.wireVersion == 2 && client(it) == client(record)
                 }) null else record.retryAfterMs
-                RecordKind.LOCATION -> {
+                RecordKind.LOCATION, RecordKind.EVIDENCE -> {
                     if ((record.wireVersion to client(record)) in blockedClients) return@mapNotNull null
                     val start = startFor(record)
                     if (start == null) record.retryAfterMs
-                    else if (record.wireVersion == 3 || mixedAvailable)
+                    else if (record.wireVersion in 3..4 || mixedAvailable)
                         maxOf(record.retryAfterMs, start.retryAfterMs)
                     else null // v1 must ACK STARTED first; its own retry determines wakeup.
                 }
@@ -137,6 +154,11 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
         if ((kind == RecordKind.LOCATION || kind == RecordKind.SESSION) && offlineAvailable) {
             val offline = onceMixedLocations(pending, now, 3)
             if (offline != SyncOutcome.EMPTY) return offline
+        }
+        if ((kind == RecordKind.LOCATION || kind == RecordKind.SESSION ||
+                kind == RecordKind.EVIDENCE) && compactAvailable) {
+            val compact = onceMixedLocations(pending, now, 4)
+            if (compact != SyncOutcome.EMPTY) return compact
         }
         if (kind == RecordKind.LOCATION && mixedAvailable) return onceMixedLocations(pending, now, 2)
         val available = pending.filter { record ->
@@ -190,7 +212,7 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
         }
         if (selected.isEmpty()) { lastDetail = SyncDetail.REJECTED_EVENTS; return SyncOutcome.QUARANTINED }
         val ids = selected.map { it.id }.toSet()
-        observe(DiagnosticKind.SYNC_ATTEMPT, kind, ids.size)
+        observe(DiagnosticKind.SYNC_ATTEMPT, kind, ids.size, attemptSource)
         val result = try { transport.post(kind, body) } catch (failure: Exception) {
             if (failure.message in setOf("session_http_401", "session_http_403",
                     "session_challenge_http_401", "session_challenge_http_403")) {
@@ -224,7 +246,7 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
                     observe(DiagnosticKind.SYNC_RETRY, kind, ids.size, DiagnosticReason.INVALID_ACK)
                     retry(ids, now, null); return SyncOutcome.RETRY
                 }
-                store.update { s ->
+                store.updateWithAck(ids) { s ->
                     s.pending.removeAll { it.id in ids }
                     if (kind == RecordKind.LOCATION) {
                         s.locationsAcked += ids.size
@@ -288,14 +310,15 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
         return SyncOutcome.RETRY
     }
 
-    /** One local session per mixed batch; v3 also sends session-only changes. */
+    /** One local session per mixed batch; offline v3/v4 also send session-only changes. */
     private fun onceMixedLocations(pending: List<PendingRecord>, now: Long, version: Int): SyncOutcome {
         val due = pending.filter { it.wireVersion == version &&
-            (it.kind == RecordKind.LOCATION || (version == 3 && it.kind == RecordKind.SESSION &&
+            (it.kind == RecordKind.LOCATION || (version == 4 && it.kind == RecordKind.EVIDENCE) ||
+                (version >= 3 && it.kind == RecordKind.SESSION &&
                 JSONObject(it.payload).optString("client_session_id").isNotEmpty())) && !it.quarantined &&
             it.retryAfterMs <= now }.sortedWith(compareBy<PendingRecord> { it.createdAtMs }.thenBy { it.id })
         val first = due.firstOrNull { location ->
-            val clientId = JSONObject(location.payload).optString("client_session_id")
+            val clientId = payload(location).optString("client_session_id")
             pending.none { start -> start.wireVersion == version && start.kind == RecordKind.SESSION &&
                 (start.quarantined || start.retryAfterMs > now) &&
                 JSONObject(start.payload).optString("type") == "STARTED" &&
@@ -306,23 +329,27 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
                 start.wireVersion == version && start.kind == RecordKind.SESSION && start.quarantined &&
                     JSONObject(start.payload).optString("type") == "STARTED" &&
                     JSONObject(start.payload).optString("client_session_id") ==
-                        JSONObject(location.payload).optString("client_session_id")
+                        payload(location).optString("client_session_id")
             } }
             lastDetail = if (waiting) SyncDetail.WAITING_SESSION else if (pending.any {
-                it.wireVersion == version && it.kind == RecordKind.LOCATION && !it.quarantined && it.retryAfterMs > now
+                it.wireVersion == version && it.kind in setOf(RecordKind.LOCATION, RecordKind.EVIDENCE) &&
+                    !it.quarantined && it.retryAfterMs > now
             } || due.isNotEmpty()) SyncDetail.BACKOFF else SyncDetail.NONE
             if (waiting) observe(DiagnosticKind.SYNC_PENDING, RecordKind.LOCATION, 0,
                 DiagnosticReason.WAITING_SESSION)
             return if (waiting) SyncOutcome.PENDING else SyncOutcome.EMPTY
         }
-        val clientId = JSONObject(first.payload).optString("client_session_id")
+        val clientId = payload(first).optString("client_session_id")
+        val assignmentVersion = if (version == 4) payload(first).getLong("assignment_version") else 0L
         val start = pending.firstOrNull { it.wireVersion == version && it.kind == RecordKind.SESSION && !it.quarantined &&
             JSONObject(it.payload).optString("type") == "STARTED" &&
-            JSONObject(it.payload).optString("client_session_id") == clientId }
+            JSONObject(it.payload).optString("client_session_id") == clientId &&
+            (version != 4 || JSONObject(it.payload).getLong("assignment_version") == assignmentVersion) }
         val selected = mutableListOf<PendingRecord>()
         if (start != null) selected.add(start)
         for (location in due.filter { it.id != start?.id &&
-                JSONObject(it.payload).optString("client_session_id") == clientId }
+                payload(it).optString("client_session_id") == clientId &&
+                (version != 4 || payload(it).getLong("assignment_version") == assignmentVersion) }
                 .take(100 - selected.size)) {
             val candidate = selected + location
             if (encodeMixed(clientId, candidate, version).toByteArray(StandardCharsets.UTF_8).size > 256 * 1024) {
@@ -340,8 +367,24 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
         if (version == 2 && selected.none { it.kind == RecordKind.LOCATION }) return SyncOutcome.EMPTY
         val ids = selected.map { it.id }.toSet()
         val body = encodeMixed(clientId, selected, version)
-        observe(DiagnosticKind.SYNC_ATTEMPT, RecordKind.LOCATION, ids.size)
-        val result = try { if (version == 3) transport.postOffline(body) else transport.postMixed(body) }
+        val alive = if (version == 4) runCatching { combinedAlive?.pending() }.getOrNull() else null
+        val combinedBody = if (alive != null) runCatching {
+            JSONObject(body).put("diagnostic_snapshot", JSONObject(alive)).toString()
+        }.getOrDefault(body).takeIf { it.toByteArray(StandardCharsets.UTF_8).size <= 272 * 1024 }
+            ?: body else body
+        val attachedAlive = if (combinedBody != body) alive else null
+        observe(DiagnosticKind.SYNC_ATTEMPT, RecordKind.LOCATION, ids.size, attemptSource)
+        val result = try { when (version) {
+            4 -> {
+                if (attachedAlive != null) combinedAlive?.sent()
+                val first = transport.postCompact(combinedBody)
+                if (attachedAlive != null && first.status == 422 &&
+                    runCatching { JSONObject(first.body).optJSONArray("invalid_event_ids")?.length() ?: 0 }
+                        .getOrDefault(0) == 0) transport.postCompact(body) else first
+            }
+            3 -> transport.postOffline(body)
+            else -> transport.postMixed(body)
+        } }
             catch (failure: Exception) {
             if (failure.message in setOf("session_http_401", "session_http_403",
                     "session_challenge_http_401", "session_challenge_http_403")) {
@@ -356,6 +399,8 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
                 DiagnosticReason.NETWORK)
             return SyncOutcome.RETRY
         }
+        if (attachedAlive != null && result.status in 200..299)
+            runCatching { combinedAlive?.confirm(attachedAlive, result.body) }
         when (result.status) {
             200 -> {
                 val ack = runCatching { JSONObject(result.body) }.getOrNull()
@@ -379,7 +424,7 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
                     return SyncOutcome.RETRY
                 }
                 val locations = selected.count { it.kind == RecordKind.LOCATION }
-                store.update { state ->
+                store.updateWithAck(ids) { state ->
                     state.pending.removeAll { it.id in ids }
                     state.locationsAcked += locations
                     state.lastLocationAckedMs = persistedAt
@@ -459,10 +504,12 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
     }
 
     private fun mixedBatchId(records: List<PendingRecord>, version: Int): String = UUID.nameUUIDFromBytes(
-        ((if (version == 3) "OFFLINE:" else "MIXED:") + records.joinToString(",") { it.id })
+        ((when (version) { 4 -> "COMPACT:"; 3 -> "OFFLINE:"; else -> "MIXED:" }) +
+            records.joinToString(",") { it.id })
             .toByteArray(StandardCharsets.UTF_8)).toString()
 
     private fun encodeMixed(clientId: String, records: List<PendingRecord>, version: Int): String {
+        if (version == 4) return encodeCompact(clientId, records)
         val events = JSONArray()
         records.forEach { record ->
             events.put(JSONObject().put("kind", record.kind.name.let {
@@ -474,10 +521,40 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
             .put("client_session_id", clientId).put("events", events).toString()
     }
 
+    private fun encodeCompact(clientId: String, records: List<PendingRecord>): String {
+        val assignmentVersion = payload(records.first()).getLong("assignment_version")
+        require(records.all { payload(it).getLong("assignment_version") == assignmentVersion }) {
+            "mixed_assignment_version"
+        }
+        val entries = JSONArray()
+        records.forEach { record ->
+            val payload = payload(record)
+            if (record.kind == RecordKind.SESSION) {
+                payload.remove("client_session_id")
+                payload.remove("assignment_version")
+                entries.put(JSONArray().put(1).put(payload))
+            } else {
+                entries.put(JSONArray().put(if (record.kind == RecordKind.EVIDENCE) 2 else 0).put(JSONArray()
+                    .put(payload.getString("event_id")).put(payload.getString("captured_at"))
+                    .put(payload.getDouble("latitude")).put(payload.getDouble("longitude"))
+                    .put(payload.getDouble("accuracy_m")).put(payload.getString("boot_id"))
+                    .put(payload.getLong("anchor_elapsed_realtime_ms"))
+                    .put(payload.getLong("elapsed_realtime_ms"))
+                    .put(payload.getString("capture_anchor_id"))))
+            }
+        }
+        return JSONObject().put("schema_version", 4).put("batch_id", mixedBatchId(records, 4))
+            .put("device_id", identity.deviceId).put("installation_id", identity.installationId)
+            .put("client_session_id", clientId).put("assignment_version", assignmentVersion)
+            .put("entries", entries).toString()
+    }
+
     private fun retry(ids: Set<String>, now: Long, afterSeconds: Int?) {
         store.update { s -> s.pending.filter { it.id in ids }.forEach {
             it.attempts++
-            val delay = afterSeconds?.times(1000L) ?: (1000L shl it.attempts.coerceAtMost(9)).coerceAtMost(900_000L)
+            // A server Retry-After is a lower bound and is never shortened by jitter.
+            val delay = afterSeconds?.times(1000L) ?:
+                TransmissionJitter.retryDelayMs(identity, it.id, it.attempts)
             it.retryAfterMs = now + delay
         } }
     }

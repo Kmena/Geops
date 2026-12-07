@@ -140,7 +140,7 @@ export class GpsPolicyService {
       end_local: '00:00',
       time_zone: 'UTC',
       capture_interval_s: 60,
-      sync_interval_s: 300,
+      sync_interval_s: 600,
       heartbeat_missing_after_s: 900,
       health_interval_s: 300,
       valid_from: now.toISOString(),
@@ -156,7 +156,7 @@ export class GpsPolicyService {
       `INSERT INTO gps_policy_revision(policy_id,revision,days_iso,start_local,end_local,
          time_zone,capture_interval_s,sync_interval_s,heartbeat_missing_after_s,
          health_interval_s,valid_from,valid_until,created_by,reason,mdm_continuous)
-       VALUES($1,1,$2,'00:00','00:00','UTC',60,300,900,300,$3,$4,$5,
+       VALUES($1,1,$2,'00:00','00:00','UTC',60,600,900,300,$3,$4,$5,
          'Activación por vínculo MDM administrado',true)`,
       [policyId, spec.days_iso, now, until, adminId],
     );

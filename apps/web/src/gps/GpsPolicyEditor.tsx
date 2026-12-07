@@ -19,7 +19,7 @@ const defaultSpec = (): RemotePolicySpec => ({
   end_local: '17:00',
   time_zone: 'America/Guatemala',
   capture_interval_s: 60,
-  sync_interval_s: 300,
+  sync_interval_s: 600,
   heartbeat_missing_after_s: 900,
   health_interval_s: 300,
   valid_from: new Date().toISOString(),

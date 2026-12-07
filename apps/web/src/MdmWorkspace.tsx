@@ -42,6 +42,7 @@ const findingLabels: Record<string, string> = {
   GPS_SERVICE_NOT_RUNNING: 'Servicio GPS detenido observado',
   GPS_SERVICE_STATE_UNKNOWN: 'Estado del servicio sin evidencia',
   GPS_CAPTURE_STALE: 'Captura GPS atrasada',
+  GPS_EXTENDED_DEAD_TIME_STORAGE_FULL: 'Tiempo muerto prolongado por almacenamiento lleno',
   GPS_TRANSMISSION_STALE: 'Transmisión atrasada',
   SYNC_QUEUE_BACKLOG: 'Cola GPS acumulada',
   BATTERY_RESTRICTION_DETECTED: 'Restricción de batería detectada',
@@ -1363,6 +1364,9 @@ export function MdmWorkspace({ view }: { view: 'overview' | 'diagnostic' }) {
                             <ul>
                               {selected.findings.map((finding) => (
                                 <li key={`${finding.code}-${finding.source}`}>
+                                  {finding.code === 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL'
+                                    ? 'CRÍTICO · '
+                                    : ''}
                                   {findingLabels[finding.code] ?? 'Hallazgo técnico'} ·{' '}
                                   {state(finding.classification)}
                                   <details>

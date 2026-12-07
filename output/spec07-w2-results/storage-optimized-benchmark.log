@@ -1,0 +1,37 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :compileKotlin UP-TO-DATE
+> Task :compileJava NO-SOURCE
+> Task :processResources NO-SOURCE
+> Task :classes UP-TO-DATE
+> Task :jar UP-TO-DATE
+> Task :processTestResources UP-TO-DATE
+> Task :compileTestKotlin
+> Task :compileTestJava NO-SOURCE
+> Task :testClasses UP-TO-DATE
+> Task :storageWave2Benchmark
+W2_BENCH {"persist_p99_ms":1182.759073,"records":0,"sample_thread_cpu_ms":291.0438,"persist_p95_ms":940.038737,"batch_read_ms":0.294639,"encrypted_bytes_before_compaction":433,"heap_used_mib":15.845970153808594,"reopen_ms":10.84108,"persist_p50_ms":666.54926,"seed_ms":11.179881,"encrypted_bytes_after_sample":101489,"sample_writes":100,"heap_peak_mib":13.92578125,"digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","encrypted_bytes_after_compaction":435,"compact_ms":1327.115591}
+W2_BENCH {"persist_p99_ms":1058.25981,"records":1000,"sample_thread_cpu_ms":185.1646,"persist_p95_ms":986.057768,"batch_read_ms":3.366362,"encrypted_bytes_before_compaction":533699,"heap_used_mib":60.61328125,"reopen_ms":139.063355,"persist_p50_ms":570.052462,"seed_ms":2498.091277,"encrypted_bytes_after_sample":634536,"sample_writes":100,"heap_peak_mib":59.61328125,"digest":"05b51991baf92a8d316e885b628bab1203cc95eacb94e476790e9755ecf73ca7","encrypted_bytes_after_compaction":533250,"compact_ms":1275.497715}
+W2_BENCH {"persist_p99_ms":953.368842,"records":10000,"sample_thread_cpu_ms":328.744,"persist_p95_ms":887.202028,"batch_read_ms":27.621914,"encrypted_bytes_before_compaction":5339489,"heap_used_mib":104.23931884765625,"reopen_ms":422.874821,"persist_p50_ms":192.782124,"seed_ms":3126.335061,"encrypted_bytes_after_sample":5440072,"sample_writes":100,"heap_peak_mib":200.92578125,"digest":"365f90e9440f810db29019991e150dfc87be5707105d90abb0cefa2b62110aea","encrypted_bytes_after_compaction":5338584,"compact_ms":2774.168865}
+W2_BENCH {"persist_p99_ms":671.83602,"records":43200,"sample_thread_cpu_ms":652.8374,"persist_p95_ms":543.836706,"batch_read_ms":1.465806,"encrypted_bytes_before_compaction":23098026,"heap_used_mib":223.71145629882812,"reopen_ms":1795.045884,"persist_p50_ms":366.237881,"seed_ms":4876.143736,"encrypted_bytes_after_sample":23195620,"sample_writes":100,"heap_peak_mib":441.59619140625,"digest":"966e23cfa43507a3c24f0d639b703b41758f6c7d5ea0c017a605ab67497133fb","encrypted_bytes_after_compaction":23093918,"compact_ms":7950.66957}
+Exception in thread "main" java.lang.IllegalArgumentException: journal_sequence
+	at com.geops.agent.JournalAgentStore.load(JournalAgentStore.kt:271)
+	at com.geops.agent.JournalAgentStore.read(JournalAgentStore.kt:73)
+	at com.geops.agent.StorageWave2BenchmarkKt.main(StorageWave2Benchmark.kt:101)
+
+> Task :storageWave2Benchmark FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':storageWave2Benchmark'.
+> Process 'command '/opt/java/openjdk17/bin/java'' finished with non-zero exit value 1
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 5m 2s
+5 actionable tasks: 2 executed, 3 up-to-date

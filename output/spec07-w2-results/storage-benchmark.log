@@ -1,0 +1,35 @@
+
+Welcome to Gradle 8.14.6!
+
+Here are the highlights of this release:
+ - Java 24 support
+ - GraalVM Native Image toolchain selection
+ - Enhancements to test reporting
+ - Build Authoring improvements
+
+For more details see https://docs.gradle.org/8.14.6/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.6/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :compileKotlin UP-TO-DATE
+> Task :compileJava NO-SOURCE
+> Task :processResources NO-SOURCE
+> Task :classes UP-TO-DATE
+> Task :jar UP-TO-DATE
+> Task :compileTestKotlin UP-TO-DATE
+> Task :compileTestJava NO-SOURCE
+> Task :processTestResources UP-TO-DATE
+> Task :testClasses UP-TO-DATE
+> Task :storageWave2Benchmark
+W2_BENCH {"seed_ms":7.711798,"encrypted_bytes_after_sample":99196,"sample_writes":100,"persist_p99_ms":3993.205464,"records":0,"persist_p95_ms":1222.196582,"digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","encrypted_bytes_before_compaction":433,"encrypted_bytes_after_compaction":435,"reopen_ms":8.453446,"persist_p50_ms":80.510685}
+W2_BENCH {"seed_ms":194.70144,"encrypted_bytes_after_sample":152496,"sample_writes":100,"persist_p99_ms":155.211617,"records":100,"persist_p95_ms":125.388311,"digest":"3df518420e6ec27a01cd46e91b8068c7abb4f8e668c70fb111bc4638441c75b1","encrypted_bytes_before_compaction":54066,"encrypted_bytes_after_compaction":53616,"reopen_ms":52.995186,"persist_p50_ms":22.977965}
+W2_BENCH {"seed_ms":171.034205,"encrypted_bytes_after_sample":632244,"sample_writes":100,"persist_p99_ms":1838.020358,"records":1000,"persist_p95_ms":1459.694147,"digest":"05b51991baf92a8d316e885b628bab1203cc95eacb94e476790e9755ecf73ca7","encrypted_bytes_before_compaction":533699,"encrypted_bytes_after_compaction":533250,"reopen_ms":45.386194,"persist_p50_ms":100.751504}
+W2_BENCH {"seed_ms":389.740972,"encrypted_bytes_after_sample":1635698,"sample_writes":100,"persist_p99_ms":2065.519942,"records":2880,"persist_p95_ms":1436.510474,"digest":"f400e37509c40cdfe575a6b97683a638a5e0ec813dcd1431b5d82f61084c18d3","encrypted_bytes_before_compaction":1536952,"encrypted_bytes_after_compaction":1536504,"reopen_ms":78.603896,"persist_p50_ms":56.387584}
+W2_BENCH {"seed_ms":4664.467846,"encrypted_bytes_after_sample":5437780,"sample_writes":100,"persist_p99_ms":1242.219098,"records":10000,"persist_p95_ms":1165.016933,"digest":"365f90e9440f810db29019991e150dfc87be5707105d90abb0cefa2b62110aea","encrypted_bytes_before_compaction":5339489,"encrypted_bytes_after_compaction":5338584,"reopen_ms":395.457135,"persist_p50_ms":727.232313}
+W2_BENCH {"seed_ms":4734.977179,"encrypted_bytes_after_sample":11637320,"sample_writes":100,"persist_p99_ms":1265.683143,"records":21600,"persist_p95_ms":1144.355883,"digest":"9265480db95e9966d1bbad012f9006ca4510e113a5d7f20c926bd1ab1c851d55","encrypted_bytes_before_compaction":11540194,"encrypted_bytes_after_compaction":11537918,"reopen_ms":1055.311529,"persist_p50_ms":757.331887}
+W2_BENCH {"seed_ms":11444.465402,"encrypted_bytes_after_sample":23118768,"sample_writes":25,"persist_p99_ms":1067.379777,"records":43200,"persist_p95_ms":933.137673,"digest":"966e23cfa43507a3c24f0d639b703b41758f6c7d5ea0c017a605ab67497133fb","encrypted_bytes_before_compaction":23098026,"encrypted_bytes_after_compaction":23093918,"reopen_ms":1397.455844,"persist_p50_ms":373.180593}
+W2_BENCH_REPORT {"heap_max_mib":512,"format":"geops-spec07-w2-storage-benchmark-v1","results":[{"seed_ms":7.711798,"encrypted_bytes_after_sample":99196,"sample_writes":100,"persist_p99_ms":3993.205464,"records":0,"persist_p95_ms":1222.196582,"digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","encrypted_bytes_before_compaction":433,"encrypted_bytes_after_compaction":435,"reopen_ms":8.453446,"persist_p50_ms":80.510685},{"seed_ms":194.70144,"encrypted_bytes_after_sample":152496,"sample_writes":100,"persist_p99_ms":155.211617,"records":100,"persist_p95_ms":125.388311,"digest":"3df518420e6ec27a01cd46e91b8068c7abb4f8e668c70fb111bc4638441c75b1","encrypted_bytes_before_compaction":54066,"encrypted_bytes_after_compaction":53616,"reopen_ms":52.995186,"persist_p50_ms":22.977965},{"seed_ms":171.034205,"encrypted_bytes_after_sample":632244,"sample_writes":100,"persist_p99_ms":1838.020358,"records":1000,"persist_p95_ms":1459.694147,"digest":"05b51991baf92a8d316e885b628bab1203cc95eacb94e476790e9755ecf73ca7","encrypted_bytes_before_compaction":533699,"encrypted_bytes_after_compaction":533250,"reopen_ms":45.386194,"persist_p50_ms":100.751504},{"seed_ms":389.740972,"encrypted_bytes_after_sample":1635698,"sample_writes":100,"persist_p99_ms":2065.519942,"records":2880,"persist_p95_ms":1436.510474,"digest":"f400e37509c40cdfe575a6b97683a638a5e0ec813dcd1431b5d82f61084c18d3","encrypted_bytes_before_compaction":1536952,"encrypted_bytes_after_compaction":1536504,"reopen_ms":78.603896,"persist_p50_ms":56.387584},{"seed_ms":4664.467846,"encrypted_bytes_after_sample":5437780,"sample_writes":100,"persist_p99_ms":1242.219098,"records":10000,"persist_p95_ms":1165.016933,"digest":"365f90e9440f810db29019991e150dfc87be5707105d90abb0cefa2b62110aea","encrypted_bytes_before_compaction":5339489,"encrypted_bytes_after_compaction":5338584,"reopen_ms":395.457135,"persist_p50_ms":727.232313},{"seed_ms":4734.977179,"encrypted_bytes_after_sample":11637320,"sample_writes":100,"persist_p99_ms":1265.683143,"records":21600,"persist_p95_ms":1144.355883,"digest":"9265480db95e9966d1bbad012f9006ca4510e113a5d7f20c926bd1ab1c851d55","encrypted_bytes_before_compaction":11540194,"encrypted_bytes_after_compaction":11537918,"reopen_ms":1055.311529,"persist_p50_ms":757.331887},{"seed_ms":11444.465402,"encrypted_bytes_after_sample":23118768,"sample_writes":25,"persist_p99_ms":1067.379777,"records":43200,"persist_p95_ms":933.137673,"digest":"966e23cfa43507a3c24f0d639b703b41758f6c7d5ea0c017a605ab67497133fb","encrypted_bytes_before_compaction":23098026,"encrypted_bytes_after_compaction":23093918,"reopen_ms":1397.455844,"persist_p50_ms":373.180593}]}
+
+BUILD SUCCESSFUL in 6m 55s
+5 actionable tasks: 1 executed, 4 up-to-date

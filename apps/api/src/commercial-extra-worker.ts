@@ -80,7 +80,7 @@ export class CommercialExtraWorker {
         await db.query('COMMIT');
         return { scanned: 0, queued: 0, backpressure: true };
       }
-      const batch = (
+      const trajectory = (
         await db.query<ScanRow>(
           `SELECT device_id,event_id,received_at,captured_at FROM position_event
            WHERE commercial_scan_at IS NULL
@@ -88,6 +88,15 @@ export class CommercialExtraWorker {
           [limit],
         )
       ).rows;
+      const compact = (
+        await db.query<ScanRow>(
+          `SELECT device_id,event_id,received_at,captured_at FROM gps_compact_commercial_evidence
+           WHERE commercial_scan_at IS NULL
+           ORDER BY received_at,device_id,event_id LIMIT $1 FOR UPDATE SKIP LOCKED`,
+          [limit - trajectory.length],
+        )
+      ).rows;
+      const batch = [...trajectory, ...compact];
       if (!batch.length) {
         await db.query('COMMIT');
         return { scanned: 0, queued: 0, backpressure: false };
@@ -99,7 +108,7 @@ export class CommercialExtraWorker {
            )
            SELECT p.tenant_id,l.agent_id,w.local_date::text,w.created_by AS requested_by,
              g.site_id,p.captured_at
-           FROM keys k JOIN position_event p ON p.device_id=k.device_id AND p.event_id=k.event_id
+           FROM keys k JOIN gps_visit_observation p ON p.device_id=k.device_id AND p.event_id=k.event_id
            JOIN agent_device_link l ON l.tenant_id=p.tenant_id AND l.device_id=p.device_id
              AND l.state<>'REVOKED' AND p.captured_at>=l.valid_from
              AND p.captured_at<coalesce(l.valid_to,'infinity'::timestamptz)
@@ -185,6 +194,12 @@ export class CommercialExtraWorker {
       }
       await db.query(
         `UPDATE position_event p SET commercial_scan_at=now()
+         FROM unnest($1::uuid[],$2::uuid[]) AS k(device_id,event_id)
+         WHERE p.device_id=k.device_id AND p.event_id=k.event_id AND p.commercial_scan_at IS NULL`,
+        [batch.map((row) => row.device_id), batch.map((row) => row.event_id)],
+      );
+      await db.query(
+        `UPDATE gps_compact_commercial_evidence p SET commercial_scan_at=now()
          FROM unnest($1::uuid[],$2::uuid[]) AS k(device_id,event_id)
          WHERE p.device_id=k.device_id AND p.event_id=k.event_id AND p.commercial_scan_at IS NULL`,
         [batch.map((row) => row.device_id), batch.map((row) => row.event_id)],

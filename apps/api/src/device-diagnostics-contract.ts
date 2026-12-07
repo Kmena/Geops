@@ -58,6 +58,7 @@ export interface LifecycleStatus {
 }
 export interface DiagnosticSnapshot {
   schema_version: 1;
+  signal_kind?: 'ALIVE';
   installation_id: string;
   boot_id: string;
   sequence: number;
@@ -81,8 +82,26 @@ export interface DiagnosticSnapshot {
     service: ServiceState;
     last_callback_at: string | null;
     last_capture_at: string | null;
+    last_valid_observation_at?: string | null;
+    last_trajectory_at?: string | null;
+    last_trajectory_accuracy_m?: number | null;
+    movement_state?: 'MOVING' | 'STATIONARY' | 'MOVEMENT_UNKNOWN' | 'UNKNOWN';
+    oldest_pending_at?: string | null;
+    valid_observations_recent?: number | null;
     last_ack_at: string | null;
     pending_positions: number | null;
+    pending_commercial_evidence?: number | null;
+    provider_recovery_state?:
+      | 'NORMAL'
+      | 'WARNING'
+      | 'RECOVERING'
+      | 'FALLBACK'
+      | 'CRITICAL'
+      | 'COOLDOWN'
+      | 'BLOCKED_POLICY'
+      | 'BLOCKED_PERMISSION'
+      | 'BLOCKED_STORAGE'
+      | 'UNKNOWN';
     upload_auth_blocked: boolean | null;
     capture_interval_s: number | null;
     sync_interval_s: number | null;
@@ -92,6 +111,14 @@ export interface DiagnosticSnapshot {
   errors: { code: string; observed_at: string }[];
   lifecycle_events?: LifecycleEvent[];
   lifecycle?: LifecycleStatus;
+  storage_incident?: {
+    incident_id: string;
+    state: 'OPEN' | 'RECOVERING' | 'RESOLVED';
+    opened_at: string;
+    updated_at: string;
+    reason: 'QUEUE_FULL' | 'QUEUE_BYTES_FULL' | 'QUEUE_DEVICE_SPACE_FULL';
+    pending_at_open: number;
+  };
 }
 
 export class DiagnosticValidationError extends Error {}
@@ -160,8 +187,10 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
   ];
   fields(root, [
     ...baseFields,
+    ...('signal_kind' in root ? ['signal_kind'] : []),
     ...('lifecycle_events' in root ? ['lifecycle_events'] : []),
     ...('lifecycle' in root ? ['lifecycle'] : []),
+    ...('storage_incident' in root ? ['storage_incident'] : []),
   ]);
   if (root.schema_version !== 1) fail();
   const permissions = record(root.permissions);
@@ -181,8 +210,16 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
     'service',
     'last_callback_at',
     'last_capture_at',
+    ...('last_valid_observation_at' in gps ? ['last_valid_observation_at'] : []),
+    ...('last_trajectory_at' in gps ? ['last_trajectory_at'] : []),
+    ...('last_trajectory_accuracy_m' in gps ? ['last_trajectory_accuracy_m'] : []),
+    ...('movement_state' in gps ? ['movement_state'] : []),
+    ...('oldest_pending_at' in gps ? ['oldest_pending_at'] : []),
+    ...('valid_observations_recent' in gps ? ['valid_observations_recent'] : []),
     'last_ack_at',
     'pending_positions',
+    ...('pending_commercial_evidence' in gps ? ['pending_commercial_evidence'] : []),
+    ...('provider_recovery_state' in gps ? ['provider_recovery_state'] : []),
     'upload_auth_blocked',
     'capture_interval_s',
     'sync_interval_s',
@@ -280,8 +317,27 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
       pending_events: integer(row.pending_events, 0, 10_000),
     };
   }
+  let storageIncident: DiagnosticSnapshot['storage_incident'];
+  if (root.storage_incident !== undefined) {
+    const row = record(root.storage_incident);
+    fields(row, ['incident_id', 'state', 'opened_at', 'updated_at', 'reason', 'pending_at_open']);
+    storageIncident = {
+      incident_id: uuid(row.incident_id),
+      state: oneOf(row.state, ['OPEN', 'RECOVERING', 'RESOLVED'] as const),
+      opened_at: time(row.opened_at),
+      updated_at: time(row.updated_at),
+      reason: oneOf(row.reason, [
+        'QUEUE_FULL',
+        'QUEUE_BYTES_FULL',
+        'QUEUE_DEVICE_SPACE_FULL',
+      ] as const),
+      pending_at_open: integer(row.pending_at_open, 0, 100_000),
+    };
+    if (Date.parse(storageIncident.updated_at) < Date.parse(storageIncident.opened_at)) fail();
+  }
   return {
     schema_version: 1,
+    ...('signal_kind' in root ? { signal_kind: oneOf(root.signal_kind, ['ALIVE'] as const) } : {}),
     installation_id: uuid(root.installation_id),
     boot_id: string(root.boot_id, 100, /^[A-Za-z0-9_-]{8,100}$/),
     sequence: integer(root.sequence, 1, Number.MAX_SAFE_INTEGER),
@@ -310,8 +366,64 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
       service: oneOf(gps.service, ['RUNNING_OBSERVED', 'STOPPED_OBSERVED', 'UNKNOWN']),
       last_callback_at: nullable(gps.last_callback_at, time),
       last_capture_at: nullable(gps.last_capture_at, time),
+      ...('last_valid_observation_at' in gps
+        ? { last_valid_observation_at: nullable(gps.last_valid_observation_at, time) }
+        : {}),
+      ...('last_trajectory_at' in gps
+        ? { last_trajectory_at: nullable(gps.last_trajectory_at, time) }
+        : {}),
+      ...('last_trajectory_accuracy_m' in gps
+        ? {
+            last_trajectory_accuracy_m: nullable(gps.last_trajectory_accuracy_m, (v) =>
+              typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 10_000 ? v : fail(),
+            ),
+          }
+        : {}),
+      ...('movement_state' in gps
+        ? {
+            movement_state: oneOf(gps.movement_state, [
+              'MOVING',
+              'STATIONARY',
+              'MOVEMENT_UNKNOWN',
+              'UNKNOWN',
+            ] as const),
+          }
+        : {}),
+      ...('oldest_pending_at' in gps
+        ? { oldest_pending_at: nullable(gps.oldest_pending_at, time) }
+        : {}),
+      ...('valid_observations_recent' in gps
+        ? {
+            valid_observations_recent: nullable(gps.valid_observations_recent, (v) =>
+              integer(v, 0, 10_000),
+            ),
+          }
+        : {}),
       last_ack_at: nullable(gps.last_ack_at, time),
       pending_positions: nullable(gps.pending_positions, (v) => integer(v, 0, 100_000)),
+      ...('pending_commercial_evidence' in gps
+        ? {
+            pending_commercial_evidence: nullable(gps.pending_commercial_evidence, (v) =>
+              integer(v, 0, 100_000),
+            ),
+          }
+        : {}),
+      ...('provider_recovery_state' in gps
+        ? {
+            provider_recovery_state: oneOf(gps.provider_recovery_state, [
+              'NORMAL',
+              'WARNING',
+              'RECOVERING',
+              'FALLBACK',
+              'CRITICAL',
+              'COOLDOWN',
+              'BLOCKED_POLICY',
+              'BLOCKED_PERMISSION',
+              'BLOCKED_STORAGE',
+              'UNKNOWN',
+            ] as const),
+          }
+        : {}),
       upload_auth_blocked: nullable(gps.upload_auth_blocked, bool),
       capture_interval_s: nullable(gps.capture_interval_s, (v) => integer(v, 15, 86_400)),
       sync_interval_s: nullable(gps.sync_interval_s, (v) => integer(v, 15, 86_400)),
@@ -321,6 +433,7 @@ export function parseDiagnostic(value: unknown, bytes: number): DiagnosticSnapsh
     errors,
     ...(lifecycleEvents !== undefined ? { lifecycle_events: lifecycleEvents } : {}),
     ...(lifecycle !== undefined ? { lifecycle } : {}),
+    ...(storageIncident !== undefined ? { storage_incident: storageIncident } : {}),
   };
 }
 

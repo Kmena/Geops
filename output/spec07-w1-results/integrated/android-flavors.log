@@ -1,0 +1,144 @@
+
+Welcome to Gradle 8.14.6!
+
+Here are the highlights of this release:
+ - Java 24 support
+ - GraalVM Native Image toolchain selection
+ - Enhancements to test reporting
+ - Build Authoring improvements
+
+For more details see https://docs.gradle.org/8.14.6/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.6/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :preBuild UP-TO-DATE
+> Task :preCorporateDebugBuild UP-TO-DATE
+> Task :generateCorporateDebugBuildConfig UP-TO-DATE
+> Task :checkCorporateDebugAarMetadata UP-TO-DATE
+> Task :processCorporateDebugNavigationResources UP-TO-DATE
+> Task :compileCorporateDebugNavigationResources UP-TO-DATE
+> Task :generateCorporateDebugResValues UP-TO-DATE
+> Task :mapCorporateDebugSourceSetPaths UP-TO-DATE
+> Task :generateCorporateDebugResources UP-TO-DATE
+> Task :mergeCorporateDebugResources UP-TO-DATE
+> Task :packageCorporateDebugResources UP-TO-DATE
+> Task :parseCorporateDebugLocalResources UP-TO-DATE
+> Task :createCorporateDebugCompatibleScreenManifests UP-TO-DATE
+> Task :extractDeepLinksCorporateDebug UP-TO-DATE
+> Task :processCorporateDebugMainManifest UP-TO-DATE
+> Task :processCorporateDebugManifest UP-TO-DATE
+> Task :processCorporateDebugManifestForPackage UP-TO-DATE
+> Task :processCorporateDebugResources UP-TO-DATE
+> Task :compileCorporateDebugKotlin UP-TO-DATE
+> Task :javaPreCompileCorporateDebug UP-TO-DATE
+> Task :compileCorporateDebugJavaWithJavac UP-TO-DATE
+> Task :bundleCorporateDebugClassesToRuntimeJar UP-TO-DATE
+> Task :bundleCorporateDebugClassesToCompileJar UP-TO-DATE
+> Task :compileCorporateDebugUnitTestKotlin UP-TO-DATE
+> Task :preCorporateDebugUnitTestBuild UP-TO-DATE
+> Task :javaPreCompileCorporateDebugUnitTest UP-TO-DATE
+> Task :compileCorporateDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :processCorporateDebugJavaRes UP-TO-DATE
+> Task :processCorporateDebugUnitTestJavaRes UP-TO-DATE
+> Task :testCorporateDebugUnitTest UP-TO-DATE
+> Task :prePersonalDebugBuild UP-TO-DATE
+> Task :generatePersonalDebugBuildConfig UP-TO-DATE
+> Task :checkPersonalDebugAarMetadata UP-TO-DATE
+> Task :processPersonalDebugNavigationResources UP-TO-DATE
+> Task :compilePersonalDebugNavigationResources UP-TO-DATE
+> Task :generatePersonalDebugResValues UP-TO-DATE
+> Task :mapPersonalDebugSourceSetPaths UP-TO-DATE
+> Task :generatePersonalDebugResources UP-TO-DATE
+> Task :mergePersonalDebugResources UP-TO-DATE
+> Task :packagePersonalDebugResources UP-TO-DATE
+> Task :parsePersonalDebugLocalResources UP-TO-DATE
+> Task :createPersonalDebugCompatibleScreenManifests UP-TO-DATE
+> Task :extractDeepLinksPersonalDebug UP-TO-DATE
+> Task :processPersonalDebugMainManifest UP-TO-DATE
+> Task :processPersonalDebugManifest UP-TO-DATE
+> Task :processPersonalDebugManifestForPackage UP-TO-DATE
+> Task :processPersonalDebugResources UP-TO-DATE
+> Task :compilePersonalDebugKotlin UP-TO-DATE
+> Task :javaPreCompilePersonalDebug UP-TO-DATE
+> Task :compilePersonalDebugJavaWithJavac UP-TO-DATE
+> Task :bundlePersonalDebugClassesToRuntimeJar UP-TO-DATE
+> Task :bundlePersonalDebugClassesToCompileJar UP-TO-DATE
+> Task :compilePersonalDebugUnitTestKotlin NO-SOURCE
+> Task :prePersonalDebugUnitTestBuild UP-TO-DATE
+> Task :javaPreCompilePersonalDebugUnitTest UP-TO-DATE
+> Task :compilePersonalDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :processPersonalDebugJavaRes UP-TO-DATE
+> Task :processPersonalDebugUnitTestJavaRes NO-SOURCE
+> Task :testPersonalDebugUnitTest NO-SOURCE
+> Task :mergeCorporateDebugNativeDebugMetadata NO-SOURCE
+> Task :mergeCorporateDebugShaders UP-TO-DATE
+> Task :compileCorporateDebugShaders NO-SOURCE
+> Task :generateCorporateDebugAssets UP-TO-DATE
+> Task :mergeCorporateDebugAssets UP-TO-DATE
+> Task :compressCorporateDebugAssets UP-TO-DATE
+> Task :desugarCorporateDebugFileDependencies UP-TO-DATE
+> Task :dexBuilderCorporateDebug UP-TO-DATE
+> Task :mergeCorporateDebugGlobalSynthetics
+> Task :mergeCorporateDebugGlobalSynthetics UP-TO-DATE
+> Task :mergeCorporateDebugJavaResource UP-TO-DATE
+> Task :checkCorporateDebugDuplicateClasses UP-TO-DATE
+> Task :mergeExtDexCorporateDebug UP-TO-DATE
+> Task :mergeLibDexCorporateDebug UP-TO-DATE
+> Task :mergeProjectDexCorporateDebug UP-TO-DATE
+> Task :mergeCorporateDebugJniLibFolders UP-TO-DATE
+> Task :mergeCorporateDebugNativeLibs NO-SOURCE
+> Task :stripCorporateDebugDebugSymbols NO-SOURCE
+> Task :validateSigningCorporateDebug
+> Task :writeCorporateDebugAppMetadata UP-TO-DATE
+> Task :writeCorporateDebugSigningConfigVersions UP-TO-DATE
+> Task :mergePersonalDebugNativeDebugMetadata NO-SOURCE
+> Task :mergePersonalDebugShaders UP-TO-DATE
+> Task :compilePersonalDebugShaders NO-SOURCE
+> Task :generatePersonalDebugAssets UP-TO-DATE
+> Task :mergePersonalDebugAssets UP-TO-DATE
+> Task :compressPersonalDebugAssets UP-TO-DATE
+> Task :checkPersonalDebugDuplicateClasses UP-TO-DATE
+> Task :desugarPersonalDebugFileDependencies UP-TO-DATE
+> Task :mergeExtDexPersonalDebug UP-TO-DATE
+> Task :mergeLibDexPersonalDebug UP-TO-DATE
+> Task :dexBuilderPersonalDebug UP-TO-DATE
+> Task :mergePersonalDebugGlobalSynthetics UP-TO-DATE
+> Task :mergePersonalDebugJavaResource UP-TO-DATE
+> Task :mergeProjectDexPersonalDebug UP-TO-DATE
+> Task :mergePersonalDebugJniLibFolders UP-TO-DATE
+> Task :mergePersonalDebugNativeLibs NO-SOURCE
+> Task :stripPersonalDebugDebugSymbols NO-SOURCE
+> Task :validateSigningPersonalDebug UP-TO-DATE
+> Task :writePersonalDebugAppMetadata UP-TO-DATE
+> Task :writePersonalDebugSigningConfigVersions UP-TO-DATE
+> Task :preCorporateDebugAndroidTestBuild SKIPPED
+> Task :generateCorporateDebugAndroidTestResValues UP-TO-DATE
+> Task :generateCorporateDebugAndroidTestLintModel UP-TO-DATE
+> Task :extractProguardFiles UP-TO-DATE
+> Task :generateCorporateDebugLintReportModel UP-TO-DATE
+> Task :generateCorporateDebugUnitTestLintModel UP-TO-DATE
+> Task :lintAnalyzeCorporateDebug UP-TO-DATE
+> Task :lintAnalyzeCorporateDebugAndroidTest UP-TO-DATE
+> Task :lintAnalyzeCorporateDebugUnitTest UP-TO-DATE
+> Task :lintReportCorporateDebug UP-TO-DATE
+> Task :lintCorporateDebug
+> Task :prePersonalDebugAndroidTestBuild SKIPPED
+> Task :generatePersonalDebugAndroidTestResValues UP-TO-DATE
+> Task :generatePersonalDebugAndroidTestLintModel UP-TO-DATE
+> Task :generatePersonalDebugLintReportModel UP-TO-DATE
+> Task :generatePersonalDebugUnitTestLintModel UP-TO-DATE
+> Task :lintAnalyzePersonalDebug UP-TO-DATE
+> Task :packageCorporateDebug
+> Task :createCorporateDebugApkListingFileRedirect UP-TO-DATE
+> Task :assembleCorporateDebug
+> Task :lintAnalyzePersonalDebugAndroidTest UP-TO-DATE
+> Task :lintAnalyzePersonalDebugUnitTest UP-TO-DATE
+> Task :lintReportPersonalDebug UP-TO-DATE
+> Task :lintPersonalDebug
+> Task :packagePersonalDebug
+> Task :createPersonalDebugApkListingFileRedirect UP-TO-DATE
+> Task :assemblePersonalDebug
+
+BUILD SUCCESSFUL in 8m 6s
+102 actionable tasks: 5 executed, 97 up-to-date

@@ -18,10 +18,11 @@ import com.geops.agent.DiagnosticFiles
 import com.geops.agent.DiagnosticKind
 import com.geops.agent.DiagnosticReason
 import com.geops.agent.EncryptedDiagnosticJournal
-import com.geops.agent.EncryptedFileAgentStore
+import com.geops.agent.JournalAgentStore
 import com.geops.agent.GeopsLocationService
 import com.geops.agent.Identity
 import com.geops.agent.PolicyEngine
+import com.geops.agent.StoragePauseJournal
 import com.geops.agent.recordSafely
 
 /** A process-independent wake for the next signed/local policy window. It never obtains a fix. */
@@ -33,7 +34,8 @@ internal object WindowWakeScheduler {
     private data class LocalState(
         val policy: PolicyEngine,
         val diagnostics: EncryptedDiagnosticJournal,
-        val store: AgentStore
+        val store: AgentStore,
+        val storagePause: StoragePauseJournal
     )
 
     private fun local(context: Context): LocalState? = runCatching {
@@ -42,13 +44,17 @@ internal object WindowWakeScheduler {
         val identity = Identity(preferences.getString("device_id", null) ?: return null,
             preferences.getString("installation_id", null) ?: return null)
         val key = AndroidKeys.existingStateKey(AgentRuntime.STATE_ALIAS)
-        val store = EncryptedFileAgentStore(
-            AgentStateFiles.resolve(context.filesDir.toPath(), identity, key), key)
+        val stateFile = AgentStateFiles.resolve(context.filesDir.toPath(), identity, key)
+        val store = JournalAgentStore(stateFile, key)
         store.read().snapshot?.let(AppVariant::requireSnapshot)
         LocalState(PolicyEngine(identity, AndroidAgentClock(context) { AgentRuntime.currentBootId(context) },
-            store) { android.icu.util.TimeZone.getTZDataVersion() },
+            store, AppVariant.corporatePolicyVerifier, AppVariant.corporateRevocationFloor) {
+                android.icu.util.TimeZone.getTZDataVersion() },
             EncryptedDiagnosticJournal(
-                DiagnosticFiles.scoped(context.noBackupFilesDir.toPath(), identity), key), store)
+                DiagnosticFiles.scoped(context.noBackupFilesDir.toPath(), identity), key), store,
+            StoragePauseJournal(
+                stateFile.resolveSibling("${stateFile.fileName}.storage-pause"),
+                key, identity))
     }.getOrNull()
 
     private fun pendingIntent(context: Context, flags: Int): PendingIntent? = PendingIntent.getBroadcast(
@@ -96,6 +102,10 @@ internal object WindowWakeScheduler {
     @Synchronized fun reconcile(context: Context, includeCurrentWindow: Boolean = true) {
         val app = context.applicationContext
         val local = local(app)
+        if (local?.storagePause?.read()?.state in setOf("OPEN", "RECOVERING")) {
+            cancel(app)
+            return
+        }
         if (local == null || !local.policy.autonomousEligible()) {
             cancel(app)
             return
@@ -117,6 +127,10 @@ internal object WindowWakeScheduler {
     @Synchronized fun onAlarm(context: Context) {
         val app = context.applicationContext
         val local = local(app) ?: run { cancel(app); return }
+        if (local.storagePause.read()?.state in setOf("OPEN", "RECOVERING")) {
+            cancel(app)
+            return
+        }
         record(local, DiagnosticKind.WINDOW_WAKE_ATTEMPT, DiagnosticReason.NONE)
         if (!local.policy.autonomousEligible()) {
             record(local, DiagnosticKind.WINDOW_WAKE_BLOCKED, DiagnosticReason.RECOVERY_NOT_AUTHORIZED)
@@ -135,6 +149,7 @@ internal object WindowWakeScheduler {
                 record(local, DiagnosticKind.WINDOW_WAKE_ACTIVE, DiagnosticReason.NONE)
                 reconcile(app, includeCurrentWindow = false)
             } else {
+                AgentRuntime.requestGpsRecovery(app)
                 record(local, DiagnosticKind.WINDOW_WAKE_BLOCKED, DiagnosticReason.RECOVERY_FAILED)
                 retryWithinWindow(app, local, window.window.endMs)
             }
@@ -176,11 +191,12 @@ internal object WindowWakeScheduler {
             if (active) DiagnosticReason.NONE else reason)
         if (active) reconcile(context, includeCurrentWindow = false)
         else if (reason == DiagnosticReason.AUTH_REJECTED) {
+            val captureContinues = AppVariant.corporate && local.policy.autonomousEligible()
             runCatching { local.store.update {
-                it.autonomousEnabled = false
+                if (!captureContinues) it.autonomousEnabled = false
                 it.uploadAuthBlocked = true
             } }
-            cancel(context)
+            if (!captureContinues) cancel(context)
         }
         else {
             val window = local.policy.assessReadOnly().window
@@ -191,12 +207,13 @@ internal object WindowWakeScheduler {
 
     @Synchronized fun blockForAuthorization(context: Context) {
         val local = local(context)
+        val captureContinues = AppVariant.corporate && local?.policy?.autonomousEligible() == true
         record(local, DiagnosticKind.WINDOW_WAKE_BLOCKED, DiagnosticReason.AUTH_REJECTED)
         runCatching { local?.store?.update {
-            it.autonomousEnabled = false
+            if (!captureContinues) it.autonomousEnabled = false
             it.uploadAuthBlocked = true
         } }
-        cancel(context)
+        if (!captureContinues) cancel(context)
     }
 
     /** A failed promotion can destroy the service before recovery reports its result. */

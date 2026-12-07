@@ -12,7 +12,7 @@ interface TrackingRuntime {
     fun isRegistered(): Boolean
 }
 enum class LocationDecision { SAVED, NO_WINDOW, NO_SESSION, SERVICE_STOPPED, SESSION_CHANGED,
-    INVALID_TIME, INVALID_FIX, WAITING_INTERVAL }
+    INVALID_TIME, INVALID_FIX, WAITING_INTERVAL, BUFFER_UNAVAILABLE }
 data class LocationFix(val latitude: Double, val longitude: Double, val accuracyM: Double,
                        val reading: ClockReading, val receivedAtMs: Long? = null)
 data class HealthObservation(
@@ -25,9 +25,21 @@ class TrackingController(
     private val identity: Identity, private val clock: AgentClock, private val policy: PolicyEngine,
     private val store: AgentStore, private val runtime: TrackingRuntime, private val health: HealthProbe,
     private val diagnostics: DiagnosticRecorder = NoopDiagnostics,
+    private val storagePause: StoragePauseJournal? = null,
+    private val adaptiveCaptureLab: Boolean = false,
     private val onPendingQueued: () -> Unit = {}
 ) {
     private var lastWindowObservation: Triple<Long?, Long?, DiagnosticReason>? = null
+
+    private fun pauseForStorageFailure(failure: Exception): Boolean {
+        val reason = failure.message?.takeIf { it in setOf("queue_full",
+            "queue_bytes_full", "queue_device_space_full") }
+            ?: if (failure is java.io.IOException) "queue_device_space_full" else return false
+        val control = storagePause ?: return false
+        try { control.pause(reason, store.pendingCount(), clock.read().wallMs) }
+        finally { runtime.pauseCapture() }
+        return true
+    }
 
     fun refreshConfig(transport: AuthenticatedConfigTransport): Snapshot {
         try {
@@ -36,7 +48,7 @@ class TrackingController(
             val afterFetch = clock.read()
             return synchronized(this) {
             val snapshot = policy.acceptFetched(incomingSnapshot, beforeFetch, afterFetch) { incoming ->
-                val before = store.read()
+                val before = store.readMetadata()
                 val current = before.session
                 val old = before.snapshot
                 val changed = old == null || old.assignmentVersion != incoming.assignmentVersion ||
@@ -44,10 +56,15 @@ class TrackingController(
                     (incoming.schemaVersion == 1 && old.windows != incoming.windows) ||
                     incoming.authorizedUntilMs != old.authorizedUntilMs ||
                     (incoming.schemaVersion == 1 && incoming.offlineNotAfterMs < old.offlineNotAfterMs)
-                if (current != null && current.state == "RUNNING" && changed) {
+                if (current != null && current.state == "RUNNING" && changed &&
+                    incoming.corporateDecision != "REVOKE") {
                     stop(if (incoming.active) "POLICY_REPLACED" else "POLICY_REVOKED", keepService = true)
                     store.update { it.lastStartAttemptAtMs = -1; it.lastStartAttemptBootId = null }
                 }
+            }
+            if (snapshot.corporateDecision == "REVOKE" &&
+                store.readMetadata().session?.state == "RUNNING") {
+                stop("POLICY_REVOKED", keepService = false)
             }
             diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.POLICY_RECEIVED, clock.read().wallMs,
                 assignmentVersion = snapshot.assignmentVersion, policyRevision = snapshot.policy?.revision,
@@ -56,6 +73,7 @@ class TrackingController(
             snapshot
             }
         } catch (failure: Exception) {
+            pauseForStorageFailure(failure)
             diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.POLICY_REFRESH_FAILED, clock.read().wallMs,
                 DiagnosticReason.CONFIG_REQUEST_FAILED))
             throw failure
@@ -63,6 +81,25 @@ class TrackingController(
     }
 
     @Synchronized fun tick() {
+        try { tickInternal() }
+        catch (failure: Exception) {
+            if (!pauseForStorageFailure(failure)) throw failure
+        }
+    }
+
+    private fun tickInternal() {
+        val journal = store as? JournalAgentStore
+        if (storagePause != null && journal != null &&
+            storagePause.read()?.state !in setOf("OPEN", "RECOVERING")) {
+            journal.storageCapacity().exhaustionReason()?.let { reason ->
+                storagePause.pause(reason, journal.pendingCount(), clock.read().wallMs)
+            }
+        }
+        if (storagePause != null && journal != null &&
+            !storagePause.tryResume(journal, clock.read().wallMs)) {
+            if (runtime.isRegistered()) runtime.pauseCapture()
+            return
+        }
         val assessment = policy.assess()
         val allowed = assessment.window
         val observation = Triple(allowed?.snapshot?.assignmentVersion,
@@ -76,7 +113,7 @@ class TrackingController(
                 policyRevision = allowed?.snapshot?.policy?.revision,
                 windowStartMs = allowed?.window?.startMs, windowEndMs = allowed?.window?.endMs))
         }
-        val existing = store.read().session
+        val existing = store.readMetadata().session
         val seamlessMdmRollover = existing?.state == "RUNNING" && allowed != null &&
             allowed.snapshot.policy?.mdmContinuous == true && runtime.isRegistered() &&
             existing.assignmentVersion == allowed.snapshot.assignmentVersion &&
@@ -89,14 +126,14 @@ class TrackingController(
                 keepCapture = seamlessMdmRollover)
         }
         if (allowed == null) return
-        val current = store.read().session
+        val current = store.readMetadata().session
         if (current == null || current.state == "UNKNOWN_END") start(allowed, seamlessMdmRollover)
         sampleHealth(allowed)
     }
 
     private fun start(allowed: AuthorizedWindow, reuseListener: Boolean = false) {
         val reading = clock.read()
-        val state = store.read()
+        val state = store.readMetadata()
         // elapsedRealtime is reset on physical reboot. A cooldown from another boot
         // cannot defer the first authorized STARTED on this boot.
         if (!reuseListener && state.lastStartAttemptBootId == reading.bootId && state.lastStartAttemptAtMs >= 0 &&
@@ -140,8 +177,9 @@ class TrackingController(
 
     /** Re-register a stale provider without inventing a new fix or session. */
     @Synchronized fun recoverListener(): Boolean {
+        if (storagePause?.read()?.state in setOf("OPEN", "RECOVERING")) return false
         val allowed = policy.current() ?: return false
-        val session = store.read().session ?: return false
+        val session = store.readMetadata().session ?: return false
         if (session.state != "RUNNING" || session.scheduledId != allowed.window.scheduledSessionId)
             return false
         runtime.pauseCapture()
@@ -156,6 +194,7 @@ class TrackingController(
         DiagnosticReason.SESSION_CHANGED -> LocationDecision.SESSION_CHANGED
         DiagnosticReason.INVALID_FIX -> LocationDecision.INVALID_FIX
         DiagnosticReason.WAITING_INTERVAL -> LocationDecision.WAITING_INTERVAL
+        DiagnosticReason.BUFFER_UNAVAILABLE -> LocationDecision.BUFFER_UNAVAILABLE
         DiagnosticReason.TIME_ANCHOR_INVALID, DiagnosticReason.TIME_BOOT_CHANGED,
         DiagnosticReason.TIME_BEFORE_SESSION, DiagnosticReason.TIME_BEFORE_WINDOW,
         DiagnosticReason.TIME_AFTER_WINDOW, DiagnosticReason.TIME_IN_FUTURE, DiagnosticReason.STALE_FIX,
@@ -164,6 +203,10 @@ class TrackingController(
     }
 
     @Synchronized fun onLocationDecision(fix: LocationFix): DiagnosticReason {
+        if (storagePause?.read()?.state in setOf("OPEN", "RECOVERING")) {
+            if (runtime.isRegistered()) runtime.pauseCapture()
+            return DiagnosticReason.BUFFER_UNAVAILABLE
+        }
         val receivedAt = fix.receivedAtMs ?: clock.read().wallMs
         val snapshot = policy.snapshot()
         val base = DiagnosticEvent(DiagnosticKind.CALLBACK_RECEIVED, receivedAt,
@@ -176,57 +219,88 @@ class TrackingController(
         }
         val assessment = policy.assess()
         val allowed = assessment.window ?: return reject(assessment.reason)
-        val session = store.read().session ?: return reject(DiagnosticReason.NO_SESSION)
+        val session = store.readMetadata().session ?: return reject(DiagnosticReason.NO_SESSION)
         if (session.state != "RUNNING" || !runtime.isRegistered()) return reject(DiagnosticReason.SERVICE_STOPPED)
         if (session.assignmentVersion != allowed.snapshot.assignmentVersion ||
             session.scheduledId != allowed.window.scheduledSessionId) return reject(DiagnosticReason.SESSION_CHANGED)
         if (fix.reading.bootId != clock.read().bootId) return reject(DiagnosticReason.TIME_BOOT_CHANGED)
-        val captured = policy.anchoredTime(fix.reading) ?: return reject(DiagnosticReason.TIME_ANCHOR_INVALID)
+        val v2Time = if (allowed.snapshot.schemaVersion == 2)
+            policy.anchoredV2FixTime(fix.reading, clock.read()) else null
+        val captured = if (allowed.snapshot.schemaVersion == 2)
+            v2Time?.capturedMs ?: return reject(DiagnosticReason.TIME_ANCHOR_INVALID)
+        else policy.anchoredTime(fix.reading) ?: return reject(DiagnosticReason.TIME_ANCHOR_INVALID)
+        val observed = v2Time?.observedMs ?: allowed.nowMs
         if (captured < session.startedAtMs) return reject(DiagnosticReason.TIME_BEFORE_SESSION)
         if (captured < allowed.window.startMs) return reject(DiagnosticReason.TIME_BEFORE_WINDOW)
         if (captured >= allowed.window.endMs) return reject(DiagnosticReason.TIME_AFTER_WINDOW)
-        if (captured > allowed.nowMs) return reject(DiagnosticReason.TIME_IN_FUTURE)
+        if (captured > observed) return reject(DiagnosticReason.TIME_IN_FUTURE)
         // Fused may deliver a batch after the fixes were acquired. Preserve the
         // original timestamp, but do not turn an old fix into a new capture.
-        if (allowed.nowMs - captured > 120_000L) return reject(DiagnosticReason.STALE_FIX)
+        if (observed - captured > 120_000L) return reject(DiagnosticReason.STALE_FIX)
         if (captured < allowed.snapshot.policy!!.validFromMs) return reject(DiagnosticReason.TIME_BEFORE_POLICY)
         if (captured >= allowed.snapshot.policy.validUntilMs) return reject(DiagnosticReason.TIME_AFTER_POLICY)
         if (!fix.latitude.isFinite() || !fix.longitude.isFinite() || !fix.accuracyM.isFinite() ||
             fix.latitude !in -90.0..90.0 || fix.longitude !in -180.0..180.0 ||
             fix.accuracyM <= 0 || fix.accuracyM > 10_000) return reject(DiagnosticReason.INVALID_FIX)
         val minGap = allowed.snapshot.policy.captureIntervalS * 1000L
-        if (store.read().lastLocationDueMs >= 0 && captured - store.read().lastLocationDueMs < minGap)
+        val queuedState = store.captureStatus()
+        if (queuedState.lastLocationDueMs >= 0 && captured - queuedState.lastLocationDueMs < minGap)
             return reject(DiagnosticReason.WAITING_INTERVAL)
         val id = UUID.randomUUID().toString()
-        val priorBufferAlert = store.read().bufferAlertLevel
+        val priorBufferAlert = queuedState.bufferAlertLevel
+        val movementMetadata = store.readMetadata()
+        val referenceBefore = movementMetadata.movementReference
+        val movement = MovementFilter.assess(referenceBefore, fix, capturedAtMs = captured)
+        val newReference = if (movement.advanceReference)
+            MovementReference(id, fix.latitude, fix.longitude, captured, fix.accuracyM) else null
         val payload = JSONObject().put("event_id", id).put("client_session_id", session.clientId)
             .put("assignment_version", session.assignmentVersion).put("captured_at", utc(captured))
             .put("latitude", fix.latitude).put("longitude", fix.longitude).put("accuracy_m", fix.accuracyM)
-            .put("boot_id", fix.reading.bootId).put("anchor_elapsed_realtime_ms", policy.anchorElapsedMs())
-            .put("elapsed_realtime_ms", fix.reading.elapsedMs).put("capture_anchor_id", allowed.snapshot.anchorId)
+            .put("boot_id", fix.reading.bootId)
+            .put("anchor_elapsed_realtime_ms", v2Time?.anchorElapsedMs ?: policy.anchorElapsedMs())
+            .put("elapsed_realtime_ms", fix.reading.elapsedMs)
+            .put("capture_anchor_id", v2Time?.anchorId ?: allowed.snapshot.anchorId)
+        val compact = adaptiveCaptureLab && allowed.snapshot.ownership == "CORPORATE_MANAGED" &&
+            allowed.snapshot.corporateContinuity && allowed.snapshot.policy.mdmContinuous &&
+            wireVersion(allowed.snapshot) == 4 &&
+            !movement.advanceReference
+        val kind = if (compact) RecordKind.EVIDENCE else RecordKind.LOCATION
         try {
-            store.update {
-                it.pending.add(PendingRecord(id, RecordKind.LOCATION, payload.toString(), captured,
-                    wireVersion = if (allowed.snapshot.schemaVersion == 2) 3 else 2))
-                it.lastLocationDueMs = captured
-                it.lastLocationCapturedMs = captured
-                it.locationsCaptured++
-            }
+            if (compact) store.appendEvidence(PendingRecord(id, kind,
+                CompactEvidence.encode(payload), captured, wireVersion = 4))
+            else store.appendLocation(PendingRecord(id, kind, payload.toString(), captured,
+                wireVersion = wireVersion(allowed.snapshot)), newReference)
         } catch (failure: Exception) {
+            if (failure.message == "queue_full" || failure.message == "queue_bytes_full" ||
+                failure.message == "queue_device_space_full" ||
+                failure is java.io.IOException) {
+                pauseForStorageFailure(failure)
+                diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.BUFFER_ALERT, receivedAt,
+                    DiagnosticReason.BUFFER_UNAVAILABLE, recordKind = kind, count = 100))
+                return reject(DiagnosticReason.BUFFER_UNAVAILABLE)
+            }
             reject(DiagnosticReason.BUFFER_UNAVAILABLE)
             throw failure
         }
         diagnostics.recordSafely(base.copy(kind = DiagnosticKind.CAPTURE_ACCEPTED,
             assignmentVersion = session.assignmentVersion, policyRevision = session.policyRevision,
             windowStartMs = allowed.window.startMs, windowEndMs = allowed.window.endMs))
+        diagnostics.recordSafely(base.copy(kind = when (movement.state) {
+            MovementState.MOVING -> DiagnosticKind.GPS_MOVING
+            MovementState.STATIONARY_CONFIRMED -> DiagnosticKind.GPS_STATIONARY
+            MovementState.MOVEMENT_UNKNOWN -> DiagnosticKind.GPS_MOVEMENT_UNKNOWN
+        }))
+        if (movement.advanceReference && movement.distanceM == null &&
+            (referenceBefore != null || movementMetadata.locationsCaptured > 0))
+            diagnostics.recordSafely(base.copy(kind = DiagnosticKind.GPS_REFERENCE_RESET))
         diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.QUEUE_INSERTED, receivedAt,
             assignmentVersion = session.assignmentVersion, policyRevision = session.policyRevision,
-            recordKind = RecordKind.LOCATION, count = 1))
-        val bufferAlert = store.read().bufferAlertLevel
+            recordKind = kind, count = 1))
+        val bufferAlert = store.captureStatus().bufferAlertLevel
         if (bufferAlert > priorBufferAlert)
             diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.BUFFER_ALERT, receivedAt,
-                recordKind = RecordKind.LOCATION, count = bufferAlert))
-        notifyPending(RecordKind.LOCATION)
+                recordKind = kind, count = bufferAlert))
+        notifyPending(kind)
         return DiagnosticReason.NONE
     }
 
@@ -235,7 +309,7 @@ class TrackingController(
         // Keep v2 capture independent until the health contract is versioned.
         if (allowed.snapshot.schemaVersion == 2) return
         val interval = allowed.snapshot.policy!!.healthIntervalS * 1000L
-        val previous = store.read().lastHealthDueMs
+        val previous = store.readMetadata().lastHealthDueMs
         if (previous >= 0 && allowed.nowMs - previous < interval) return
         val due = if (previous < allowed.window.startMs || previous < 0) allowed.window.startMs else previous + interval
         val reading = clock.read()
@@ -265,14 +339,14 @@ class TrackingController(
     }
 
     @Synchronized fun interrupt(reason: String) {
-        val s = store.read().session ?: return
+        val s = store.readMetadata().session ?: return
         if (s.state != "RUNNING") return
         runtime.stopAndUnregister()
         eventAndState("INTERRUPTED", reason, "INTERRUPTED", s)
     }
 
     @Synchronized fun resume(): Boolean {
-        val s = store.read().session ?: return false
+        val s = store.readMetadata().session ?: return false
         val allowed = policy.current() ?: return false
         if (s.state != "INTERRUPTED" || s.assignmentVersion != allowed.snapshot.assignmentVersion ||
             s.scheduledId != allowed.window.scheduledSessionId) return false
@@ -283,7 +357,7 @@ class TrackingController(
 
     @Synchronized fun stop(reason: String, keepService: Boolean = false,
                            keepCapture: Boolean = false) {
-        val s = store.read().session ?: return
+        val s = store.readMetadata().session ?: return
         if (!keepCapture) {
             if (keepService) runtime.pauseCapture() else runtime.stopAndUnregister()
         }
@@ -341,7 +415,13 @@ class TrackingController(
             .put("capture_anchor_id", snapshot.anchorId).put("reason_code", reason)
         if (type == "STARTED") payload.put("scheduled_session_id", session.scheduledId)
         return PendingRecord(id, RecordKind.SESSION, payload.toString(), at,
-            wireVersion = if (snapshot.schemaVersion == 2) 3 else 2)
+            wireVersion = wireVersion(snapshot))
+    }
+
+    private fun wireVersion(snapshot: Snapshot): Int = when {
+        snapshot.schemaVersion != 2 -> 2
+        snapshot.ownership == "CORPORATE_MANAGED" && snapshot.policy?.mdmContinuous == true -> 4
+        else -> 3
     }
 }
 

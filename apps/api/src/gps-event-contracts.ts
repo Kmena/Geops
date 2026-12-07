@@ -264,6 +264,118 @@ export function parseGpsV3Batch(body: unknown, bytes: number): GpsBatchV3 {
   return parseMixedBatch(body, bytes, 3) as GpsBatchV3;
 }
 
+/** Compact v4 shares identity/assignment while retaining every original fix value.
+ * It expands to the verified v3 ingestion path before authorization and storage.
+ * Entry tags: 1 = session object, 0 = trajectory tuple, 2 = compact commercial observation.
+ */
+export function parseGpsV4Batch(body: unknown, bytes: number): GpsBatchV3 {
+  return parseGpsV4Envelope(body, bytes).batch;
+}
+
+export function parseGpsV4Envelope(
+  body: unknown,
+  bytes: number,
+): {
+  batch: GpsBatchV3;
+  evidenceIds: string[];
+  diagnosticSnapshot?: unknown;
+} {
+  if (bytes > 272 * 1024) throw new ApiError(413, 'batch_too_large', 'Request too large', true);
+  const b = object(body, [
+    'schema_version',
+    'batch_id',
+    'device_id',
+    'installation_id',
+    'client_session_id',
+    'assignment_version',
+    'entries',
+    'diagnostic_snapshot',
+  ]);
+  if (
+    b.schema_version !== 4 ||
+    !isUuid(b.batch_id) ||
+    !isUuid(b.device_id) ||
+    !isUuid(b.installation_id) ||
+    !isUuid(b.client_session_id) ||
+    !isInt(b.assignment_version) ||
+    !Array.isArray(b.entries) ||
+    b.entries.length < 1 ||
+    b.entries.length > 100
+  )
+    throw new GpsValidationError();
+  const evidenceIds: string[] = [];
+  const events = b.entries.map((raw): GpsMixedEvent => {
+    if (!Array.isArray(raw) || raw.length !== 2) throw new GpsValidationError();
+    if (raw[0] === 1) {
+      const short = object(raw[1], [
+        'event_id',
+        'scheduled_session_id',
+        'type',
+        'occurred_at',
+        'boot_id',
+        'elapsed_realtime_ms',
+        'anchor_elapsed_realtime_ms',
+        'capture_anchor_id',
+        'reason_code',
+      ]);
+      return {
+        kind: 'SESSION',
+        payload: session({
+          ...short,
+          client_session_id: b.client_session_id,
+          assignment_version: b.assignment_version,
+        }),
+      };
+    }
+    if ((raw[0] === 0 || raw[0] === 2) && Array.isArray(raw[1]) && raw[1].length === 9) {
+      const [
+        event_id,
+        captured_at,
+        latitude,
+        longitude,
+        accuracy_m,
+        boot_id,
+        anchor_elapsed_realtime_ms,
+        elapsed_realtime_ms,
+        capture_anchor_id,
+      ] = raw[1];
+      const parsed = position({
+        event_id,
+        client_session_id: b.client_session_id,
+        assignment_version: b.assignment_version,
+        captured_at,
+        latitude,
+        longitude,
+        accuracy_m,
+        boot_id,
+        anchor_elapsed_realtime_ms,
+        elapsed_realtime_ms,
+        capture_anchor_id,
+      });
+      if (raw[0] === 2) evidenceIds.push(parsed.event_id);
+      return {
+        kind: 'POSITION',
+        payload: parsed,
+      };
+    }
+    throw new GpsValidationError();
+  });
+  const expanded = {
+    schema_version: 3,
+    batch_id: b.batch_id,
+    device_id: b.device_id,
+    installation_id: b.installation_id,
+    client_session_id: b.client_session_id,
+    events,
+  };
+  const batch = parseGpsV3Batch(expanded, Buffer.byteLength(JSON.stringify(expanded)));
+  return {
+    batch,
+    evidenceIds,
+    ...('diagnostic_snapshot' in b ? { diagnosticSnapshot: b.diagnostic_snapshot } : {}),
+  };
+}
+
 function parseMixedBatch(body: unknown, bytes: number, version: 2 | 3): GpsBatchV2 | GpsBatchV3 {
   if (bytes > 256 * 1024) throw new ApiError(413, 'batch_too_large', 'Request too large', true);
   const b = object(body, [

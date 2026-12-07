@@ -1,0 +1,10 @@
+client catalog integration: 76 checks passed
+SPEC-06 R2 extra visit integration: 27 checks passed (synthetic PostGIS)
+SPEC-06 W5 browser fixture: no-route extra, insufficient visit and long track persisted.
+W6-R1 persisted KMZ review fixtures available
+Exception: C:\Users\kmena\.codex\worktrees\spec07-adaptive-gps-v108\Geops\scripts\run-spec03-wave5-browser-e2e.ps1:180
+Line |
+ 180 |  … ASTEXITCODE -ne 0) { throw "W6-R1 browser scenario failed: $output" }
+     |                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | W6-R1 browser scenario failed: ### Error TimeoutError: locator.waitFor: Timeout 20000ms exceeded. Call log: 
+     | - waiting for locator('.gps-commercial-indicators').filter({ hasText: '1 no verificables' }) to be visible

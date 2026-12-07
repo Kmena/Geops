@@ -71,7 +71,11 @@ try {
     readinessProbe: async () => true,
     logLevel: 'silent',
     adminAuth: auth,
-    clientCatalog: new ClientCatalogService(pool, { max_radius_m: 500, max_dwell_s: 3600 }),
+    clientCatalog: new ClientCatalogService(pool, {
+      min_radius_m: 60,
+      max_radius_m: 500,
+      max_dwell_s: 3600,
+    }),
     secureCookie: false,
   });
   const login = async (email) => {
@@ -166,6 +170,7 @@ try {
   const rights = await call(ownerSession, 'GET', '/v1/admin/client-capabilities');
   status(rights, 200, 'capabilities');
   check(rights.json().limits.max_radius_m === 500, 'configurable limits exposed');
+  check(rights.json().limits.min_radius_m === 60, 'commercial geofence minimum exposed');
   const invalidCoordinate = await mutate(ownerSession, 'POST', '/v1/admin/clients', {
     ...clientInput('A01'),
     site: { ...clientInput('A01').site, latitude: 91 },
@@ -342,6 +347,17 @@ try {
       ownerSession,
       'POST',
       `/v1/admin/clients/${clientId}/sites/${siteId}/geofences`,
+      { ...zone, radius_m: 59.99 },
+      { 'if-match': '"0"' },
+    ),
+    422,
+    'radius below 60 m',
+  );
+  status(
+    await mutate(
+      ownerSession,
+      'POST',
+      `/v1/admin/clients/${clientId}/sites/${siteId}/geofences`,
       { ...zone, radius_m: 501 },
       { 'if-match': '"0"' },
     ),
@@ -455,6 +471,42 @@ try {
     [-90.51, 14.63, siteId],
   );
   check(Number(meters.rows[0].meters) < 1, 'PostGIS center uses meters');
+  // Rehearse a pre-W3 commercial zone in a disposable database. The old
+  // revision remains immutable; publishing 60 m creates revision 2.
+  const legacySiteId = second.json().id;
+  await pool.query(
+    `INSERT INTO client_geofence_revision
+      (tenant_id,client_id,site_id,revision,center,radius_m,min_dwell_s,state,created_by,reason)
+     VALUES($1,$2,$3,1,ST_SetSRID(ST_MakePoint($4,$5),4326)::geography,50,600,'ACTIVE',$6,$7)`,
+    ['synthetic', clientId, legacySiteId, -90.52, 14.64, owner, 'Synthetic legacy radius audit'],
+  );
+  const legacyPath = `/v1/admin/clients/${clientId}/sites/${legacySiteId}/geofences`;
+  check(
+    (await call(ownerSession, 'GET', legacyPath)).json().items[0].radius_m === 50,
+    'legacy radius remains readable',
+  );
+  const migrated = await mutate(
+    ownerSession,
+    'POST',
+    legacyPath,
+    {
+      ...zone,
+      latitude: 14.64,
+      longitude: -90.52,
+      radius_m: 60,
+      reason: 'Synthetic reviewed radius migration',
+    },
+    { 'if-match': '"1"' },
+  );
+  status(migrated, 201, 'minimum 60 m accepted');
+  const migratedHistory = (await call(ownerSession, 'GET', legacyPath)).json().items;
+  check(
+    migratedHistory[0].revision === 2 &&
+      migratedHistory[0].radius_m === 60 &&
+      migratedHistory[1].revision === 1 &&
+      migratedHistory[1].radius_m === 50,
+    'migration preserves the immutable legacy revision',
+  );
   status(
     await mutate(
       ownerSession,

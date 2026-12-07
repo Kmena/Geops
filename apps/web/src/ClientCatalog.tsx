@@ -47,7 +47,11 @@ export function ClientCatalog() {
   const listRequest = useRef(0);
   const detailRequest = useRef(0);
   const [canWrite, setCanWrite] = useState(false);
-  const [limits, setLimits] = useState({ max_radius_m: 100000, max_dwell_s: 86400 });
+  const [limits, setLimits] = useState({
+    min_radius_m: 60,
+    max_radius_m: 100000,
+    max_dwell_s: 86400,
+  });
   const [permissionLoading, setPermissionLoading] = useState(true);
   const [clients, setClients] = useState<CatalogClient[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -302,7 +306,7 @@ export function ClientCatalog() {
     if (
       !validLocation(center) ||
       !Number.isFinite(radius) ||
-      radius <= 0 ||
+      radius < limits.min_radius_m ||
       radius > limits.max_radius_m ||
       !Number.isInteger(minutes) ||
       minutes <= 0 ||
@@ -310,7 +314,7 @@ export function ClientCatalog() {
       zoneForm.reason.trim().length < 8
     ) {
       setError(
-        'Revisa las coordenadas, el radio, la permanencia y el motivo (mínimo 8 caracteres).',
+        `Revisa las coordenadas, el radio (mínimo ${limits.min_radius_m} m), la permanencia y el motivo (mínimo 8 caracteres).`,
       );
       return;
     }
@@ -840,7 +844,7 @@ export function ClientCatalog() {
                         <input
                           type="number"
                           step="0.01"
-                          min="0.01"
+                          min={limits.min_radius_m}
                           max={limits.max_radius_m}
                           required
                           disabled={!canWrite}

@@ -106,7 +106,11 @@ async function main(): Promise<void> {
     adminUsers: new AdminUserAdministrationService(pool),
     gpsPolicies,
     gpsHealth,
-    gpsDeviceConfig: new GpsDeviceConfigService(pool),
+    gpsDeviceConfig: new GpsDeviceConfigService(
+      pool,
+      undefined,
+      process.env.GEOPS_CORPORATE_POLICY_SIGNING_KEY_PEM,
+    ),
     gpsEvents,
     deviceDiagnostics,
     mdmPolicies: new MdmPolicyService(pool, deviceDiagnostics, mdmTenant),

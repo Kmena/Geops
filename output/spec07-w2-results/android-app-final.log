@@ -1,0 +1,237 @@
+Starting a Gradle Daemon, 1 incompatible Daemon could not be reused, use --status for details
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :preBuild UP-TO-DATE
+> Task :preCorporateDebugBuild UP-TO-DATE
+> Task :generateCorporateDebugBuildConfig UP-TO-DATE
+> Task :checkCorporateDebugAarMetadata UP-TO-DATE
+> Task :processCorporateDebugNavigationResources UP-TO-DATE
+> Task :compileCorporateDebugNavigationResources UP-TO-DATE
+> Task :generateCorporateDebugResValues UP-TO-DATE
+> Task :mapCorporateDebugSourceSetPaths UP-TO-DATE
+> Task :generateCorporateDebugResources UP-TO-DATE
+> Task :mergeCorporateDebugResources UP-TO-DATE
+> Task :packageCorporateDebugResources UP-TO-DATE
+> Task :parseCorporateDebugLocalResources UP-TO-DATE
+> Task :createCorporateDebugCompatibleScreenManifests UP-TO-DATE
+> Task :extractDeepLinksCorporateDebug UP-TO-DATE
+> Task :processCorporateDebugMainManifest UP-TO-DATE
+> Task :processCorporateDebugManifest UP-TO-DATE
+> Task :processCorporateDebugManifestForPackage UP-TO-DATE
+> Task :processCorporateDebugResources UP-TO-DATE
+> Task :javaPreCompileCorporateDebug UP-TO-DATE
+> Task :preCorporateDebugUnitTestBuild UP-TO-DATE
+> Task :javaPreCompileCorporateDebugUnitTest UP-TO-DATE
+> Task :prePersonalDebugBuild UP-TO-DATE
+> Task :generatePersonalDebugBuildConfig UP-TO-DATE
+> Task :checkPersonalDebugAarMetadata UP-TO-DATE
+> Task :processPersonalDebugNavigationResources UP-TO-DATE
+> Task :compilePersonalDebugNavigationResources UP-TO-DATE
+> Task :generatePersonalDebugResValues UP-TO-DATE
+> Task :mapPersonalDebugSourceSetPaths UP-TO-DATE
+> Task :generatePersonalDebugResources UP-TO-DATE
+> Task :mergePersonalDebugResources UP-TO-DATE
+> Task :packagePersonalDebugResources UP-TO-DATE
+> Task :parsePersonalDebugLocalResources UP-TO-DATE
+> Task :createPersonalDebugCompatibleScreenManifests UP-TO-DATE
+> Task :extractDeepLinksPersonalDebug UP-TO-DATE
+> Task :processPersonalDebugMainManifest UP-TO-DATE
+> Task :processPersonalDebugManifest UP-TO-DATE
+> Task :processPersonalDebugManifestForPackage UP-TO-DATE
+> Task :processPersonalDebugResources UP-TO-DATE
+> Task :javaPreCompilePersonalDebug UP-TO-DATE
+> Task :prePersonalDebugUnitTestBuild UP-TO-DATE
+> Task :javaPreCompilePersonalDebugUnitTest UP-TO-DATE
+> Task :mergeCorporateDebugNativeDebugMetadata NO-SOURCE
+> Task :mergeCorporateDebugShaders UP-TO-DATE
+> Task :compileCorporateDebugShaders NO-SOURCE
+> Task :generateCorporateDebugAssets UP-TO-DATE
+> Task :mergeCorporateDebugAssets UP-TO-DATE
+> Task :compressCorporateDebugAssets UP-TO-DATE
+> Task :desugarCorporateDebugFileDependencies UP-TO-DATE
+> Task :checkCorporateDebugDuplicateClasses UP-TO-DATE
+> Task :compileCorporateDebugKotlin
+> Task :compilePersonalDebugKotlin
+> Task :mergeExtDexCorporateDebug
+> Task :mergeExtDexCorporateDebug UP-TO-DATE
+> Task :mergeLibDexCorporateDebug UP-TO-DATE
+> Task :mergeCorporateDebugJniLibFolders UP-TO-DATE
+> Task :mergeCorporateDebugNativeLibs NO-SOURCE
+> Task :stripCorporateDebugDebugSymbols NO-SOURCE
+> Task :validateSigningCorporateDebug
+> Task :writeCorporateDebugAppMetadata UP-TO-DATE
+> Task :writeCorporateDebugSigningConfigVersions UP-TO-DATE
+> Task :mergePersonalDebugNativeDebugMetadata NO-SOURCE
+> Task :mergePersonalDebugShaders UP-TO-DATE
+> Task :compilePersonalDebugShaders NO-SOURCE
+> Task :generatePersonalDebugAssets UP-TO-DATE
+> Task :mergePersonalDebugAssets UP-TO-DATE
+> Task :compressPersonalDebugAssets UP-TO-DATE
+> Task :checkPersonalDebugDuplicateClasses UP-TO-DATE
+> Task :desugarPersonalDebugFileDependencies UP-TO-DATE
+> Task :mergeExtDexPersonalDebug UP-TO-DATE
+> Task :mergeLibDexPersonalDebug UP-TO-DATE
+> Task :mergePersonalDebugJniLibFolders UP-TO-DATE
+> Task :mergePersonalDebugNativeLibs NO-SOURCE
+> Task :stripPersonalDebugDebugSymbols NO-SOURCE
+> Task :validateSigningPersonalDebug UP-TO-DATE
+> Task :writePersonalDebugAppMetadata UP-TO-DATE
+> Task :writePersonalDebugSigningConfigVersions UP-TO-DATE
+> Task :preCorporateDebugAndroidTestBuild SKIPPED
+> Task :generateCorporateDebugAndroidTestResValues UP-TO-DATE
+> Task :extractProguardFiles UP-TO-DATE
+> Task :prePersonalDebugAndroidTestBuild SKIPPED
+> Task :generatePersonalDebugAndroidTestResValues UP-TO-DATE
+> Task :compileCorporateDebugJavaWithJavac
+> Task :compileCorporateDebugJavaWithJavac UP-TO-DATE
+> Task :processCorporateDebugJavaRes UP-TO-DATE
+> Task :compilePersonalDebugJavaWithJavac UP-TO-DATE
+> Task :processPersonalDebugJavaRes UP-TO-DATE
+> Task :bundleCorporateDebugClassesToRuntimeJar
+> Task :bundleCorporateDebugClassesToCompileJar
+> Task :bundlePersonalDebugClassesToRuntimeJar
+> Task :bundlePersonalDebugClassesToCompileJar
+> Task :dexBuilderCorporateDebug
+> Task :compilePersonalDebugUnitTestKotlin NO-SOURCE
+> Task :compilePersonalDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :processPersonalDebugUnitTestJavaRes NO-SOURCE
+> Task :testPersonalDebugUnitTest NO-SOURCE
+> Task :mergeCorporateDebugGlobalSynthetics UP-TO-DATE
+> Task :mergeCorporateDebugJavaResource UP-TO-DATE
+> Task :compileCorporateDebugUnitTestKotlin
+> Task :mergeProjectDexCorporateDebug
+> Task :dexBuilderPersonalDebug
+> Task :compileCorporateDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :processCorporateDebugUnitTestJavaRes UP-TO-DATE
+> Task :testCorporateDebugUnitTest
+> Task :mergePersonalDebugGlobalSynthetics UP-TO-DATE
+> Task :mergePersonalDebugJavaResource UP-TO-DATE
+> Task :mergeProjectDexPersonalDebug
+> Task :generateCorporateDebugAndroidTestLintModel
+> Task :generateCorporateDebugLintReportModel
+> Task :generateCorporateDebugUnitTestLintModel
+> Task :packageCorporateDebug
+> Task :packagePersonalDebug
+> Task :createPersonalDebugApkListingFileRedirect UP-TO-DATE
+> Task :assemblePersonalDebug
+> Task :createCorporateDebugApkListingFileRedirect UP-TO-DATE
+> Task :assembleCorporateDebug
+> Task :lintAnalyzeCorporateDebug
+> Task :generatePersonalDebugAndroidTestLintModel
+> Task :generatePersonalDebugLintReportModel
+> Task :generatePersonalDebugUnitTestLintModel
+> Task :lintAnalyzeCorporateDebugAndroidTest
+> Task :lintAnalyzeCorporateDebugUnitTest
+> Task :lintAnalyzePersonalDebug
+> Task :lintAnalyzePersonalDebugAndroidTest
+> Task :lintAnalyzePersonalDebugUnitTest
+
+> Task :lintReportPersonalDebug
+Wrote HTML report to file:///workspace/apps/android-app/build/reports/lint-results-personalDebug.html
+Lint found 1 error, 48 warnings and 2 hints. First failure:
+/workspace/apps/android-agent/src/main/kotlin/com/geops/agent/JournalAgentStore.kt:273: Error: Call requires API level 34 (current min is 26): java.util.stream.Stream#toList [NewApi]
+                .sorted().toList()
+                          ~~~~~~
+
+
+> Task :lintPersonalDebug FAILED
+Lint found 1 error, 48 warnings, 2 hints. First failure:
+
+/workspace/apps/android-agent/src/main/kotlin/com/geops/agent/JournalAgentStore.kt:273: Error: Call requires API level 34 (current min is 26): java.util.stream.Stream#toList [NewApi]
+                .sorted().toList()
+                          ~~~~~~
+
+   Explanation for issues of type "NewApi":
+   This check scans through all the Android API calls in the application and
+   warns about any calls that are not available on all versions targeted by
+   this application (according to its minimum SDK attribute in the manifest).
+
+   If you really want to use this API and don't need to support older devices
+   just set the minSdkVersion in your build.gradle or AndroidManifest.xml
+   files.
+
+   If your code is deliberately accessing newer APIs, and you have ensured
+   (e.g. with conditional execution) that this code will only ever be called
+   on a supported platform, then you can annotate your class or method with
+   the @TargetApi annotation specifying the local minimum SDK to apply, such
+   as @TargetApi(11), such that this check considers 11 rather than your
+   manifest file's minimum SDK as the required API level.
+
+   If you are deliberately setting android: attributes in style definitions,
+   make sure you place this in a values-vNN folder in order to avoid running
+   into runtime conflicts on certain devices where manufacturers have added
+   custom attributes whose ids conflict with the new ones on later platforms.
+
+   Similarly, you can use tools:targetApi="11" in an XML file to indicate that
+   the element will only be inflated in an adequate context.
+
+
+The full lint text report is located at:
+  /workspace/apps/android-app/build/intermediates/lint_intermediate_text_report/personalDebug/lintReportPersonalDebug/lint-results-personalDebug.txt
+
+> Task :lintReportCorporateDebug
+Wrote HTML report to file:///workspace/apps/android-app/build/reports/lint-results-corporateDebug.html
+Lint found 1 error, 67 warnings and 2 hints. First failure:
+/workspace/apps/android-agent/src/main/kotlin/com/geops/agent/JournalAgentStore.kt:273: Error: Call requires API level 34 (current min is 26): java.util.stream.Stream#toList [NewApi]
+                .sorted().toList()
+                          ~~~~~~
+
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':lintPersonalDebug'.
+> Lint found errors in the project; aborting build.
+  
+  Fix the issues identified by lint, or create a baseline to see only new errors.
+  To create a baseline, run `gradlew updateLintBaseline` after adding the following to the module's build.gradle file:
+  ```
+  android {
+      lint {
+          baseline = file("lint-baseline.xml")
+      }
+  }
+  ```
+  For more details, see https://developer.android.com/studio/write/lint#snapshot
+  
+  Lint found 1 error, 48 warnings, 2 hints. First failure:
+  
+  /workspace/apps/android-agent/src/main/kotlin/com/geops/agent/JournalAgentStore.kt:273: Error: Call requires API level 34 (current min is 26): java.util.stream.Stream#toList [NewApi]
+                  .sorted().toList()
+                            ~~~~~~
+  
+     Explanation for issues of type "NewApi":
+     This check scans through all the Android API calls in the application and
+     warns about any calls that are not available on all versions targeted by
+     this application (according to its minimum SDK attribute in the manifest).
+  
+     If you really want to use this API and don't need to support older devices
+     just set the minSdkVersion in your build.gradle or AndroidManifest.xml
+     files.
+  
+     If your code is deliberately accessing newer APIs, and you have ensured
+     (e.g. with conditional execution) that this code will only ever be called
+     on a supported platform, then you can annotate your class or method with
+     the @TargetApi annotation specifying the local minimum SDK to apply, such
+     as @TargetApi(11), such that this check considers 11 rather than your
+     manifest file's minimum SDK as the required API level.
+  
+     If you are deliberately setting android: attributes in style definitions,
+     make sure you place this in a values-vNN folder in order to avoid running
+     into runtime conflicts on certain devices where manufacturers have added
+     custom attributes whose ids conflict with the new ones on later platforms.
+  
+     Similarly, you can use tools:targetApi="11" in an XML file to indicate that
+     the element will only be inflated in an adequate context.
+  
+  
+  The full lint text report is located at:
+    /workspace/apps/android-app/build/intermediates/lint_intermediate_text_report/personalDebug/lintReportPersonalDebug/lint-results-personalDebug.txt
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 11m 49s
+101 actionable tasks: 30 executed, 71 up-to-date

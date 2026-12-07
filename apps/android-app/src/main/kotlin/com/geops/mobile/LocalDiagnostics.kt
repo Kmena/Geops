@@ -16,6 +16,10 @@ import android.os.PowerManager
 import android.os.UserManager
 import com.geops.agent.LocalDiagnosticRules
 import com.geops.agent.GeopsLocationService
+import com.geops.agent.AgentStateFiles
+import com.geops.agent.AndroidKeys
+import com.geops.agent.Identity
+import com.geops.agent.StoragePauseJournal
 import java.time.Instant
 import org.json.JSONArray
 import org.json.JSONObject
@@ -97,6 +101,15 @@ internal object LocalDiagnostics {
         val packageInfo = manager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
         val declared = packageInfo.requestedPermissions?.toSet() ?: emptySet()
         val runtime = AgentRuntime.localEvidence(app)
+        val storageIncident = runCatching {
+            val prefs = app.getSharedPreferences("geops_agent_identity", Context.MODE_PRIVATE)
+            val identity = Identity(prefs.getString("device_id", null) ?: error("device_missing"),
+                prefs.getString("installation_id", null) ?: error("installation_missing"))
+            val key = AndroidKeys.existingStateKey(AgentRuntime.STATE_ALIAS)
+            val stateFile = AgentStateFiles.resolve(app.filesDir.toPath(), identity, key)
+            StoragePauseJournal(stateFile.resolveSibling("${stateFile.fileName}.storage-pause"),
+                key, identity).read()
+        }.getOrNull()
         val location = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val power = app.getSystemService(Context.POWER_SERVICE) as PowerManager
         val network = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -246,7 +259,13 @@ internal object LocalDiagnostics {
                 LifecycleDiagnostics.recent(app))
         } else null
         val sections = listOf(device, DiagnosticSection("Permisos de la APK", permissionLines),
-            execution, gps) + listOfNotNull(lifecycleSection)
+            execution, gps) + listOfNotNull(storageIncident?.let {
+                DiagnosticSection("Almacenamiento GPS", listOf(
+                    "Incidente: ${it.state}",
+                    "Inicio de discontinuidad: ${time(it.openedAtMs)}",
+                    "Última transición: ${time(it.updatedAtMs)}",
+                    "Causa: ${it.reason}"))
+            }, lifecycleSection)
         fun nullable(value: Any?): Any = value ?: JSONObject.NULL
         fun epoch(value: Long?): Any = nullable(value?.let { Instant.ofEpochMilli(it).toString() })
         fun plain(value: String): String = value.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_")
@@ -289,14 +308,29 @@ internal object LocalDiagnostics {
                 .put("service", runtime?.serviceState ?: "UNKNOWN")
                 .put("last_callback_at", epoch(runtime?.lastCallbackAtMs))
                 .put("last_capture_at", epoch(runtime?.lastCaptureAtMs))
+                .put("last_valid_observation_at", epoch(runtime?.lastValidObservationAtMs))
+                .put("last_trajectory_at", epoch(runtime?.lastTrajectoryAtMs))
+                .put("last_trajectory_accuracy_m", nullable(runtime?.lastTrajectoryAccuracyM))
+                .put("movement_state", runtime?.movementState ?: "UNKNOWN")
+                .put("oldest_pending_at", epoch(runtime?.oldestPendingAtMs))
+                .put("valid_observations_recent", nullable(runtime?.validObservationsRecent))
                 .put("last_ack_at", epoch(runtime?.lastAckAtMs))
                 .put("pending_positions", nullable(runtime?.pendingLocations))
+                .put("pending_commercial_evidence", nullable(runtime?.pendingEvidence))
+                .put("provider_recovery_state", runtime?.providerRecoveryState ?: "UNKNOWN")
                 .put("upload_auth_blocked", nullable(runtime?.uploadAuthBlocked))
                 .put("capture_interval_s", nullable(runtime?.captureIntervalS))
                 .put("sync_interval_s", nullable(runtime?.syncIntervalS))
                 .put("policy_revision", nullable(runtime?.policyRevision))
                 .put("tracking_mode", runtime?.trackingMode ?: "UNKNOWN"))
             .put("errors", errors)
+        if (storageIncident != null) wire.put("storage_incident", JSONObject()
+            .put("incident_id", storageIncident.id)
+            .put("state", storageIncident.state)
+            .put("opened_at", Instant.ofEpochMilli(storageIncident.openedAtMs).toString())
+            .put("updated_at", Instant.ofEpochMilli(storageIncident.updatedAtMs).toString())
+            .put("reason", storageIncident.reason.uppercase())
+            .put("pending_at_open", storageIncident.pendingAtOpen))
         return LocalDiagnosticReport(observedAt, sections, wire, permissionDetails,
             runtime?.lastSyncAttemptAtMs)
     }

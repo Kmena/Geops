@@ -41,7 +41,7 @@ fun main(args: Array<String>) {
                         HttpResult(202, wire.getJSONObject("pending_response").toString(), null)
                     else HttpResult(200, wire.getJSONObject("position_ack").toString(), null)
                 }
-                RecordKind.HEALTH -> error("not_requested")
+                RecordKind.HEALTH, RecordKind.EVIDENCE -> error("not_requested")
             }
         }
     }

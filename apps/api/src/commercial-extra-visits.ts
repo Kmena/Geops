@@ -346,7 +346,7 @@ export class CommercialExtraVisitService {
              ON a.tenant_id=v.tenant_id AND a.id=v.assignment_id
              WHERE v.tenant_id=$1 AND v.site_id=g.site_id AND a.agent_id=$2 AND a.state='PLANNED'
                AND a.starts_at<$4 AND a.ends_at>$3)
-           AND EXISTS (SELECT 1 FROM position_event p JOIN agent_device_link l
+           AND EXISTS (SELECT 1 FROM gps_visit_observation p JOIN agent_device_link l
              ON l.tenant_id=p.tenant_id AND l.agent_id=$2 AND l.device_id=p.device_id
              AND l.state<>'REVOKED' AND p.captured_at>=l.valid_from
              AND p.captured_at<coalesce(l.valid_to,'infinity'::timestamptz)
@@ -381,7 +381,7 @@ export class CommercialExtraVisitService {
           `WITH fixes AS (
            SELECT p.*,l.id AS link_id,
              ST_Distance(p.geom,LAG(p.geom) OVER(PARTITION BY p.device_id ORDER BY p.captured_at,p.event_id)) AS move_distance_m
-           FROM position_event p JOIN agent_device_link l ON l.tenant_id=p.tenant_id
+           FROM gps_visit_observation p JOIN agent_device_link l ON l.tenant_id=p.tenant_id
              AND l.agent_id=$2 AND l.device_id=p.device_id AND l.state<>'REVOKED'
              AND p.captured_at>=l.valid_from AND p.captured_at<coalesce(l.valid_to,'infinity'::timestamptz)
            JOIN gps_effective_session e ON e.id=p.session_id AND e.device_id=p.device_id

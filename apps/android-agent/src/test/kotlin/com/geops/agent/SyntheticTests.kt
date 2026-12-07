@@ -55,7 +55,7 @@ private class RecordingDiagnostics : DiagnosticRecorder {
     override fun recent(): List<DiagnosticEvent> = events.toList()
 }
 private fun engine(clock: FakeClock, store: AgentStore = MemoryAgentStore()): Pair<PolicyEngine, AgentStore> =
-    PolicyEngine(Identity(device, installation), clock, store, ::tzdb) to store
+    PolicyEngine(Identity(device, installation), clock, store, null, null, ::tzdb) to store
 private fun PolicyEngine.load(snapshot: Snapshot) { refresh(object : AuthenticatedConfigTransport {
     override fun fetch(identity: Identity) = snapshot
 }) }
@@ -77,6 +77,9 @@ fun main() {
             ack = now - 5_000, pending = 0) == GpsSummaryState.CAPTURE_ACK_OBSERVED)
         check(result("RUNNING_OBSERVED", capture = now + 10_000, pending = 1) ==
             GpsSummaryState.UNKNOWN)
+        check(LocalDiagnosticRules.gpsSummary("RUNNING_OBSERVED", "VALIDATED", 60,
+            now - 8 * 3_600_000L, null, 0, now, now - 60_000L) !=
+            GpsSummaryState.CAPTURE_STALE)
     }
     test("local permissions distinguish declaration, applicability and effective grant") {
         check(LocalDiagnosticRules.permission(false, true, null) ==
@@ -109,7 +112,8 @@ fun main() {
         val clock = FakeClock(wall = midnight - 30_000L)
         val (policy, store) = engine(clock)
         val until = midnight + 2 * 86_400_000L
-        val continuous = snap(from = clock.wall, until = until, windows = emptyList()).copy(
+        val continuous = snap(from = clock.wall, until = until,
+            windows = listOf(Window(scheduled, clock.wall, midnight))).copy(
             serverTimeMs = clock.wall, verifiedAtMs = clock.wall,
             offlineNotAfterMs = midnight + 3_600_000L,
             policy = Policy(policyId, 2, 60, 300, clock.wall, until, 300, true),
@@ -117,6 +121,9 @@ fun main() {
             tzdbVersion = tzdb("UTC"),
             display = PolicyDisplay("MDM", (1..7).toList(), "00:00", "00:00", "UTC"))
         policy.load(continuous)
+        val onlineValidated = store.read().validatedInstance
+        check(onlineValidated?.scheduledId == scheduled)
+        check(policy.nextWindowStartReadOnly() == midnight)
         val runtime = FakeRuntime()
         val controller = TrackingController(Identity(device, installation), clock, policy, store,
             runtime, FakeHealth())
@@ -127,10 +134,22 @@ fun main() {
         controller.tick()
         check(store.read().session?.scheduledId != firstSession)
         check(runtime.running && runtime.registrations == 1 && runtime.pauses == 0)
+        check(TrackingIntentRules.legacyInstance(policy.current(), onlineValidated) == null)
+        check(policy.nextWindowStartReadOnly() == midnight + 86_400_000L)
         check(store.read().pending.count { it.kind == RecordKind.SESSION &&
             JSONObject(it.payload).optString("type") == "STARTED" } == 2)
         check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0, clock.read())) ==
             DiagnosticReason.NONE)
+    }
+    test("V1 recovery intent still requires the online-validated instance") {
+        val clock = FakeClock()
+        val (policy, store) = engine(clock)
+        policy.load(snap())
+        val validated = store.read().validatedInstance
+        check(TrackingIntentRules.legacyInstance(policy.current(), validated) == validated)
+        check(runCatching { TrackingIntentRules.legacyInstance(policy.current(),
+            validated!!.copy(scheduledId = UUID.randomUUID().toString())) }.exceptionOrNull()
+            ?.message == "instance_changed")
     }
     test("R1 encrypted bounded diagnostics retain only closed metadata") {
         val path = Files.createTempFile("geops-diagnostic-", ".bin")
@@ -368,7 +387,7 @@ fun main() {
         clock.bootId = UUID.randomUUID().toString(); check(p.current() == null)
         clock.bootId = boot; clock.advance(7 * 3_600_000); check(p.current() == null)
     }
-    test("ADR-020 v2 authorizes later offline journeys and survives restart within explicit validity") {
+    test("W2-R1 unsigned v2 cannot extend Personal capture past 12 hours") {
         val clock = FakeClock()
         val (policy, store) = engine(clock)
         val offline = snap(until = start + 4 * 86_400_000L).copy(
@@ -381,14 +400,14 @@ fun main() {
         check(policy.current() == null && !policy.autonomousEligible())
         clock.automaticTime = true
         clock.advance(14 * 3_600_000L)
-        check(policy.current() == null && policy.autonomousEligible())
+        check(policy.current() == null && !policy.autonomousEligible())
         clock.advance(10 * 3_600_000L)
-        check(policy.current() != null && policy.current()!!.window.startMs == start + 86_400_000L)
-        val restarted = PolicyEngine(Identity(device, installation), clock, store, ::tzdb)
-        check(restarted.current() != null)
+        check(policy.current() == null)
+        val restarted = PolicyEngine(Identity(device, installation), clock, store, null, null, ::tzdb)
+        check(restarted.current() == null)
         clock.wall += 86_400_000L; clock.elapsed = 1000
         clock.bootId = UUID.randomUUID().toString()
-        check(restarted.current() != null)
+        check(restarted.current() == null)
         clock.wall = start - 1000; clock.bootId = UUID.randomUUID().toString()
         check(restarted.current() == null)
         clock.wall = start + 2 * 86_400_000L; clock.bootId = UUID.randomUUID().toString()
@@ -397,6 +416,95 @@ fun main() {
         clock.automaticTime = true
         clock.wall = start + 4 * 86_400_000L
         check(restarted.current() == null)
+    }
+    test("v2 accepts a recent delayed fix after the clock watermark advances") {
+        val clock = FakeClock()
+        val (policy, store) = engine(clock)
+        val validUntil = start + 4 * 3_600_000L
+        val continuous = snap(from = start, until = validUntil).copy(
+            schemaVersion = 2, assignmentStartMs = start, authorizedUntilMs = validUntil,
+            offlineNotAfterMs = validUntil, tzdbVersion = tzdb("UTC"),
+            policy = Policy(policyId, 2, 60, 300, start, validUntil, 300, true),
+            display = PolicyDisplay("MDM", (1..7).toList(), "00:00", "00:00", "UTC"))
+        policy.load(continuous)
+        val runtime = FakeRuntime()
+        val controller = TrackingController(Identity(device, installation), clock, policy, store,
+            runtime, FakeHealth())
+        controller.tick()
+        clock.advance(6 * 60_000L)
+        val delayed = clock.read().copy(wallMs = clock.wall - 45_000L,
+            elapsedMs = clock.elapsed - 45_000L)
+        check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0, delayed)) ==
+            DiagnosticReason.NONE)
+        check(store.read().lastLocationCapturedMs == delayed.wallMs)
+        val badWall = clock.read().copy(wallMs = clock.wall + 360_000L)
+        check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0, badWall)) ==
+            DiagnosticReason.TIME_ANCHOR_INVALID)
+        val stale = clock.read().copy(wallMs = clock.wall - 121_000L,
+            elapsedMs = clock.elapsed - 121_000L)
+        check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0, stale)) ==
+            DiagnosticReason.STALE_FIX)
+        val future = clock.read().copy(wallMs = clock.wall + 1000L,
+            elapsedMs = clock.elapsed + 1000L)
+        check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0, future)) ==
+            DiagnosticReason.TIME_IN_FUTURE)
+    }
+    test("v2 delayed callbacks at 90 and 120 seconds retain capture time; 121 is stale") {
+        for (delay in listOf(90_000L, 120_000L, 121_000L)) {
+            val clock = FakeClock(); val (policy, store) = engine(clock)
+            val validUntil = start + 4 * 3_600_000L
+            policy.load(snap(from = start, until = validUntil).copy(
+                schemaVersion = 2, assignmentStartMs = start, authorizedUntilMs = validUntil,
+                offlineNotAfterMs = validUntil, tzdbVersion = tzdb("UTC"),
+                policy = Policy(policyId, 2, 60, 300, start, validUntil, 300, true),
+                display = PolicyDisplay("MDM", (1..7).toList(), "00:00", "00:00", "UTC")))
+            val controller = TrackingController(Identity(device, installation), clock, policy, store,
+                FakeRuntime(), FakeHealth())
+            controller.tick(); clock.advance(6 * 60_000L)
+            val acquired = clock.read().copy(wallMs = clock.wall - delay,
+                elapsedMs = clock.elapsed - delay)
+            val result = controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0,
+                acquired, clock.wall))
+            if (delay <= 120_000L) {
+                check(result == DiagnosticReason.NONE)
+                check(store.read().lastLocationCapturedMs == acquired.wallMs)
+            } else check(result == DiagnosticReason.STALE_FIX)
+        }
+    }
+    test("v2 retains the signed anchor of a fix delivered after refresh") {
+        val clock = FakeClock()
+        val (policy, store) = engine(clock)
+        val validUntil = start + 4 * 3_600_000L
+        val continuous = snap(from = start, until = validUntil).copy(
+            schemaVersion = 2, assignmentStartMs = start, authorizedUntilMs = validUntil,
+            offlineNotAfterMs = validUntil, tzdbVersion = tzdb("UTC"),
+            policy = Policy(policyId, 2, 60, 300, start, validUntil, 300, true),
+            display = PolicyDisplay("MDM", (1..7).toList(), "00:00", "00:00", "UTC"))
+        policy.load(continuous)
+        val controller = TrackingController(Identity(device, installation), clock, policy, store,
+            FakeRuntime(), FakeHealth())
+        controller.tick()
+        clock.advance(60_000L)
+        val beforeRefresh = clock.read().copy(wallMs = clock.wall - 10_000L,
+            elapsedMs = clock.elapsed - 10_000L)
+        policy.load(continuous.copy(anchorId = UUID.randomUUID().toString(), serverTimeMs = clock.wall))
+        check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0, beforeRefresh)) ==
+            DiagnosticReason.NONE)
+        val saved = JSONObject(store.read().pending.last { it.kind == RecordKind.LOCATION }.payload)
+        check(saved.getString("capture_anchor_id") == continuous.anchorId)
+        check(saved.getLong("anchor_elapsed_realtime_ms") == 1000L)
+        check(saved.getLong("elapsed_realtime_ms") == beforeRefresh.elapsedMs)
+        clock.advance(60_000L)
+        check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0, clock.read())) ==
+            DiagnosticReason.NONE)
+        val next = JSONObject(store.read().pending.last { it.kind == RecordKind.LOCATION }.payload)
+        check(next.getString("capture_anchor_id") != continuous.anchorId)
+        val beforeReplacement = clock.read().copy(wallMs = clock.wall - 10_000L,
+            elapsedMs = clock.elapsed - 10_000L)
+        policy.load(continuous.copy(assignmentVersion = 8,
+            policy = continuous.policy!!.copy(revision = 3),
+            anchorId = UUID.randomUUID().toString(), serverTimeMs = clock.wall))
+        check(policy.anchoredV2FixTime(beforeReplacement, clock.read()) == null)
     }
     test("P0 diagnostic evaluates a live v2 window without writing the encrypted state") {
         val beforeWindow = ms("2026-10-22T13:59:00Z")
@@ -422,7 +530,7 @@ fun main() {
             override fun read() = store.read()
             override fun update(block: (AgentState) -> Unit): Unit = error("read_only")
         }
-        val diagnostic = PolicyEngine(Identity(device, installation), clock, readOnlyStore, ::tzdb)
+        val diagnostic = PolicyEngine(Identity(device, installation), clock, readOnlyStore, null, null, ::tzdb)
         check(diagnostic.assessReadOnly().reason == DiagnosticReason.OUTSIDE_WINDOW)
         check(diagnostic.nextWindowStartReadOnly() == firstStart)
         clock.advance(2 * 60_000L)
@@ -494,7 +602,7 @@ fun main() {
         clock.elapsed = 120_000
         clock.bootId = UUID.randomUUID().toString()
         val restarted = TrackingController(Identity(device, installation), clock,
-            PolicyEngine(Identity(device, installation), clock, store, ::tzdb), store, FakeRuntime(), FakeHealth())
+            PolicyEngine(Identity(device, installation), clock, store, null, null, ::tzdb), store, FakeRuntime(), FakeHealth())
         restarted.tick()
         check(store.read().pending.count { it.kind == RecordKind.SESSION &&
             JSONObject(it.payload).optString("type") == "STARTED" } == 2)
@@ -559,7 +667,7 @@ fun main() {
         check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0,
             clock.read(), clock.wall)) == DiagnosticReason.NONE)
     }
-    test("ADR-020 v2 exception OFF and replacement are enforced offline") {
+    test("ADR-020 v2 exception OFF and replacement require a fresh Personal authorization") {
         val clock = FakeClock()
         val (policy, _) = engine(clock)
         policy.load(snap(until = start + 4 * 86_400_000L).copy(
@@ -572,6 +680,8 @@ fun main() {
         check(policy.current() == null)
         clock.advance(86_400_000L)
         check(policy.current() == null)
+        policy.load(policy.snapshot()!!.copy(serverTimeMs = clock.wall, verifiedAtMs = clock.wall,
+            offlineNotAfterMs = clock.wall + 12 * 3_600_000L))
         clock.advance(3_600_000L)
         check(policy.current() != null)
     }
@@ -697,6 +807,28 @@ fun main() {
         agent.tick(); check(store.read().session == null && !runtime.running)
         check(store.read().pending.any { it.kind == RecordKind.LOCATION })
     }
+    test("W3 controller advances reference only with durable qualified movement") {
+        val clock = FakeClock(); val (policy, store) = engine(clock)
+        policy.load(snap())
+        val diagnostics = RecordingDiagnostics()
+        val controller = TrackingController(Identity(device, installation), clock, policy,
+            store, FakeRuntime(), FakeHealth(), diagnostics)
+        controller.tick()
+        fun fix(meters: Double): LocationFix = LocationFix(0.0,
+            Math.toDegrees(meters / 6_371_008.8), 5.0, clock.read())
+        clock.advance(60_000L)
+        check(controller.onLocationDecision(fix(0.0)) == DiagnosticReason.NONE)
+        val initial = store.readMetadata().movementReference ?: error("reference_missing")
+        clock.advance(60_000L)
+        check(controller.onLocationDecision(fix(50.0)) == DiagnosticReason.NONE)
+        check(store.readMetadata().movementReference?.eventId == initial.eventId)
+        check(diagnostics.events.any { it.kind == DiagnosticKind.GPS_STATIONARY })
+        clock.advance(60_000L)
+        check(controller.onLocationDecision(fix(55.0)) == DiagnosticReason.NONE)
+        check(store.readMetadata().movementReference?.eventId != initial.eventId)
+        check(diagnostics.events.any { it.kind == DiagnosticKind.GPS_MOVING })
+        check(store.read().pending.count { it.kind == RecordKind.LOCATION } == 3)
+    }
     test("health diagnosis separates GPS, network and uncertain battery cause") {
         val labels = HealthDiagnosis.classify(HealthObservation(2, false, false, true, false, false), false)
         check(labels.contains(ObservedHealthState.BATTERY_CRITICAL))
@@ -704,6 +836,32 @@ fun main() {
         check(labels.contains(ObservedHealthState.NETWORK_UNAVAILABLE))
         check(HealthDiagnosis.classify(HealthObservation(null, null, null, null, null, null), false) ==
             setOf(ObservedHealthState.UNKNOWN))
+    }
+    test("corporate GPS listener loss retries within an authorized window and retains pending events") {
+        val clock = FakeClock(); val (policy, store) = engine(clock)
+        policy.load(snap().copy(schemaVersion = 2, assignmentStartMs = start,
+            authorizedUntilMs = end + 3_600_000L, tzdbVersion = tzdb("America/Guatemala"),
+            ownership = "CORPORATE_MANAGED", trackingMode = "CONTINUOUS",
+            display = PolicyDisplay("Continuous", (1..7).toList(), "00:00", "00:00",
+                "America/Guatemala"), policy = snap().policy!!.copy(mdmContinuous = true)))
+        val runtime = FakeRuntime()
+        val controller = TrackingController(Identity(device, installation), clock, policy, store,
+            runtime, FakeHealth())
+        controller.tick()
+        check(runtime.running && store.read().session?.state == "RUNNING")
+        runtime.running = false; runtime.allowed = false
+        clock.advance(61_000)
+        controller.tick()
+        check(!runtime.running && store.read().pending.any { it.kind == RecordKind.SESSION &&
+            JSONObject(it.payload).optString("type") == "MISSED_START" })
+        val pendingBeforeRecovery = store.read().pending.map { it.id }.toSet()
+        runtime.allowed = true
+        clock.advance(61_000)
+        controller.tick()
+        check(runtime.running && store.read().session?.state == "RUNNING")
+        check(store.read().pending.map { it.id }.containsAll(pendingBeforeRecovery))
+        check(controller.onLocationDecision(LocationFix(14.6, -90.5, 10.0,
+            clock.read(), clock.wall)) == DiagnosticReason.NONE)
     }
     test("policy replacement closes old session before applying new anchor") {
         val clock = FakeClock(); val (p, store) = engine(clock); p.load(snap())
@@ -1112,8 +1270,8 @@ fun main() {
         check(sync.once(RecordKind.LOCATION) == SyncOutcome.RETRY)
         check(store.read().pending.all { !it.quarantined && it.rejectionStatus == 409 &&
             it.rejectionCode == "session_already_open" })
-        check(sync.nextEligibleAtMs() == clock.wall + 2_000)
-        clock.advance(2_000)
+        check(sync.nextEligibleAtMs()!! in clock.wall + 2_000..clock.wall + 2_400)
+        clock.advance(store.read().pending.maxOf { it.retryAfterMs } - clock.wall)
         check(sync.once(RecordKind.LOCATION) == SyncOutcome.ACKED)
         check(calls == 2 && store.read().pending.isEmpty() && store.read().locationsAcked == 1L)
     }
@@ -1380,7 +1538,7 @@ fun main() {
         val after = EncryptedFileAgentStore(path, key)
         network = true; clock.advance(3000); clock.bootId = UUID.randomUUID().toString()
         check(PendingUpload(identity, after, clock, BatchSync(identity, after, clock, transport))
-            .run().status == UploadStatus.EMPTY)
+            .run(expedite = true).status == UploadStatus.EMPTY)
         check(after.read().pending.isEmpty())
         Files.deleteIfExists(path)
     }
@@ -1403,13 +1561,14 @@ fun main() {
         val identity = Identity(device, installation)
         val upload = PendingUpload(identity, store, clock, BatchSync(identity, store, clock, transport))
         val waiting = upload.run()
-        check(waiting.status == UploadStatus.PENDING && waiting.nextDelayMs == 299_000L && calls == 0)
+        check(waiting.status == UploadStatus.PENDING &&
+            waiting.nextDelayMs == 299_000L + TransmissionJitter.delayMs(identity) && calls == 0)
         clock.advance(waiting.nextDelayMs)
         check(upload.run().status == UploadStatus.EMPTY && calls == 1)
     }
     test("R3 401 and 403 block further uploads; foreign identity is never posted") {
         for (status in listOf(401, 403)) {
-            val clock = FakeClock(wall = start + 300_001); val store = MemoryAgentStore(); var calls = 0
+            val clock = FakeClock(wall = start + 360_001); val store = MemoryAgentStore(); var calls = 0
             val id = UUID.randomUUID().toString()
             store.update { it.snapshot = snap(); it.pending.add(PendingRecord(id, RecordKind.HEALTH,
                 JSONObject().put("event_id", id).toString(), start)) }
@@ -1433,7 +1592,7 @@ fun main() {
             .run().status == UploadStatus.IDENTITY_MISMATCH && !called)
     }
     test("R3 revoked PoP session challenge fails closed without discarding the queue") {
-        val clock = FakeClock(wall = start + 300_001); val store = MemoryAgentStore()
+        val clock = FakeClock(wall = start + 360_001); val store = MemoryAgentStore()
         val id = UUID.randomUUID().toString()
         store.update { it.snapshot = snap(); it.pending.add(PendingRecord(id, RecordKind.HEALTH,
             JSONObject().put("event_id", id).toString(), start)) }
@@ -1481,7 +1640,7 @@ fun main() {
     }
     test("R3 429 and 5xx preserve ciphertext queue and retry after backoff") {
         for (status in listOf(429, 500, 503)) {
-            val clock = FakeClock(wall = start + 300_001); val store = MemoryAgentStore()
+            val clock = FakeClock(wall = start + 360_001); val store = MemoryAgentStore()
             val id = UUID.randomUUID().toString()
             store.update { it.snapshot = snap(); it.pending.add(PendingRecord(id, RecordKind.HEALTH,
                 JSONObject().put("event_id", id).toString(), start)) }
@@ -1721,5 +1880,235 @@ fun main() {
         }
         check(provider.currentToken() == token)
         check(provider.currentToken() == token && calls == 2)
+    }
+    test("W2 journal migrates legacy ciphertext, preserves ACK boundary and recovers partial tail") {
+        val root = Files.createTempDirectory("geops-w2-journal-")
+        val path = root.resolve("agent-state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        val ids = (0 until 100).map { "w2-${it.toString().padStart(5, '0')}" }
+        EncryptedFileAgentStore(path, key).update { state ->
+            state.snapshot = snap()
+            ids.forEachIndexed { index, id -> state.pending.add(PendingRecord(id, RecordKind.LOCATION,
+                JSONObject().put("event_id", id).put("captured_at", utc(start + index * 60_000L))
+                    .put("latitude", 14.6).put("longitude", -90.5).toString(),
+                start + index * 60_000L, wireVersion = 3)) }
+        }
+        val legacy = Files.readAllBytes(path)
+        val expected = EncryptedFileAgentStore(path, key).read()
+        val journal = JournalAgentStore(path, key)
+        check(journal.read().pending == expected.pending && journal.read().snapshot == expected.snapshot)
+        check(Files.readAllBytes(path).contentEquals(legacy))
+        check(JournalAgentStore.exists(path))
+        check(runCatching { journal.update { it.pending.removeAt(0) } }.exceptionOrNull()
+            ?.message == "pending_without_ack")
+        check(runCatching { journal.update { it.pending[0] = it.pending[0].copy(payload = "{}") } }
+            .exceptionOrNull()?.message == "pending_original_changed")
+        journal.updateWithAck(setOf(ids[0])) { it.pending.removeAt(0) }
+        journal.update { it.pending[0].attempts++ }
+        val wrongKey = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        check(runCatching { JournalAgentStore(path, wrongKey).read() }.isFailure)
+        val directory = path.resolveSibling("${path.fileName}.w2")
+        val segment = Files.walk(directory).use { paths -> paths.filter {
+            it.fileName.toString().startsWith("segment-") }.findFirst().orElseThrow() }
+        Files.write(segment, byteArrayOf(0, 0), java.nio.file.StandardOpenOption.APPEND)
+        JournalAgentStore.forgetForTest(path)
+        val resumed = JournalAgentStore(path, key)
+        check(resumed.read().pending.map { it.id } == ids.drop(1))
+        check(resumed.read().pending.first().attempts == 1)
+        resumed.compact()
+        resumed.appendLocation(PendingRecord("after-checkpoint", RecordKind.LOCATION,
+            "{\"event_id\":\"after-checkpoint\"}", start + 100 * 60_000L))
+        JournalAgentStore.forgetForTest(path)
+        check(JournalAgentStore(path, key).read().pending.map { it.id } == ids.drop(1) + "after-checkpoint")
+        check(Files.readAllBytes(path).contentEquals(legacy))
+        val manifest = directory.resolve("manifest")
+        val held = directory.resolve("manifest.held")
+        Files.move(manifest, held)
+        check(runCatching { AgentStateFiles.resolve(root, Identity(device, installation), key) }
+            .exceptionOrNull()?.message == "journal_missing_after_migration")
+        Files.move(held, manifest)
+        val checkpoint = directory.resolve("gen-00000001/checkpoint.bin")
+        val damaged = Files.readAllBytes(checkpoint)
+        damaged[damaged.lastIndex] = (damaged.last().toInt() xor 1).toByte()
+        Files.write(checkpoint, damaged)
+        JournalAgentStore.forgetForTest(path)
+        check(JournalAgentStore(path, key).read().pending.map { it.id } ==
+            ids.drop(1) + "after-checkpoint")
+        val backup = directory.resolve("gen-00000001/checkpoint.bak")
+        val brokenBackup = Files.readAllBytes(backup)
+        brokenBackup[brokenBackup.lastIndex] = (brokenBackup.last().toInt() xor 1).toByte()
+        Files.write(backup, brokenBackup)
+        Files.write(checkpoint, damaged)
+        JournalAgentStore.forgetForTest(path)
+        check(runCatching { JournalAgentStore(path, key).read() }.isFailure)
+        check(Files.readAllBytes(path).contentEquals(legacy))
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
+    }
+    test("W2 journal rejects overflow without losing prior IDs and recovers after ACK") {
+        val root = Files.createTempDirectory("geops-w2-full-")
+        val path = root.resolve("state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        val store = JournalAgentStore(path, key, capacityRecords = 10_000)
+        store.update { state -> repeat(10_000) { index -> state.pending.add(PendingRecord(
+            "full-$index", RecordKind.LOCATION, "{\"event_id\":\"full-$index\"}", start + index)) } }
+        check(runCatching { store.update { it.pending.add(PendingRecord("excess", RecordKind.LOCATION,
+            "{}", start)) } }.exceptionOrNull()?.message == "queue_full")
+        check(store.read().pending.size == 10_000 && store.read().pending.first().id == "full-0")
+        store.updateWithAck(setOf("full-0")) { it.pending.removeAt(0) }
+        store.update { it.pending.add(PendingRecord("recovered", RecordKind.LOCATION, "{}", start)) }
+        JournalAgentStore.forgetForTest(path)
+        val recovered = JournalAgentStore(path, key).read().pending
+        check(recovered.size == 10_000 && recovered.first().id == "full-1" &&
+            recovered.last().id == "recovered")
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
+    }
+    test("W2 journal retains a partial ACK and applies only a complete durable ACK") {
+        val root = Files.createTempDirectory("geops-w2-ack-")
+        val path = root.resolve("state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        val store = JournalAgentStore(path, key)
+        val ids = listOf(UUID.randomUUID().toString(), UUID.randomUUID().toString())
+        store.update { state -> ids.forEach { id -> state.pending.add(PendingRecord(id,
+            RecordKind.HEALTH, JSONObject().put("event_id", id).toString(), start)) } }
+        val clock = FakeClock()
+        var calls = 0
+        val transport = object : BatchTransport {
+            override fun post(kind: RecordKind, body: String): HttpResult {
+                calls++
+                val batch = JSONObject(body)
+                return HttpResult(200, JSONObject().put("batch_id", batch.getString("batch_id"))
+                    .put("persisted_at", utc(clock.wall))
+                    .put("accepted_event_ids", JSONArray().put(ids[0]).also { if (calls > 1) it.put(ids[1]) })
+                    .put("duplicate_event_ids", JSONArray()).toString(), null)
+            }
+        }
+        val sync = BatchSync(Identity(device, installation), store, clock, transport)
+        check(sync.once(RecordKind.HEALTH) == SyncOutcome.RETRY)
+        check(store.read().pending.map { it.id } == ids)
+        clock.advance(30_000)
+        check(sync.once(RecordKind.HEALTH) == SyncOutcome.ACKED)
+        JournalAgentStore.forgetForTest(path)
+        check(JournalAgentStore(path, key).read().pending.isEmpty())
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
+    }
+    test("W2 capture reports full storage without stopping GPS and resumes after space returns") {
+        val root = Files.createTempDirectory("geops-w2-capture-full-")
+        val path = root.resolve("state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        val store = JournalAgentStore(path, key, capacityRecords = 10_000)
+        val clock = FakeClock()
+        val policy = PolicyEngine(Identity(device, installation), clock, store)
+        policy.load(snap())
+        val runtime = FakeRuntime()
+        val controller = TrackingController(Identity(device, installation), clock, policy, store,
+            runtime, FakeHealth())
+        controller.tick()
+        val fill = 10_000 - store.read().pending.size
+        store.update { state -> repeat(fill) { index -> state.pending.add(PendingRecord(
+            "filler-$index", RecordKind.HEALTH, "{}", start)) } }
+        clock.advance(60_000)
+        val fix = LocationFix(14.6, -90.5, 8.0, clock.read())
+        check(controller.onLocationResult(fix) == LocationDecision.BUFFER_UNAVAILABLE)
+        check(runtime.isRegistered() && store.read().locationsCaptured == 0L &&
+            store.read().pending.size == 10_000)
+        store.updateWithAck(setOf("filler-0")) { state -> state.pending.removeAll {
+            it.id == "filler-0" } }
+        check(controller.onLocationResult(fix) == LocationDecision.SAVED)
+        JournalAgentStore.forgetForTest(path)
+        val reopened = JournalAgentStore(path, key)
+        val resumed = reopened.read()
+        check(resumed.locationsCaptured == 1L && resumed.pending.size == 10_000 &&
+            resumed.pending.any { it.kind == RecordKind.LOCATION &&
+                JSONObject(it.payload).getString("captured_at") == utc(clock.wall) })
+        clock.bootId = UUID.randomUUID().toString()
+        check(PolicyEngine(Identity(device, installation), clock, reopened).current() == null)
+        check(reopened.read().pending.size == 10_000)
+        clock.wall = start - 60_000
+        check(PolicyEngine(Identity(device, installation), clock, reopened).current() == null)
+        check(reopened.read().pending.size == 10_000)
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
+    }
+    test("W2 physical free-space reserve rejects a new position without touching pending data") {
+        val root = Files.createTempDirectory("geops-w2-reserve-")
+        val path = root.resolve("state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        check(JournalAgentStore(path, key).read().pending.isEmpty())
+        JournalAgentStore.forgetForTest(path)
+        val constrained = JournalAgentStore(path, key, minimumFreeBytes = Long.MAX_VALUE)
+        check(runCatching { constrained.appendLocation(PendingRecord("reserved", RecordKind.LOCATION,
+            "{}", start)) }.exceptionOrNull()?.message == "queue_device_space_full")
+        JournalAgentStore.forgetForTest(path)
+        check(JournalAgentStore(path, key).read().pending.isEmpty())
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
+    }
+    test("W2 migration refuses insufficient reserve and keeps legacy ciphertext") {
+        val root = Files.createTempDirectory("geops-w2-migration-reserve-")
+        val path = root.resolve("state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        EncryptedFileAgentStore(path, key).update { it.pending.add(PendingRecord("held",
+            RecordKind.LOCATION, "{}", start)) }
+        val original = Files.readAllBytes(path)
+        val constrained = JournalAgentStore(path, key, minimumFreeBytes = Long.MAX_VALUE)
+        check(runCatching { constrained.read() }.exceptionOrNull()?.message == "queue_device_space_full")
+        check(Files.readAllBytes(path).contentEquals(original) && !JournalAgentStore.exists(path))
+        JournalAgentStore.forgetForTest(path)
+        check(JournalAgentStore(path, key).read().pending.single().id == "held")
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
+    }
+    test("W2 byte quota compacts an ACKed frame and restarts journal sequence") {
+        val root = Files.createTempDirectory("geops-w2-byte-compaction-")
+        val path = root.resolve("state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        val store = JournalAgentStore(path, key, capacityBytes = 32L * 1024 * 1024)
+        val payload = "x".repeat(17 * 1024 * 1024)
+        store.appendLocation(PendingRecord("first-large", RecordKind.LOCATION, payload, start))
+        store.updateWithAck(setOf("first-large")) { it.pending.clear() }
+        store.appendLocation(PendingRecord("second-large", RecordKind.LOCATION, payload, start + 60_000))
+        JournalAgentStore.forgetForTest(path)
+        val reopened = JournalAgentStore(path, key).read().pending
+        check(reopened.size == 1 && reopened[0].id == "second-large" && reopened[0].payload == payload)
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
+    }
+    test("W2 separate journal handles serialize concurrent capture and ACK") {
+        val root = Files.createTempDirectory("geops-w2-concurrent-")
+        val path = root.resolve("state.bin")
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        val capture = JournalAgentStore(path, key)
+        val ack = JournalAgentStore(path, key)
+        repeat(20) { index -> capture.appendLocation(PendingRecord("seed-$index",
+            RecordKind.LOCATION, "{}", start + index * 60_000L)) }
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val error = java.util.concurrent.atomic.AtomicReference<Throwable?>()
+        val writer = Thread {
+            try {
+                gate.await()
+                repeat(20) { index -> capture.appendLocation(PendingRecord("new-$index",
+                    RecordKind.LOCATION, "{}", start + (20 + index) * 60_000L)) }
+            } catch (failure: Throwable) { error.compareAndSet(null, failure) }
+        }
+        val remover = Thread {
+            try {
+                gate.await()
+                ack.updateWithAck((0 until 10).map { "seed-$it" }.toSet()) { state ->
+                    state.pending.removeAll { it.id.startsWith("seed-") &&
+                        it.id.removePrefix("seed-").toInt() < 10 }
+                }
+            } catch (failure: Throwable) { error.compareAndSet(null, failure) }
+        }
+        writer.start(); remover.start(); gate.countDown()
+        writer.join(); remover.join()
+        error.get()?.let { throw it }
+        JournalAgentStore.forgetForTest(path)
+        val ids = JournalAgentStore(path, key).read().pending.map { it.id }
+        check(ids == (10 until 20).map { "seed-$it" } + (0 until 20).map { "new-$it" })
+        Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach {
+            Files.deleteIfExists(it) } }
     }
 }

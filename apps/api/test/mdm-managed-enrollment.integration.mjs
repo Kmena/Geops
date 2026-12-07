@@ -1,6 +1,6 @@
 // Run only against a fresh disposable geops_verify_* PostGIS database.
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
+import { generateKeyPairSync, randomBytes, randomUUID, sign, verify } from 'node:crypto';
 import pg from 'pg';
 import { applyMigrations } from '../src/db/migration-manager.ts';
 import { AdminAuthService } from '../src/admin-auth/service.ts';
@@ -14,6 +14,7 @@ import { GpsAdministrationService } from '../src/gps-administration.ts';
 import { GpsEventService } from '../src/gps-event-service.ts';
 import { GpsPolicyService } from '../src/gps-policy-service.ts';
 import { GpsContinuityMonitor } from '../src/gps-continuity-monitor.ts';
+import { parseGpsV4Envelope } from '../src/gps-event-contracts.ts';
 
 const url = process.env.DATABASE_URL;
 if (
@@ -24,7 +25,7 @@ if (
   throw new Error('Disposable synthetic DB required');
 const pool = new pg.Pool({ connectionString: url });
 try {
-  assert.equal((await applyMigrations(pool)).length, 44);
+  assert.equal((await applyMigrations(pool)).length, 46);
   const auth = new AdminAuthService(pool, {
     sessionKey: Buffer.alloc(32, 11),
     csrfKey: Buffer.alloc(32, 12),
@@ -159,7 +160,13 @@ try {
     ).rows[0].n,
     0,
   );
-  const config = new GpsDeviceConfigService(pool);
+  const authority = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  let corporateConfigTime = Date.now();
+  const config = new GpsDeviceConfigService(
+    pool,
+    () => new Date(corporateConfigTime),
+    authority.privateKey.export({ format: 'pem', type: 'pkcs8' }),
+  );
   const principal = { deviceId: draft.id, keyId: activated.key_id, sessionId: randomUUID() };
   const v2 = await config.snapshot(principal, randomUUID(), 2);
   assert.equal(v2.active, false, 'MDM enrollment alone does not authorize continuous capture');
@@ -280,51 +287,143 @@ try {
     sign('sha256', managedProof, key.privateKey).toString('base64url'),
   );
   assert.equal(managedActivation.status, 'ACTIVE');
+  corporateConfigTime = Date.now();
   const managedConfig = await config.snapshot(
     { deviceId: authorized.id, keyId: managedActivation.key_id, sessionId: randomUUID() },
     randomUUID(),
     2,
+    true,
   );
   assert.equal(managedConfig.active, true);
   assert.equal(managedConfig.ownership, 'CORPORATE_MANAGED');
   assert.equal(managedConfig.tracking_mode, 'CONTINUOUS');
-  const currentManagedWindow = managedConfig.window_instances.find((window) =>
-    Date.parse(window.start_at) <= Date.parse(managedConfig.server_time) &&
-    Date.parse(managedConfig.server_time) < Date.parse(window.end_at));
+  assert.equal(managedConfig.corporate_decision, 'AUTHORIZE');
+  assert.equal(managedConfig.corporate_continuity, true);
+  const signedPayload = Buffer.from(managedConfig.corporate_proof.payload, 'base64url');
+  assert.equal(JSON.parse(signedPayload.toString()).tenant_id, managedConfig.tenant_id);
+  assert.ok(
+    verify(
+      'RSA-SHA256',
+      Buffer.concat([Buffer.from('GEOPS-CORPORATE-POLICY-V1\n'), signedPayload]),
+      authority.publicKey,
+      Buffer.from(managedConfig.corporate_proof.signature, 'base64url'),
+    ),
+  );
+  assert.equal(
+    (
+      await pool.query(
+        'SELECT corporate_continuity FROM gps_policy_delivery WHERE capture_anchor_id=$1',
+        [managedConfig.capture_anchor_id],
+      )
+    ).rows[0].corporate_continuity,
+    true,
+  );
+  const legacyV2 = await config.snapshot(
+    { deviceId: authorized.id, keyId: managedActivation.key_id, sessionId: randomUUID() },
+    randomUUID(),
+    2,
+  );
+  assert.equal(
+    legacyV2.corporate_proof,
+    undefined,
+    'existing v2 clients retain their strict legacy response shape',
+  );
+  assert.equal(
+    (
+      await pool.query(
+        'SELECT corporate_continuity FROM gps_policy_delivery WHERE capture_anchor_id=$1',
+        [legacyV2.capture_anchor_id],
+      )
+    ).rows[0].corporate_continuity,
+    false,
+  );
+  const currentManagedWindow = managedConfig.window_instances.find(
+    (window) =>
+      Date.parse(window.start_at) <= Date.parse(managedConfig.server_time) &&
+      Date.parse(managedConfig.server_time) < Date.parse(window.end_at),
+  );
   assert.ok(currentManagedWindow, 'continuous MDM window is currently authorized');
-  await pool.query("UPDATE gps_scheduled_session SET state='MISSED' WHERE id=$1",
-    [currentManagedWindow.scheduled_session_id]);
+  await pool.query("UPDATE gps_scheduled_session SET state='MISSED' WHERE id=$1", [
+    currentManagedWindow.scheduled_session_id,
+  ]);
   const repairedConfig = await config.snapshot(
     { deviceId: authorized.id, keyId: managedActivation.key_id, sessionId: randomUUID() },
-    randomUUID(), 2);
-  assert.ok(repairedConfig.active && repairedConfig.window_instances.some((window) =>
-    window.scheduled_session_id === currentManagedWindow.scheduled_session_id),
-    'legacy MISSED state cannot hide an active authorized corporate window');
-  const continuity = new GpsContinuityMonitor(pool,
-    () => new Date(Date.parse(managedConfig.server_time) + 6 * 60_000));
+    randomUUID(),
+    2,
+    true,
+  );
+  assert.ok(
+    repairedConfig.active &&
+      repairedConfig.window_instances.some(
+        (window) => window.scheduled_session_id === currentManagedWindow.scheduled_session_id,
+      ),
+    'legacy MISSED state cannot hide an active authorized corporate window',
+  );
+  const continuity = new GpsContinuityMonitor(
+    pool,
+    () => new Date(Date.parse(managedConfig.server_time) + 6 * 60_000),
+  );
   await continuity.tick();
-  assert.equal((await pool.query(
-    'SELECT count(*)::int AS n FROM gps_continuity_alert WHERE device_id=$1 AND resolved_at IS NULL',
-    [authorized.id])).rows[0].n, 1,
-    'legacy MISSED state cannot silence continuity supervision while authorization is valid');
-  await pool.query(`UPDATE gps_device_ownership SET tracking_authorized=false,
+  assert.equal(
+    (
+      await pool.query(
+        'SELECT count(*)::int AS n FROM gps_continuity_alert WHERE device_id=$1 AND resolved_at IS NULL',
+        [authorized.id],
+      )
+    ).rows[0].n,
+    1,
+    'legacy MISSED state cannot silence continuity supervision while authorization is valid',
+  );
+  await pool.query(
+    `UPDATE gps_device_ownership SET tracking_authorized=false,
     version=version+1,change_reason='Synthetic revocation test' WHERE device_id=$1`,
-    [authorized.id]);
+    [authorized.id],
+  );
+  corporateConfigTime = Date.parse(managedConfig.server_time) + 31 * 86_400_000;
   const revokedConfig = await config.snapshot(
     { deviceId: authorized.id, keyId: managedActivation.key_id, sessionId: randomUUID() },
-    randomUUID(), 2);
-  assert.equal(revokedConfig.active, false,
-    'legacy MISSED fallback cannot extend revoked corporate authorization');
+    randomUUID(),
+    2,
+    true,
+  );
+  assert.equal(
+    revokedConfig.active,
+    false,
+    'legacy MISSED fallback cannot extend revoked corporate authorization',
+  );
+  assert.equal(
+    revokedConfig.corporate_decision,
+    'REVOKE',
+    'only an explicit signed Corporate decision stops persistent capture',
+  );
+  const revokedPayload = Buffer.from(revokedConfig.corporate_proof.payload, 'base64url');
+  assert.ok(
+    verify(
+      'RSA-SHA256',
+      Buffer.concat([Buffer.from('GEOPS-CORPORATE-POLICY-V1\n'), revokedPayload]),
+      authority.publicKey,
+      Buffer.from(revokedConfig.corporate_proof.signature, 'base64url'),
+    ),
+  );
   await continuity.tick();
-  assert.equal((await pool.query(
-    'SELECT resolution_reason FROM gps_continuity_alert WHERE device_id=$1 ORDER BY opened_at DESC LIMIT 1',
-    [authorized.id])).rows[0].resolution_reason, 'POLICY_CHANGED',
-    'revocation closes the alert with a reason distinct from GPS recovery');
-  await pool.query(`UPDATE gps_device_ownership SET tracking_authorized=true,
+  assert.equal(
+    (
+      await pool.query(
+        'SELECT resolution_reason FROM gps_continuity_alert WHERE device_id=$1 ORDER BY opened_at DESC LIMIT 1',
+        [authorized.id],
+      )
+    ).rows[0].resolution_reason,
+    'POLICY_CHANGED',
+    'revocation closes the alert with a reason distinct from GPS recovery',
+  );
+  await pool.query(
+    `UPDATE gps_device_ownership SET tracking_authorized=true,
     version=version+1,change_reason='Synthetic restoration test' WHERE device_id=$1`,
-    [authorized.id]);
-  await pool.query("UPDATE gps_scheduled_session SET state='SCHEDULED' WHERE id=$1",
-    [currentManagedWindow.scheduled_session_id]);
+    [authorized.id],
+  );
+  await pool.query("UPDATE gps_scheduled_session SET state='SCHEDULED' WHERE id=$1", [
+    currentManagedWindow.scheduled_session_id,
+  ]);
   // A visible corporate service starts a new local session after process death.
   // The earlier server session remains OPEN because a crash cannot prove STOPPED.
   const gpsPrincipal = {
@@ -399,6 +498,35 @@ try {
     2,
     'new corporate STARTED and original position IDs ACK after same-window restart',
   );
+  const commercialFix = pointEvent(secondClient, 123_000, 124_000);
+  const commercialWire = {
+    schema_version: 4, batch_id: randomUUID(), device_id: authorized.id,
+    installation_id: managedConfig.installation_id, client_session_id: secondClient,
+    assignment_version: managedConfig.assignment_version,
+    entries: [[2, [commercialFix.event_id, commercialFix.captured_at,
+      commercialFix.latitude, commercialFix.longitude, commercialFix.accuracy_m,
+      commercialFix.boot_id, commercialFix.anchor_elapsed_realtime_ms,
+      commercialFix.elapsed_realtime_ms, commercialFix.capture_anchor_id]]],
+  };
+  const parsedCommercial = parseGpsV4Envelope(commercialWire,
+    Buffer.byteLength(JSON.stringify(commercialWire)));
+  const commercialAck = await gpsEvents.ingestOffline(gpsPrincipal,
+    parsedCommercial.batch, randomUUID(), parsedCommercial.evidenceIds);
+  assert.deepEqual(commercialAck.accepted_event_ids, [commercialFix.event_id]);
+  const storedCommercial = (await pool.query(
+    `SELECT count(*)::int AS commercial,
+      (SELECT count(*)::int FROM position_event WHERE event_id=$1) AS trajectory,
+      (SELECT count(*)::int FROM gps_visit_observation WHERE event_id=$1) AS visit,
+      min(captured_at) AS captured_at
+     FROM gps_compact_commercial_evidence WHERE event_id=$1`,
+    [commercialFix.event_id])).rows[0];
+  assert.equal(storedCommercial.commercial, 1);
+  assert.equal(storedCommercial.trajectory, 0);
+  assert.equal(storedCommercial.visit, 1);
+  assert.equal(storedCommercial.captured_at.toISOString(), commercialFix.captured_at);
+  const commercialReplay = await gpsEvents.ingestOffline(gpsPrincipal,
+    parsedCommercial.batch, randomUUID(), parsedCommercial.evidenceIds);
+  assert.equal(commercialReplay.persisted_at, commercialAck.persisted_at);
   const states = await pool.query(
     `SELECT client_session_id,state,evidence_state FROM gps_effective_session
      WHERE device_id=$1 AND client_session_id=ANY($2::uuid[])`,
@@ -423,6 +551,65 @@ try {
     ).rows[0].n,
     1,
     'same-window restart replay never duplicates a position',
+  );
+  eventNow = Date.parse(managedConfig.server_time) + 48 * 3_600_000 + 3_000;
+  const laterClient = randomUUID();
+  const laterBatch = offlineBatch(
+    laterClient,
+    startEvent(laterClient, 48 * 3_600_000 + 1_000, 48 * 3_600_000 + 2_000),
+    pointEvent(laterClient, 48 * 3_600_000 + 2_000, 48 * 3_600_000 + 3_000),
+  );
+  const laterAck = await gpsEvents.ingestOffline(gpsPrincipal, laterBatch, randomUUID());
+  assert.equal(
+    laterAck.accepted_event_ids.length,
+    2,
+    'signed Corporate delivery accepts an original point after 48 hours offline',
+  );
+  assert.equal(
+    (
+      await pool.query('SELECT captured_at FROM position_event WHERE event_id=$1', [
+        laterBatch.events[1].payload.event_id,
+      ])
+    ).rows[0].captured_at.toISOString(),
+    laterBatch.events[1].payload.captured_at,
+    'Corporate reconciliation preserves the original timestamp',
+  );
+  await pool.query('UPDATE gps_effective_assignment SET superseded_at=now() WHERE device_id=$1', [
+    authorized.id,
+  ]);
+  const changedWhileOffline = await config.snapshot(gpsPrincipal, randomUUID(), 2, true);
+  assert.equal(
+    changedWhileOffline.corporate_decision,
+    'NO_CHANGE',
+    'a missing replacement cannot revoke the last signed Corporate policy',
+  );
+  for (const offlineDays of [7, 30]) {
+    const delta = offlineDays * 86_400_000;
+    eventNow = Date.parse(managedConfig.server_time) + delta + 3_000;
+    const client = randomUUID();
+    const batch = offlineBatch(
+      client,
+      startEvent(client, delta + 1_000, delta + 2_000),
+      pointEvent(client, delta + 2_000, delta + 3_000),
+    );
+    const ack = await gpsEvents.ingestOffline(gpsPrincipal, batch, randomUUID());
+    assert.equal(
+      ack.accepted_event_ids.length,
+      2,
+      `signed Corporate delivery reconciles ${offlineDays} days of offline evidence`,
+    );
+  }
+  eventNow = Date.parse(managedConfig.server_time) + 32 * 86_400_000 + 3_000;
+  const afterRevocationClient = randomUUID();
+  const afterRevocation = offlineBatch(
+    afterRevocationClient,
+    startEvent(afterRevocationClient, 32 * 86_400_000 + 1_000, 32 * 86_400_000 + 2_000),
+    pointEvent(afterRevocationClient, 32 * 86_400_000 + 2_000, 32 * 86_400_000 + 3_000),
+  );
+  await assert.rejects(
+    gpsEvents.ingestOffline(gpsPrincipal, afterRevocation, randomUUID()),
+    { statusCode: 422 },
+    'known signed revocation rejects later evidence without ACK',
   );
   await pool.query("UPDATE geops_device SET status='REVOKED' WHERE id=$1", [authorized.id]);
   const revokedClient = randomUUID();

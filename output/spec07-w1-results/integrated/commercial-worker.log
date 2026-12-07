@@ -1,0 +1,24 @@
+client catalog integration: 76 checks passed
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: site B zone: 401 {"error":{"code":"unauthorized","message":"Unauthorized","request_id":"556832c7-57a0-460b-b123-31922d70c9e6"}}
+    at check (file:///C:/Users/kmena/.codex/worktrees/spec07-adaptive-gps-v108/Geops/apps/api/test/route-catalog.integration.mjs:22:10)
+    at status (file:///C:/Users/kmena/.codex/worktrees/spec07-adaptive-gps-v108/Geops/apps/api/test/route-catalog.integration.mjs:26:3)
+    at file:///C:/Users/kmena/.codex/worktrees/spec07-adaptive-gps-v108/Geops/apps/api/test/route-catalog.integration.mjs:196:3
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.16.0
+Exception: C:\Users\kmena\.codex\worktrees\spec07-adaptive-gps-v108\Geops\scripts\run-spec06-r1-integration.ps1:62
+Line |
+  62 |      if ($LASTEXITCODE -ne 0) { throw "Integration failed: $test" }
+     |                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Integration failed: apps/api/test/route-catalog.integration.mjs

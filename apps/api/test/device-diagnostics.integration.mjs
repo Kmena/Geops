@@ -188,6 +188,16 @@ try {
   };
   const firstPayload = {
     ...base(a.installationId),
+    signal_kind: 'ALIVE',
+    gps: {
+      ...base(a.installationId).gps,
+      last_valid_observation_at: clock.toISOString(),
+      last_trajectory_at: clock.toISOString(),
+      last_trajectory_accuracy_m: 5.5,
+      movement_state: 'STATIONARY',
+      oldest_pending_at: null,
+      valid_observations_recent: 8,
+    },
     lifecycle_events: [interruption],
     lifecycle: {
       heartbeat_at: clock.toISOString(),
@@ -201,6 +211,19 @@ try {
   };
   const first = await a.send(firstPayload);
   check(first.statusCode === 201 && !first.json().duplicate, 'PoP diagnostic stored');
+  const aliveStored = await pool.query(
+    "SELECT payload->>'signal_kind' AS signal_kind FROM device_diagnostic_snapshot WHERE id=$1",
+    [first.json().snapshot_id],
+  );
+  check(aliveStored.rows[0]?.signal_kind === 'ALIVE', 'Alive stored as diagnostic snapshot');
+  check(
+    (
+      await pool.query('SELECT count(*)::int AS n FROM position_event WHERE device_id=$1', [
+        a.deviceId,
+      ])
+    ).rows[0].n === 0,
+    'Alive creates no GPS position',
+  );
   check(
     first.json().accepted_event_ids?.[0] === interruption.event_id,
     'persisted lifecycle event acknowledged by original ID',
@@ -266,6 +289,29 @@ try {
     latest.json().findings.some((f) => f.code === 'GPS_BACKGROUND_PERMISSION_MISSING'),
     'permission finding exposed',
   );
+  const incident = {
+    incident_id: randomUUID(),
+    state: 'OPEN',
+    opened_at: new Date(clock.getTime() - 48 * 3_600_000).toISOString(),
+    updated_at: clock.toISOString(),
+    reason: 'QUEUE_FULL',
+    pending_at_open: 10_000,
+  };
+  const storagePayload = { ...base(a.installationId, 5), storage_incident: incident };
+  const storageReceipt = await a.send(storagePayload);
+  check(storageReceipt.statusCode === 201, 'storage incident snapshot ACK persisted');
+  check(
+    (await a.send(storagePayload)).json().snapshot_id === storageReceipt.json().snapshot_id,
+    'incident snapshot retry is idempotent',
+  );
+  const storageDetail = await admin(`/v1/admin/mdm/devices/${a.deviceId}/diagnostics`);
+  check(
+    storageDetail.json().payload.storage_incident?.incident_id === incident.incident_id &&
+      storageDetail
+        .json()
+        .findings.some((finding) => finding.code === 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL'),
+    'tenant-scoped MDM detail retains original incident ID and finding',
+  );
   await pool.query(
     `INSERT INTO gps_device_ownership(device_id,ownership,mdm_state,
     verification_source,evidence_ref,verified_at,valid_until,tracking_authorized,
@@ -320,6 +366,10 @@ try {
     'stale diagnostic list',
   );
   const stale = await admin(`/v1/admin/mdm/devices/${a.deviceId}/diagnostics`);
+  check(
+    stale.json().findings.some((finding) => finding.code === 'GPS_EXTENDED_DEAD_TIME_STORAGE_FULL'),
+    'known open storage incident remains visible when telemetry is stale',
+  );
   check(
     !stale.json().findings.some((f) => f.code === 'GPS_SERVICE_NOT_RUNNING'),
     'stale evidence does not assert stopped service',

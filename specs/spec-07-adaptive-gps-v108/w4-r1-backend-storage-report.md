@@ -1,0 +1,3 @@
+# W4-R1 — Almacenamiento backend sintético
+
+En PostGIS 18.6 descartable, misma observación con geografía exacta: tupla de `position_event` **301 bytes**, tupla de `gps_compact_commercial_evidence` **285 bytes**. Con 1.440 copias sintéticas, crecimiento de tabla e índices: **991.232 bytes** frente a **679.936 bytes** (31,41 % menos). El test verificó distancia geográfica de 0 m y que la vista comercial contiene ambas fuentes, con cero filas de trayectoria para el ID compacto. Toda inserción del benchmark se revirtió en la transacción. No equivale al almacenamiento total del backend bajo mezcla real ni mide WAL, vacuum o rendimiento de consulta sin GiST.

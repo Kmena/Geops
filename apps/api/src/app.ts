@@ -154,6 +154,7 @@ export function createApp(options: AppOptions): FastifyInstance {
         options.deviceSessions,
         options.gpsEvents,
         options.gpsMixedIngest,
+        options.deviceDiagnostics,
       );
     if (options.deviceDiagnostics && options.deviceSessions)
       registerDeviceDiagnosticsRoutes(

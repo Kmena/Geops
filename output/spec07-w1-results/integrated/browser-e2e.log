@@ -1,0 +1,5 @@
+client catalog integration: 76 checks passed
+SPEC-06 R2 extra visit integration: 27 checks passed (synthetic PostGIS)
+SPEC-06 W5 browser fixture: no-route extra, insufficient visit and long track persisted.
+W6-R1 persisted KMZ review fixtures available
+W6-R1 Chromium: 22 checks passed.

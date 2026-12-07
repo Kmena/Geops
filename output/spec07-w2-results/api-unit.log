@@ -1,0 +1,216 @@
+
+> @geops/api@0.1.0 test
+> node --test --test-isolation=none test/mdm-oauth.test.mjs test/mdm-oauth-secret-export.test.mjs && tsx --test test/foundation.test.ts test/mdm-provider.test.ts test/mdm-real.test.ts test/mdm-policy.test.ts test/mdm-disabled.test.ts test/mdm-web-oauth.test.ts test/visit-dwell-engine.test.ts test/visit-technical-staging.test.ts test/visit-technical-preview.test.ts && node --import tsx --test test/staging-cookie.test.mjs && node --import tsx --test --test-isolation=none test/gps-continuity.unit.test.mjs
+
+✔ local grant export writes all secrets once without overwriting an existing grant (31.1737ms)
+✔ local grant export refuses a partial destination and leaves prior data untouched (10.1656ms)
+✔ faltan credenciales (0.5484ms)
+✔ state inválido no intercambia código (3.0721ms)
+✔ PKCE y URL de autorización omiten secreto y tokens (1.0816ms)
+✔ código vencido devuelve error sanitizado (67.0753ms)
+✔ token vencido se renueva antes de lectura (4.4ms)
+✔ scope insuficiente no conserva token (3.34ms)
+✔ región de tenant incorrecta bloquea intercambio (1.1961ms)
+✔ respuesta vacía es éxito autenticado (3.5089ms)
+✔ rate limiting conserva Retry-After numérico sanitizado (2.9066ms)
+✔ error de conexión se sanitiza (0.8523ms)
+✔ 403 no revela cuerpo ni token (1.2476ms)
+✔ clientes MSP se listan sin inventar X-CUSTOMER (2.7782ms)
+✔ 401 renueva una vez y reintenta sin exponer cuerpo (2.107ms)
+✔ desconexión revoca refresh token por POST sin incluirlo en URL (2.1234ms)
+✔ ID MSP grande conserva sus dígitos exactos (1.5863ms)
+✔ redirección MDM se informa sin seguirla ni filtrar Location (0.6986ms)
+✔ Zoho invalid_code con HTTP 200 se trata como grant rechazado (0.9625ms)
+✔ X-CUSTOMER conserva un ID largo como string (0.8659ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 215.1845
+✖ test\foundation.test.ts (38.0261ms)
+✖ test\mdm-disabled.test.ts (33.7131ms)
+✖ test\mdm-policy.test.ts (31.7762ms)
+✖ test\mdm-provider.test.ts (27.5434ms)
+✖ test\mdm-real.test.ts (19.0207ms)
+✖ test\mdm-web-oauth.test.ts (15.8196ms)
+✖ test\visit-dwell-engine.test.ts (12.8578ms)
+✖ test\visit-technical-preview.test.ts (4.8906ms)
+✖ test\visit-technical-staging.test.ts (2.8138ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 0
+ℹ fail 9
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 98.3934
+
+✖ failing tests:
+
+test at test\foundation.test.ts:1:1
+✖ test\foundation.test.ts (38.0261ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at FileTest.start (node:internal/test_runner/test:1177:17)
+      at runTestFile (node:internal/test_runner/runner:536:32)
+      at node:internal/test_runner/runner:925:25
+      at node:internal/per_context/primordials:561:37
+      at new Promise (<anonymous>) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at test\mdm-disabled.test.ts:1:1
+✖ test\mdm-disabled.test.ts (33.7131ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at FileTest.start (node:internal/test_runner/test:1177:17)
+      at runTestFile (node:internal/test_runner/runner:536:32)
+      at node:internal/test_runner/runner:925:25
+      at node:internal/per_context/primordials:561:37
+      at new Promise (<anonymous>) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at test\mdm-policy.test.ts:1:1
+✖ test\mdm-policy.test.ts (31.7762ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at FileTest.start (node:internal/test_runner/test:1177:17)
+      at runTestFile (node:internal/test_runner/runner:536:32)
+      at node:internal/test_runner/runner:925:25
+      at node:internal/per_context/primordials:561:37
+      at new Promise (<anonymous>) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at test\mdm-provider.test.ts:1:1
+✖ test\mdm-provider.test.ts (27.5434ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at FileTest.start (node:internal/test_runner/test:1177:17)
+      at runTestFile (node:internal/test_runner/runner:536:32)
+      at node:internal/test_runner/runner:925:25
+      at node:internal/per_context/primordials:561:37
+      at new Promise (<anonymous>) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at test\mdm-real.test.ts:1:1
+✖ test\mdm-real.test.ts (19.0207ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at FileTest.start (node:internal/test_runner/test:1177:17)
+      at runTestFile (node:internal/test_runner/runner:536:32)
+      at node:internal/test_runner/runner:925:25
+      at node:internal/per_context/primordials:561:37
+      at new Promise (<anonymous>) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at test\mdm-web-oauth.test.ts:1:1
+✖ test\mdm-web-oauth.test.ts (15.8196ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at FileTest.start (node:internal/test_runner/test:1177:17)
+      at runTestFile (node:internal/test_runner/runner:536:32)
+      at node:internal/test_runner/runner:925:25
+      at node:internal/per_context/primordials:561:37
+      at new Promise (<anonymous>) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at test\visit-dwell-engine.test.ts:1:1
+✖ test\visit-dwell-engine.test.ts (12.8578ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at FileTest.start (node:internal/test_runner/test:1177:17)
+      at runTestFile (node:internal/test_runner/runner:536:32)
+      at node:internal/test_runner/runner:925:25
+      at node:internal/per_context/primordials:561:37
+      at new Promise (<anonymous>) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at test\visit-technical-preview.test.ts:1:1
+✖ test\visit-technical-preview.test.ts (4.8906ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at FileTest.postRun (node:internal/test_runner/test:1447:19)
+      at FileTest.run (node:internal/test_runner/test:1372:12) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+
+test at test\visit-technical-staging.test.ts:1:1
+✖ test\visit-technical-staging.test.ts (2.8138ms)
+  Error: spawn EPERM
+      at ChildProcess.spawn (node:internal/child_process:441:11)
+      at spawn (node:child_process:796:9)
+      at TestContext.<anonymous> (node:internal/test_runner/runner:454:19)
+      at FileTest.runInAsyncScope (node:async_hooks:227:14)
+      at FileTest.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at FileTest.postRun (node:internal/test_runner/test:1447:19)
+      at FileTest.run (node:internal/test_runner/test:1372:12) {
+    errno: -4048,
+    code: 'EPERM',
+    syscall: 'spawn'
+  }
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path C:\Users\kmena\.codex\worktrees\spec07-adaptive-gps-v108\Geops\apps\api
+npm error workspace @geops/api@0.1.0
+npm error location C:\Users\kmena\.codex\worktrees\spec07-adaptive-gps-v108\Geops\apps\api
+npm error command failed
+npm error command C:\Windows\system32\cmd.exe /d /s /c node --test --test-isolation=none test/mdm-oauth.test.mjs test/mdm-oauth-secret-export.test.mjs && tsx --test test/foundation.test.ts test/mdm-provider.test.ts test/mdm-real.test.ts test/mdm-policy.test.ts test/mdm-disabled.test.ts test/mdm-web-oauth.test.ts test/visit-dwell-engine.test.ts test/visit-technical-staging.test.ts test/visit-technical-preview.test.ts && node --import tsx --test test/staging-cookie.test.mjs && node --import tsx --test --test-isolation=none test/gps-continuity.unit.test.mjs

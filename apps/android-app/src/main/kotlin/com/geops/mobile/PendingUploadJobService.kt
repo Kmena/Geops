@@ -15,7 +15,7 @@ import com.geops.agent.DiagnosticEvent
 import com.geops.agent.DiagnosticKind
 import com.geops.agent.DiagnosticReason
 import com.geops.agent.EncryptedDiagnosticJournal
-import com.geops.agent.EncryptedFileAgentStore
+import com.geops.agent.JournalAgentStore
 import com.geops.agent.HttpsEnrollmentTransport
 import com.geops.agent.Identity
 import com.geops.agent.PendingUpload
@@ -41,12 +41,19 @@ class PendingUploadJobService : JobService() {
     private val stopped = AtomicBoolean(false)
 
     override fun onStartJob(params: JobParameters): Boolean {
+        if (AppVariant.corporate) LifecycleDiagnostics.notePersistentJob(this)
         if (!running.compareAndSet(false, true)) return false // The other job drains the same queue.
         stopped.set(false)
         executor.execute {
             var retry = false
             var nextDelayMs: Long? = null
+            var claimed = false
             try {
+                claimed = UploadDrainGate.tryAcquire()
+                if (!claimed) {
+                    retry = true // The foreground service is draining this same queue.
+                    return@execute
+                }
                 val context = applicationContext
                 val preferences = context.getSharedPreferences("geops_agent_identity", Context.MODE_PRIVATE)
                 val deviceId = preferences.getString("device_id", null)
@@ -56,7 +63,10 @@ class PendingUploadJobService : JobService() {
                     val identity = Identity(deviceId, installationId)
                     val key = AndroidKeys.existingStateKey(AgentRuntime.STATE_ALIAS)
                     val stateFile = AgentStateFiles.resolve(context.filesDir.toPath(), identity, key)
-                    val store = EncryptedFileAgentStore(stateFile, key)
+                    val store = JournalAgentStore(stateFile, key)
+                    val storagePause = com.geops.agent.StoragePauseJournal(
+                        stateFile.resolveSibling("${stateFile.fileName}.storage-pause"), key, identity)
+                    val combinedAlive = if (AppVariant.corporate) AndroidCombinedAlive(context) else null
                     if (store.read().hasUploadWork(identity) && !store.read().uploadAuthBlocked) {
                         val clock = AndroidAgentClock(applicationContext) { "upload-only" }
                         val diagnostics = EncryptedDiagnosticJournal(
@@ -67,23 +77,28 @@ class PendingUploadJobService : JobService() {
                         val http = PopHttpClient(SYNTHETIC_STAGING_BASE_URL, session,
                             AndroidKeys.existingSigningKey(AgentRuntime.SIGNING_ALIAS, keyId), clock)
                         val sync = BatchSync(identity, store, clock,
-                            PopBatchTransport(http, healthContractApproved = true), diagnostics)
-                        val result = PendingUpload(identity, store, clock, sync).run(12) { stopped.get() }
+                            PopBatchTransport(http, healthContractApproved = true), diagnostics,
+                            combinedAlive = combinedAlive)
+                        val result = PendingUpload(identity, store, clock, sync).run(12, { stopped.get() })
                         when (result.status) {
                             UploadStatus.PENDING -> nextDelayMs = result.nextDelayMs
                             UploadStatus.AUTH_REQUIRED -> {
-                                SyncJobs.cancelUploads(context)
+                                if (AppVariant.corporate) nextDelayMs = 5 * 60_000L
+                                else SyncJobs.cancelUploads(context)
                                 AgentRuntime.onUploadAuthorizationRejected(context)
                             }
                             UploadStatus.IDENTITY_MISMATCH -> SyncJobs.cancelUploads(context)
                             UploadStatus.EMPTY -> Unit
                         }
                     }
+                    if (!stopped.get() && storagePause.read()?.state in setOf("OPEN", "RECOVERING") &&
+                        storagePause.tryResume(store, System.currentTimeMillis()))
+                        WindowWakeScheduler.reconcile(context)
                     if (!stopped.get() && !AgentRuntime.isRunning())
                         refreshDormantPolicy(context, identity, keyId, store, key)
-                    if (!stopped.get()) {
+                    if (!stopped.get() && combinedAlive?.attempted != true) {
                         try {
-                            if (DiagnosticOutbox.upload(context) { stopped.get() }) retry = true
+                            if (DiagnosticOutbox.upload(context, { stopped.get() })) retry = true
                         } catch (_: Exception) {
                             // The encrypted diagnostic outbox remains intact for the next constrained job.
                             retry = true
@@ -94,11 +109,13 @@ class PendingUploadJobService : JobService() {
                 // The encrypted queue is left intact. Never log exception text or request payloads.
                 retry = true
             } finally {
+                if (claimed) UploadDrainGate.release()
                 running.set(false)
                 if (!stopped.get()) {
                     jobFinished(params, retry)
-                    if (!retry) nextDelayMs?.let { delay ->
-                        runCatching { SyncJobs.enqueuePending(this, delay) }
+                    if (!retry) {
+                        val delay = nextDelayMs ?: if (AppVariant.corporate) 600_000L else null
+                        delay?.let { runCatching { SyncJobs.enqueuePending(this, it) } }
                     }
                 }
             }
@@ -118,10 +135,10 @@ class PendingUploadJobService : JobService() {
     }
 
     private fun refreshDormantPolicy(context: Context, identity: Identity, keyId: String,
-                                     store: EncryptedFileAgentStore, key: javax.crypto.SecretKey) {
+                                     store: JournalAgentStore, key: javax.crypto.SecretKey) {
         val state = store.read()
         // A user stop or authentication rejection must never be undone by a background poll.
-        if (state.uploadAuthBlocked || state.snapshot == null ||
+        if ((!AppVariant.corporate && state.uploadAuthBlocked) || state.snapshot == null ||
             (!state.autonomousEnabled && state.snapshot?.active != false)) return
         val clock = AndroidAgentClock(context) { AgentRuntime.currentBootId(context) }
         val diagnostics = EncryptedDiagnosticJournal(
@@ -132,7 +149,8 @@ class PendingUploadJobService : JobService() {
                 HttpsEnrollmentTransport(SYNTHETIC_STAGING_BASE_URL))
             val http = PopHttpClient(SYNTHETIC_STAGING_BASE_URL, session,
                 AndroidKeys.existingSigningKey(AgentRuntime.SIGNING_ALIAS, keyId), clock)
-            val policy = PolicyEngine(identity, clock, store) {
+            val policy = PolicyEngine(identity, clock, store, AppVariant.corporatePolicyVerifier,
+                AppVariant.corporateRevocationFloor) {
                 android.icu.util.TimeZone.getTZDataVersion()
             }
             val before = clock.read()
@@ -140,9 +158,13 @@ class PendingUploadJobService : JobService() {
             val incoming = AppVariant.checked(PopConfigTransport(http)).fetch(identity)
             if (stopped.get() || AgentRuntime.isRunning()) return
             val latest = store.read()
-            if (latest.uploadAuthBlocked ||
+            if ((!AppVariant.corporate && latest.uploadAuthBlocked) ||
                 (!latest.autonomousEnabled && latest.snapshot?.active != false)) return
             val snapshot = policy.acceptFetched(incoming, before, clock.read())
+            if (store.readMetadata().uploadAuthBlocked) {
+                store.updateMetadata { it.uploadAuthBlocked = false }
+                if (store.read().hasUploadWork(identity)) SyncJobs.enqueuePending(context, 600_000L)
+            }
             diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.POLICY_RECEIVED,
                 System.currentTimeMillis(), assignmentVersion = snapshot.assignmentVersion,
                 policyRevision = snapshot.policy?.revision))
@@ -154,6 +176,13 @@ class PendingUploadJobService : JobService() {
                 WindowWakeScheduler.blockForAuthorization(context)
         }
     }
+}
+
+/** One process-wide drain for the foreground service and both persisted jobs. */
+internal object UploadDrainGate {
+    private val active = AtomicBoolean(false)
+    fun tryAcquire(): Boolean = active.compareAndSet(false, true)
+    fun release() { check(active.compareAndSet(true, false)) }
 }
 
 /** Distinct persisted jobs: prompt upload and a 15-minute backlog safety sweep. */
@@ -175,12 +204,21 @@ object SyncJobs {
             check(jobs.schedule(builder(context, SWEEP_ID).setPeriodic(SWEEP_MS).build()) == JobScheduler.RESULT_SUCCESS)
     }
 
-    @Synchronized fun enqueuePending(context: Context, minimumDelayMs: Long = 300_000L) {
+    @Synchronized fun enqueuePending(context: Context, minimumDelayMs: Long = 600_000L) {
         ensureSweep(context)
         val jobs = scheduler(context)
         if (!PendingUploadJobService.isRunning() && jobs.getPendingJob(PROMPT_ID) == null)
             check(jobs.schedule(builder(context, PROMPT_ID)
                 .setMinimumLatency(minimumDelayMs.coerceIn(0, 3_600_000L)).build()) == JobScheduler.RESULT_SUCCESS)
+    }
+
+    /** Replace only the prompt job after validated network/provider recovery. The
+     * encrypted queues and the periodic safety sweep remain untouched. */
+    @Synchronized fun enqueuePendingNow(context: Context) {
+        ensureSweep(context)
+        if (!PendingUploadJobService.isRunning())
+            check(scheduler(context).schedule(builder(context, PROMPT_ID).build()) ==
+                JobScheduler.RESULT_SUCCESS)
     }
 
     @Synchronized fun cancelUploads(context: Context) {
