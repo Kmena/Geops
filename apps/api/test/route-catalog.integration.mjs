@@ -44,7 +44,7 @@ try {
     readinessProbe: async () => true,
     logLevel: 'silent',
     adminAuth: auth,
-    clientCatalog: new ClientCatalogService(pool, { max_radius_m: 500, max_dwell_s: 3600 }),
+      clientCatalog: new ClientCatalogService(pool, { min_radius_m: 60, max_radius_m: 500, max_dwell_s: 3600 }),
     routeCatalog: new RouteCatalogService(pool, { max_radius_m: 500, max_dwell_s: 3600 }),
     secureCookie: false,
   });

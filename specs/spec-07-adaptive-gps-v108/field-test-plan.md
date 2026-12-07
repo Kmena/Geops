@@ -1,5 +1,9 @@
 # Protocolo físico de 48 horas — Motorola Moto G06
 
+## Adenda W3-R1 + W4, pendiente de ejecución física
+
+En un Moto G06 exclusivo de laboratorio y autorizado, verificar radio mínimo 60 m sin alterar geozonas operativas, cruces <50 m, equivalencia de visitas con lotes compactos, 600 s solicitados frente a tiempos reales, Alive sin GPS, Wi-Fi con INTERNET y sin VALIDATED, reconexión con backlog, jitter entre 25/50/100 dispositivos y ACK/compactación/reboot. Registrar bytes HTTP, número de requests, heap/RSS, consumo y digest de pendientes. Mantener worker comercial operativo apagado. La simulación y los builds debug no certifican esta matriz.
+
 ## Adenda W3 — protocolo exclusivo de laboratorio
 
 Sin tocar dispositivos operativos, preparar fixtures de reposo 1/8/24 h, 10/25/49/50/51/55 m, caminata, vehículo, pérdida real de GPS, reinicio offline, ACK/compactación, almacenamiento lleno y revocación. Registrar solicitud/callback/fix válido/posición/evidencia comercial por separado. Para geozonas ensayar entrada 20 m, salida 30 m, cercanas/superpuestas, 600 s acumulados y huecos. Comparar los mismos fixes con SPEC-06 antes de activar descarte. La duración simulada no equivale a ensayo físico ni certifica Moto G06. Medir memoria retenida tras GC y RSS además de pico de heap, sin alterar la cuota W2.

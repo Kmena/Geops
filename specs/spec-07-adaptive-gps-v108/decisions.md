@@ -60,6 +60,10 @@ Estos valores no prueban que la política instalada ya los use. Se conserva la r
 
 No se ha aprobado decisión destructiva ni promoción operativa.
 
+## W3-R1 + W4, autorización de laboratorio (7 diciembre 2026)
+
+Se aprueban conjuntamente el radio comercial circular mínimo de 60 m, radio predeterminado de 100 m, trayectoria >50 m, evidencia comercial compacta, transmisión nominal 600 s, Alive Signal, recuperación y jitter. El mínimo se aplica a nuevas revisiones; revisiones históricas son inmutables y no se corrigen sin revisión de negocio. La regla SPEC-06 de 600 s acumulados no cambia. Una política firmada antigua de 300 s sigue siendo válida hasta sustitución verificable; no se reescribe localmente. La activación del descarte de puntos depende de equivalencia comercial exacta y ACK durable. W2 permanece `PARTIAL_LAB`. No se autoriza W5, release, despliegue, MDM ni datos operativos.
+
 ## Alcance y decisiones W2
 
 - W2 se autorizó para persistencia segura, capacidad de 43 200 posiciones nominales con margen, migración y regresión de laboratorio. El filtro >50 m, sincronización 600 s y Alive Signal no se implementan aquí.

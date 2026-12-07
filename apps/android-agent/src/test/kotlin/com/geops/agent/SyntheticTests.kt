@@ -1224,8 +1224,8 @@ fun main() {
         check(sync.once(RecordKind.LOCATION) == SyncOutcome.RETRY)
         check(store.read().pending.all { !it.quarantined && it.rejectionStatus == 409 &&
             it.rejectionCode == "session_already_open" })
-        check(sync.nextEligibleAtMs() == clock.wall + 2_000)
-        clock.advance(2_000)
+        check(sync.nextEligibleAtMs()!! in clock.wall + 2_000..clock.wall + 2_400)
+        clock.advance(store.read().pending.maxOf { it.retryAfterMs } - clock.wall)
         check(sync.once(RecordKind.LOCATION) == SyncOutcome.ACKED)
         check(calls == 2 && store.read().pending.isEmpty() && store.read().locationsAcked == 1L)
     }
@@ -1492,7 +1492,7 @@ fun main() {
         val after = EncryptedFileAgentStore(path, key)
         network = true; clock.advance(3000); clock.bootId = UUID.randomUUID().toString()
         check(PendingUpload(identity, after, clock, BatchSync(identity, after, clock, transport))
-            .run().status == UploadStatus.EMPTY)
+            .run(expedite = true).status == UploadStatus.EMPTY)
         check(after.read().pending.isEmpty())
         Files.deleteIfExists(path)
     }
@@ -1515,13 +1515,14 @@ fun main() {
         val identity = Identity(device, installation)
         val upload = PendingUpload(identity, store, clock, BatchSync(identity, store, clock, transport))
         val waiting = upload.run()
-        check(waiting.status == UploadStatus.PENDING && waiting.nextDelayMs == 299_000L && calls == 0)
+        check(waiting.status == UploadStatus.PENDING &&
+            waiting.nextDelayMs == 299_000L + TransmissionJitter.delayMs(identity) && calls == 0)
         clock.advance(waiting.nextDelayMs)
         check(upload.run().status == UploadStatus.EMPTY && calls == 1)
     }
     test("R3 401 and 403 block further uploads; foreign identity is never posted") {
         for (status in listOf(401, 403)) {
-            val clock = FakeClock(wall = start + 300_001); val store = MemoryAgentStore(); var calls = 0
+            val clock = FakeClock(wall = start + 360_001); val store = MemoryAgentStore(); var calls = 0
             val id = UUID.randomUUID().toString()
             store.update { it.snapshot = snap(); it.pending.add(PendingRecord(id, RecordKind.HEALTH,
                 JSONObject().put("event_id", id).toString(), start)) }
@@ -1545,7 +1546,7 @@ fun main() {
             .run().status == UploadStatus.IDENTITY_MISMATCH && !called)
     }
     test("R3 revoked PoP session challenge fails closed without discarding the queue") {
-        val clock = FakeClock(wall = start + 300_001); val store = MemoryAgentStore()
+        val clock = FakeClock(wall = start + 360_001); val store = MemoryAgentStore()
         val id = UUID.randomUUID().toString()
         store.update { it.snapshot = snap(); it.pending.add(PendingRecord(id, RecordKind.HEALTH,
             JSONObject().put("event_id", id).toString(), start)) }
@@ -1593,7 +1594,7 @@ fun main() {
     }
     test("R3 429 and 5xx preserve ciphertext queue and retry after backoff") {
         for (status in listOf(429, 500, 503)) {
-            val clock = FakeClock(wall = start + 300_001); val store = MemoryAgentStore()
+            val clock = FakeClock(wall = start + 360_001); val store = MemoryAgentStore()
             val id = UUID.randomUUID().toString()
             store.update { it.snapshot = snap(); it.pending.add(PendingRecord(id, RecordKind.HEALTH,
                 JSONObject().put("event_id", id).toString(), start)) }

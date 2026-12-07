@@ -103,3 +103,7 @@ sequenceDiagram
 ```
 
 No hay garantía de callback cada 60 s ni ejecución exacta cada 600 s. La visibilidad, batería, Doze y políticas MDM se medirán en campo.
+
+## Delta de arquitectura W3-R1 + W4
+
+`client-catalog.ts` es el único escritor de `client_geofence_revision`: valida >=60 m antes de insertar, conserva revisión histórica y ofrece límite a Web. En Android, la política firmada proporciona `sync_interval_s`; las políticas MDM nuevas usan 600 s. `TransmissionJitter` deriva un desfase SHA-256 de identidad de instalación, acotado a 60 s, únicamente para la cadencia normal; un retorno de red puede adelantar el drenaje. `UploadDrainGate` mantiene un solo drenaje de cola por proceso y `BatchSync` aplica backoff con jitter, respetando `Retry-After`. El diagnóstico autenticado agrega `signal_kind=ALIVE` y conserva idempotencia por instalación/boot/secuencia; no entra en `position_event`. Para red con INTERNET sin VALIDATED, el servicio foreground intenta como máximo una consulta de política autenticada por 600 s; solo una respuesta válida permite el drenaje temprano. La evaluación comercial y el worker SPEC-06 siguen en el servidor. El codec compacto, su ACK y el filtro real continúan como gates abiertos.

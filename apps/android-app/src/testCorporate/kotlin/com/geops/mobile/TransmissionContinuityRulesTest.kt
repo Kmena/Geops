@@ -26,5 +26,13 @@ class TransmissionContinuityRulesTest {
         assertTrue(TransmissionContinuityRules.shouldDrain(now, now - 300_000L, 300, false))
         assertFalse(TransmissionContinuityRules.shouldDrain(now, now - 20_000L, 300, true))
         assertTrue(TransmissionContinuityRules.shouldDrain(now, now - 31_000L, 300, true))
+        assertFalse(TransmissionContinuityRules.shouldDrain(now, now - 599_999L, 600,
+            false, 60_000L))
+        assertFalse(TransmissionContinuityRules.shouldDrain(now, now - 659_999L, 600,
+            false, 60_000L))
+        assertTrue(TransmissionContinuityRules.shouldDrain(now, now - 660_000L, 600,
+            false, 60_000L))
+        assertTrue(TransmissionContinuityRules.shouldDrain(now, now - 31_000L, 600,
+            true, 60_000L))
     }
 }

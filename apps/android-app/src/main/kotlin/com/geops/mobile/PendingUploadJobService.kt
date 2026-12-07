@@ -77,7 +77,7 @@ class PendingUploadJobService : JobService() {
                             AndroidKeys.existingSigningKey(AgentRuntime.SIGNING_ALIAS, keyId), clock)
                         val sync = BatchSync(identity, store, clock,
                             PopBatchTransport(http, healthContractApproved = true), diagnostics)
-                        val result = PendingUpload(identity, store, clock, sync).run(12) { stopped.get() }
+                        val result = PendingUpload(identity, store, clock, sync).run(12, { stopped.get() })
                         when (result.status) {
                             UploadStatus.PENDING -> nextDelayMs = result.nextDelayMs
                             UploadStatus.AUTH_REQUIRED -> {
@@ -113,8 +113,9 @@ class PendingUploadJobService : JobService() {
                 running.set(false)
                 if (!stopped.get()) {
                     jobFinished(params, retry)
-                    if (!retry) nextDelayMs?.let { delay ->
-                        runCatching { SyncJobs.enqueuePending(this, delay) }
+                    if (!retry) {
+                        val delay = nextDelayMs ?: if (AppVariant.corporate) 600_000L else null
+                        delay?.let { runCatching { SyncJobs.enqueuePending(this, it) } }
                     }
                 }
             }
@@ -162,7 +163,7 @@ class PendingUploadJobService : JobService() {
             val snapshot = policy.acceptFetched(incoming, before, clock.read())
             if (store.readMetadata().uploadAuthBlocked) {
                 store.updateMetadata { it.uploadAuthBlocked = false }
-                if (store.read().hasUploadWork(identity)) SyncJobs.enqueuePending(context, 300_000L)
+                if (store.read().hasUploadWork(identity)) SyncJobs.enqueuePending(context, 600_000L)
             }
             diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.POLICY_RECEIVED,
                 System.currentTimeMillis(), assignmentVersion = snapshot.assignmentVersion,
@@ -203,7 +204,7 @@ object SyncJobs {
             check(jobs.schedule(builder(context, SWEEP_ID).setPeriodic(SWEEP_MS).build()) == JobScheduler.RESULT_SUCCESS)
     }
 
-    @Synchronized fun enqueuePending(context: Context, minimumDelayMs: Long = 300_000L) {
+    @Synchronized fun enqueuePending(context: Context, minimumDelayMs: Long = 600_000L) {
         ensureSweep(context)
         val jobs = scheduler(context)
         if (!PendingUploadJobService.isRunning() && jobs.getPendingJob(PROMPT_ID) == null)

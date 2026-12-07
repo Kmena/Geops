@@ -15,7 +15,8 @@ type Context = {
   ifMatch?: string;
 };
 type Result = { status: number; body: Json; etag?: string };
-export type CatalogLimits = { max_radius_m: number; max_dwell_s: number };
+export const MIN_COMMERCIAL_GEOFENCE_RADIUS_M = 60;
+export type CatalogLimits = { min_radius_m: number; max_radius_m: number; max_dwell_s: number };
 export function catalogLimits(env: NodeJS.ProcessEnv): CatalogLimits {
   const radius =
     env.GEOPS_CATALOG_MAX_RADIUS_M === undefined ? 100000 : Number(env.GEOPS_CATALOG_MAX_RADIUS_M);
@@ -23,14 +24,18 @@ export function catalogLimits(env: NodeJS.ProcessEnv): CatalogLimits {
     env.GEOPS_CATALOG_MAX_DWELL_S === undefined ? 86400 : Number(env.GEOPS_CATALOG_MAX_DWELL_S);
   if (
     !Number.isFinite(radius) ||
-    radius <= 0 ||
+    radius < MIN_COMMERCIAL_GEOFENCE_RADIUS_M ||
     radius > 100000 ||
     !Number.isInteger(dwell) ||
     dwell < 60 ||
     dwell > 86400
   )
     throw new Error('Invalid catalog limits');
-  return { max_radius_m: radius, max_dwell_s: dwell };
+  return {
+    min_radius_m: MIN_COMMERCIAL_GEOFENCE_RADIUS_M,
+    max_radius_m: radius,
+    max_dwell_s: dwell,
+  };
 }
 const invalid = () => new ApiError(422, 'invalid_request', 'Invalid request');
 const missing = () => new ApiError(404, 'not_found', 'Not found');
@@ -160,7 +165,13 @@ export class ClientCatalogService {
   constructor(
     private readonly pool: Pool,
     private readonly limits: CatalogLimits = catalogLimits(process.env),
-  ) {}
+  ) {
+    if (
+      limits.min_radius_m !== MIN_COMMERCIAL_GEOFENCE_RADIUS_M ||
+      limits.max_radius_m < MIN_COMMERCIAL_GEOFENCE_RADIUS_M
+    )
+      throw new Error('Invalid commercial geofence limits');
+  }
 
   private async access(db: PoolClient, actorId: string, write: boolean): Promise<string> {
     const result = await db.query<{ tenant_id: string }>(
@@ -713,7 +724,7 @@ export class ClientCatalogService {
     if (
       typeof radius !== 'number' ||
       !Number.isFinite(radius) ||
-      radius <= 0 ||
+      radius < MIN_COMMERCIAL_GEOFENCE_RADIUS_M ||
       radius > this.limits.max_radius_m ||
       Math.abs(Math.round(radius * 100) - radius * 100) > 1e-8 ||
       typeof dwell !== 'number' ||

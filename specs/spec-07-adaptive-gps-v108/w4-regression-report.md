@@ -1,0 +1,3 @@
+# W4 — Regresión de laboratorio
+
+API y Web: typecheck, build y suites unitarias pasaron; lint pasó con 38 advertencias previas. Escáner de secretos: PASS. Catálogo PostGIS descartable: 81 comprobaciones. GPS policy: 48; diagnósticos Alive: 32, incluyendo cero `position_event`; GPS mixto v2/v3: 70; continuidad: 52; salud: 37. Jitter sintético: 10.000 instalaciones. Kotlin `syntheticTest`, `transmissionJitterTest`, `corporateContinuityTest`, `storagePauseTest` y `movementFilterTest`: PASS. Builds debug Corporate y Personal y prueba Corporate: PASS; Personal unitario no tiene casos en Gradle. No hubo prueba física ni despliegue. La ausencia de codec/equivalencia impide declarar regresión integral W3-R1/W4 PASS.

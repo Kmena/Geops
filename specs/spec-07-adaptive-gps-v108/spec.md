@@ -22,6 +22,10 @@ La cuota W2 permanece en 128 MiB/100 000 registros y reserva física de 64 MiB, 
 
 SPEC-07 prepara Corporate 1.0.8 mediante W0 documental. Se conservan la autorización de captura, el registro de dispositivo, la identidad de instalación, las claves, la cola cifrada y los contratos SPEC-06. Ninguna frecuencia solicitada garantiza callbacks o ejecución exacta de Android.
 
+## Alcance autorizado W3-R1 + W4
+
+Toda geozona circular comercial nueva debe tener radio >=60 m; el valor inicial es 100 m. El API rechaza radios menores y expone el límite, mientras que las revisiones históricas se leen sin alteración. La trayectoria representa únicamente la primera observación válida y desplazamientos estrictamente >50 m desde su referencia persistida; la evidencia comercial conserva cada fix necesario para reproducciones exactas de SPEC-06, incluso cruces menores de 50 m y huecos. La transmisión nominal es 600 s, con desfase estable por instalación, recuperación anticipada y reintentos con backoff; los ACK deben gobernar el borrado. Un Alive identifica comunicación y estado, no GPS nuevo ni permanencia. Corporate mantiene continuidad autorizada y Personal su jornada/límite de 12 h. Ninguna funcionalidad W3-R1/W4 se considera PASS sin pruebas de equivalencia y reducción real.
+
 ## Requisitos
 
 1. **Captura independiente (GPS-001/002):** solicitar ubicación cada 60 s durante la ventana autorizada aun sin Internet. Distinguir solicitud, callback, fix válido/rechazado/antiguo, persistencia y clasificación. La conectividad nunca reinicia el motor de captura ni elimina cola.

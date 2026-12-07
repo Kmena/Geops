@@ -65,3 +65,15 @@ La evidencia de W0 es diseño o auditoría. W1 integró GPS v16 sobre SPEC-06 y 
 | GPS-020 | W6-R2 pool/ACK/500 abiertos | medición comparada W6 | batería, API, SQL/WAL, HTTP |
 
 En W1 (`SPEC07_W1_PASS_LAB`): GPS-001/002/007/012/014/018 se cotejaron mediante Android/JVM, GPS API y rollback de esquema; GPS-005/015/020 mediante PostGIS, Web, Chromium y cinco fases de 25 dispositivos; GPS-006/016/017 mediante almacenamiento cifrado, flavors y MDM sintéticos. W2 profundiza GPS-006/014/018 con diario cifrado, migración y ACK. Esta evidencia sigue siendo de laboratorio, sin instalación in-place real. Véanse [decisions.md](decisions.md), [test-plan.md](test-plan.md) y [tasks.md](tasks.md).
+
+## Evidencia W3-R1 + W4
+
+| Requisito | Implementación/evidencia | Estado |
+|---|---|---|
+| Geozona nueva >=60 m, historial preservado | `client-catalog.ts`, `ClientCatalog.tsx`, integración PostGIS sintética 81 checks, `scripts/spec07-w3r1-geofence-audit.sql` | PASS_LAB |
+| Evidencia comercial y filtro real >50 m | clasificación sombra W3; sin lote compacto/ACK/equivalencia | OPEN |
+| Cadencia 600 s | política MDM nueva, editor y fallback Android; firmas previas conservadas | PARTIAL_LAB |
+| Alive | snapshot de diagnóstico opcional tipado, sin `position_event` | PARTIAL_LAB |
+| Jitter | SHA-256 60 s, benchmark 10.000 instalaciones; backoff y `Retry-After` | PARTIAL_LAB |
+| Wi-Fi sin VALIDATED | prueba de endpoint autenticado acotada en foreground | PENDING_DEVICE |
+| SPEC-05/06, Personal y W2 | suites locales; gates W2 y equivalencia comercial siguen abiertos | PARTIAL_LAB |

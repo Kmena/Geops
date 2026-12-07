@@ -1,0 +1,3 @@
+# W3-R1 — Activación del filtro >50 m
+
+**NO ACTIVADO.** `MovementFilter` calcula Haversine, primera referencia y desplazamientos estrictamente >50 m; la referencia está en metadatos cifrados. `TrackingController` aún persiste cada observación como `LOCATION` porque un cruce <50 m puede cambiar la visita. La proyección de reposo W3 de 1.440 fixes/día clasificó una referencia de trayectoria, pero la reducción real de registros sigue 0 %. La activación requiere codec compacto durable, backend/ACK y equivalencia comercial exacta antes de medir >=99 % de reducción real en reposo. No se alteran posiciones anteriores ni pendientes.

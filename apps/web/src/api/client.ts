@@ -1142,9 +1142,10 @@ export const api = {
     }),
   gpsCapabilities: () => read<{ capabilities: string[] }>('/v1/admin/gps-capabilities'),
   catalogCapabilities: () =>
-    read<{ capabilities: string[]; limits: { max_radius_m: number; max_dwell_s: number } }>(
-      '/v1/admin/client-capabilities',
-    ),
+    read<{
+      capabilities: string[];
+      limits: { min_radius_m: number; max_radius_m: number; max_dwell_s: number };
+    }>('/v1/admin/client-capabilities'),
   geocodingSearch: (query: string) =>
     read<{ items: GeocodingResult[] }>(`/v1/admin/geocoding/search?q=${encodeURIComponent(query)}`),
   clients: (query: { q?: string; state?: string; cursor?: string; limit?: number } = {}) =>

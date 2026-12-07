@@ -1,0 +1,3 @@
+# W4 — Recuperación de conectividad
+
+La devolución de `VALIDATED` activa drenaje foreground anticipado con gate y cooldown de 30 s. Si Android informa `INTERNET` sin `VALIDATED`, el servicio foreground intenta como máximo una consulta de política autenticada por 600 s; solo respuesta válida al endpoint GEOPS habilita el drenaje adelantado. Errores no detienen captura Corporate ni purgan pendientes. La ruta de JobScheduler `NETWORK_TYPE_ANY` y el barrido de 15 min permanecen. El procedimiento aún requiere Moto G06 real, portal cautivo, DNS/TLS, Doze y prueba de reanudación de almacenamiento; no se afirma compatibilidad física.

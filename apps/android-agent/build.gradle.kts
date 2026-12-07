@@ -49,3 +49,9 @@ tasks.register<JavaExec>("movementFilterTest") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("com.geops.agent.MovementFilterTestsKt")
 }
+
+tasks.register<JavaExec>("transmissionJitterTest") {
+    dependsOn(tasks.named("testClasses"))
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.geops.agent.TransmissionJitterTestsKt")
+}

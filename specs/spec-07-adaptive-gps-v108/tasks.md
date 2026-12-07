@@ -51,3 +51,16 @@ W2-R1 no autoriza W3, despliegue, ManageEngine ni intervención en dispositivos 
 W1 cerró `SPEC07_W1_PASS_LAB`. W2 cerró `SPEC07_W2_PARTIAL`: capacidad sintética 54 000, migración, integridad, recuperación y regresión local pasaron; autorización offline v2, firma/upgrade MDM y perfilado físico quedan abiertos. El propietario autorizó W2 **solo para almacenamiento, capacidad, migración y sus regresiones** en `codex/spec07-adaptive-gps-v108`; el filtro >50 m y la transmisión 600 s quedan fuera de W2. La autorización offline vigente no se amplía. Ningún cambio en main, ramas fuente ni promoción SPEC-06 desde esta rama. W3 requiere autorización separada.
 
 El párrafo anterior registra el cierre histórico de W2. La autorización W2-R1 al inicio de este documento amplía exclusivamente la continuidad Corporate MDM verificada; no cambia Personal ni habilita W3.
+
+## Ejecución W3-R1 + W4 (7 diciembre 2026)
+
+- [x] Radio mínimo API/Web 60 m, predeterminado 100 m; auditoría SQL y migración sintética por nueva revisión.
+- [ ] Evidencia comercial compacta durable, expansión backend e igualdad exacta SPEC-06.
+- [ ] Activación del filtro >50 m y medición real de trayectoria, registros, almacenamiento y red.
+- [x] Valor nominal 600 s para política Corporate MDM nueva y editor de nuevas políticas; políticas firmadas previas se conservan.
+- [x] Alive tipado mediante diagnóstico autenticado y periódico Corporate, sin crear `position_event`.
+- [x] Desfase estable de 60 s, backoff con jitter, `Retry-After` y gate existente.
+- [ ] Probar recuperación física de Wi-Fi sin VALIDATED y medir cadencia real bajo Doze.
+- [ ] Integración compacta/Alive en un único request cuando exista contrato v4.
+- [ ] Capacidad 25/50/100, reducción HTTP y energía con fixtures equivalentes.
+- [ ] Gates W2, firma/MDM y Moto G06; no iniciar W5.

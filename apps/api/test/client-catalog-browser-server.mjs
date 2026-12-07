@@ -76,7 +76,7 @@ const app = createApp({
   gpsHealth: new GpsHealthService(pool, policies),
   gpsAdministration: new GpsAdministrationService(pool, policies),
   deviceSessions,
-  clientCatalog: new ClientCatalogService(pool, { max_radius_m: 500, max_dwell_s: 3600 }),
+      clientCatalog: new ClientCatalogService(pool, { min_radius_m: 60, max_radius_m: 500, max_dwell_s: 3600 }),
   commercialExtraVisits: new CommercialExtraVisitService(pool),
   routeCatalog: new RouteCatalogService(pool, { max_radius_m: 500, max_dwell_s: 3600 }),
   visitSchedule: new VisitScheduleService(pool),

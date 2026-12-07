@@ -478,7 +478,9 @@ class BatchSync(private val identity: Identity, private val store: AgentStore,
     private fun retry(ids: Set<String>, now: Long, afterSeconds: Int?) {
         store.update { s -> s.pending.filter { it.id in ids }.forEach {
             it.attempts++
-            val delay = afterSeconds?.times(1000L) ?: (1000L shl it.attempts.coerceAtMost(9)).coerceAtMost(900_000L)
+            // A server Retry-After is a lower bound and is never shortened by jitter.
+            val delay = afterSeconds?.times(1000L) ?:
+                TransmissionJitter.retryDelayMs(identity, it.id, it.attempts)
             it.retryAfterMs = now + delay
         } }
     }

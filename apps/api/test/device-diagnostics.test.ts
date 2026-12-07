@@ -58,6 +58,34 @@ test('strict contract preserves typed Android evidence and stable digest', () =>
   assert.deepEqual(evaluateDiagnostic(sample, now, now), []);
 });
 
+test('Alive is a typed diagnostic snapshot and never a position', () => {
+  const legacy = parse(fixture());
+  assert.equal(legacy.signal_kind, undefined);
+  const original = fixture();
+  const alive = parse({
+    ...original,
+    signal_kind: 'ALIVE',
+    gps: {
+      ...original.gps,
+      last_valid_observation_at: now.toISOString(),
+      last_trajectory_at: now.toISOString(),
+      last_trajectory_accuracy_m: 5.5,
+      movement_state: 'STATIONARY',
+      oldest_pending_at: null,
+      valid_observations_recent: 8,
+    },
+  });
+  assert.equal(alive.signal_kind, 'ALIVE');
+  assert.equal(alive.gps.last_capture_at, legacy.gps.last_capture_at);
+  assert.equal(alive.gps.movement_state, 'STATIONARY');
+  assert.equal(alive.gps.valid_observations_recent, 8);
+  assert.throws(() => parse({ ...fixture(), signal_kind: 'POSITION' }), DiagnosticValidationError);
+  assert.throws(
+    () => parse({ ...fixture(), gps: { ...original.gps, last_trajectory_accuracy_m: -1 } }),
+    DiagnosticValidationError,
+  );
+});
+
 test('corporate lifecycle events preserve original event time and a bounded, sanitized reason', () => {
   const event = {
     event_id: randomUUID(),

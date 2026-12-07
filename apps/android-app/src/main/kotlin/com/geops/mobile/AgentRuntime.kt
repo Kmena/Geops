@@ -40,6 +40,7 @@ import com.geops.agent.SYNTHETIC_STAGING_BASE_URL
 import com.geops.agent.TrackingController
 import com.geops.agent.TrackingIntent
 import com.geops.agent.TrackingIntentRules
+import com.geops.agent.TransmissionJitter
 import com.geops.agent.UploadStatus
 import com.geops.agent.AgentStore
 import com.geops.agent.hasUploadWork
@@ -87,7 +88,12 @@ internal data class LocalRuntimeEvidence(
     val lastWake: String?,
     val retainedStarts: Int,
     val sessionRejection: String?,
-    val lastValidObservationAtMs: Long? = null
+    val lastValidObservationAtMs: Long? = null,
+    val lastTrajectoryAtMs: Long? = null,
+    val lastTrajectoryAccuracyM: Double? = null,
+    val movementState: String? = null,
+    val oldestPendingAtMs: Long? = null,
+    val validObservationsRecent: Int? = null
 )
 
 internal object TransmissionContinuityRules {
@@ -100,8 +106,8 @@ internal object TransmissionContinuityRules {
             !stalled(oldestPendingMs, nowMs, syncIntervalS)
 
     fun shouldDrain(nowMs: Long, lastDrainAtMs: Long, syncIntervalS: Int,
-                    networkRecovered: Boolean): Boolean =
-        nowMs - lastDrainAtMs >= if (networkRecovered) 30_000L else syncIntervalS * 1_000L
+                    networkRecovered: Boolean, jitterMs: Long = 0L): Boolean =
+        nowMs - lastDrainAtMs >= if (networkRecovered) 30_000L else syncIntervalS * 1_000L + jitterMs
 }
 
 /** Foreground tracking run, bounded by the locally authorized assignment. */
@@ -267,7 +273,8 @@ object AgentRuntime {
                 val queued = store.read()
                 if (!queued.uploadAuthBlocked) {
                     try { SyncJobs.enqueuePending(context,
-                        (queued.snapshot?.policy?.syncIntervalS ?: 300) * 1000L) }
+                        (queued.snapshot?.policy?.syncIntervalS ?: 600) * 1000L +
+                            TransmissionJitter.delayMs(identity)) }
                     finally { if (AppVariant.corporate)
                         runCatching { uploadAfterCapture.get()?.invoke() } }
                 }
@@ -298,8 +305,9 @@ object AgentRuntime {
                 if (runtime.isRegistered()) persistIntent(store, policy, identity, clock.read().bootId,
                     priorIntent?.requestedAtMs.takeIf { recovery } ?: clock.read().wallMs)
             }
-            if (store.read().hasUploadWork(identity)) SyncJobs.enqueuePending(context,
-                (store.read().snapshot?.policy?.syncIntervalS ?: 300) * 1000L)
+            if (AppVariant.corporate || store.read().hasUploadWork(identity)) SyncJobs.enqueuePending(context,
+                (store.read().snapshot?.policy?.syncIntervalS ?: 600) * 1000L +
+                    TransmissionJitter.delayMs(identity))
             // JobScheduler may defer network jobs throughout Doze. While the existing
             // location foreground service is running, try the same ACK-validated drain
             // on its own worker; capture and policy refresh must never wait for HTTP.
@@ -308,6 +316,7 @@ object AgentRuntime {
             val uploadSubmitted = AtomicBoolean(false)
             val lastOfflineRecordAt = AtomicLong(0L)
             val lastForegroundDrainAt = AtomicLong(0L)
+            val lastUnvalidatedProbeAt = AtomicLong(0L)
             val priorUploadEvents = runCatching { diagnostics.recent() }.getOrDefault(emptyList())
             val priorStall = priorUploadEvents.lastOrNull { it.kind == DiagnosticKind.SYNC_STALLED }?.atMs ?: 0L
             val priorResume = priorUploadEvents.lastOrNull { it.kind == DiagnosticKind.SYNC_RESUMED }?.atMs ?: 0L
@@ -321,7 +330,7 @@ object AgentRuntime {
                     val pending = state.pending.filter { it.kind == RecordKind.LOCATION && !it.quarantined }
                     val oldest = pending.minOfOrNull { it.createdAtMs }
                     val now = System.currentTimeMillis()
-                    val intervalS = state.snapshot?.policy?.syncIntervalS ?: 300
+                    val intervalS = state.snapshot?.policy?.syncIntervalS ?: 600
                     if (TransmissionContinuityRules.stalled(oldest, now, intervalS)) {
                         val stalledOldest = oldest ?: return@runCatching
                         if (stalledAt.compareAndSet(0L, now)) {
@@ -353,16 +362,23 @@ object AgentRuntime {
                 if (uploadWorker == null || networkManager == null ||
                     synchronized(this) { runGeneration != stopGeneration } ||
                     !store.read().hasUploadWork(identity) || store.read().uploadAuthBlocked) return
-                val connected = networkManager.getNetworkCapabilities(networkManager.activeNetwork)
-                    ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-                if (!connected) {
+                val capabilities = networkManager.getNetworkCapabilities(networkManager.activeNetwork)
+                val connected = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+                val unvalidatedInternet = !connected &&
+                    capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+                if (!connected && !unvalidatedInternet) {
                     val now = System.currentTimeMillis()
-                    val interval = (store.read().snapshot?.policy?.syncIntervalS ?: 300) * 1000L
+                    val interval = (store.read().snapshot?.policy?.syncIntervalS ?: 600) * 1000L
                     val prior = lastOfflineRecordAt.get()
                     if (now - prior >= interval && lastOfflineRecordAt.compareAndSet(prior, now))
                         diagnostics.recordSafely(DiagnosticEvent(DiagnosticKind.SYNC_PENDING, now,
                             DiagnosticReason.NETWORK, recordKind = RecordKind.LOCATION))
                     return
+                }
+                if (unvalidatedInternet) {
+                    val now = System.currentTimeMillis()
+                    val previous = lastUnvalidatedProbeAt.get()
+                    if (now - previous < 600_000L) return
                 }
                 if (!uploadSubmitted.compareAndSet(false, true)) return
                 try {
@@ -372,9 +388,20 @@ object AgentRuntime {
                             claimed = UploadDrainGate.tryAcquire()
                             if (!claimed || synchronized(this) { runGeneration != stopGeneration }) return@execute
                             val now = System.currentTimeMillis()
-                            val intervalS = store.read().snapshot?.policy?.syncIntervalS ?: 300
+                            val intervalS = store.read().snapshot?.policy?.syncIntervalS ?: 600
                             if (!TransmissionContinuityRules.shouldDrain(now,
-                                    lastForegroundDrainAt.get(), intervalS, afterNetworkRecovery)) return@execute
+                                    lastForegroundDrainAt.get(), intervalS,
+                                    afterNetworkRecovery || unvalidatedInternet,
+                                    TransmissionJitter.delayMs(identity))) return@execute
+                            // INTERNET is only a hint. A verified policy response proves that
+                            // this unvalidated network reaches our authenticated endpoint.
+                            if (unvalidatedInternet) {
+                                val previous = lastUnvalidatedProbeAt.get()
+                                if (now - previous < 600_000L ||
+                                    !lastUnvalidatedProbeAt.compareAndSet(previous, now)) return@execute
+                                try { controller.refreshConfig(config) }
+                                catch (_: Exception) { return@execute }
+                            }
                             lastForegroundDrainAt.set(now)
                             val uploadClock = AndroidAgentClock(context) { boot }
                             val uploadSession = RefreshingSessionProvider(deviceId, keyId, signer,
@@ -384,10 +411,10 @@ object AgentRuntime {
                             val sync = BatchSync(identity, store, uploadClock,
                                 PopBatchTransport(uploadHttp, healthContractApproved = true), diagnostics,
                                 DiagnosticReason.FOREGROUND_SERVICE)
-                            when (PendingUpload(identity, store, uploadClock, sync).run(12) {
+                            when (PendingUpload(identity, store, uploadClock, sync).run(12, {
                                 Thread.currentThread().isInterrupted ||
                                     synchronized(this) { runGeneration != stopGeneration }
-                            }.status) {
+                            }, expedite = afterNetworkRecovery || unvalidatedInternet).status) {
                                 UploadStatus.AUTH_REQUIRED -> {
                                     if (!AppVariant.corporate) SyncJobs.cancelUploads(context)
                                     onUploadAuthorizationRejected(context)
@@ -419,7 +446,7 @@ object AgentRuntime {
             timer.scheduleAtFixedRate({
                 try {
                     if (synchronized(this) { runGeneration != stopGeneration }) return@scheduleAtFixedRate
-                    if (System.currentTimeMillis() - lastConfigAt >= 300_000L) {
+                    if (System.currentTimeMillis() - lastConfigAt >= 600_000L) {
                         try {
                             controller.refreshConfig(config)
                             lastConfigAt = System.currentTimeMillis()
@@ -427,7 +454,7 @@ object AgentRuntime {
                             if (store.readMetadata().uploadAuthBlocked) {
                                 store.updateMetadata { it.uploadAuthBlocked = false }
                                 SyncJobs.enqueuePending(context,
-                                    (store.readMetadata().snapshot?.policy?.syncIntervalS ?: 300) * 1000L)
+                                    (store.readMetadata().snapshot?.policy?.syncIntervalS ?: 600) * 1000L)
                             }
                             WindowWakeScheduler.reconcile(context, includeCurrentWindow = false)
                         }
@@ -895,7 +922,16 @@ object AgentRuntime {
             starts.count { it.quarantined },
             rejectedStart?.let { "HTTP ${it.rejectionStatus} · ${it.rejectionCode}" }
                 ?: if (starts.any { it.quarantined }) "Respuesta anterior no conservada" else null,
-            state.lastValidObservationAtMs.takeIf { it >= 0 }
+            state.lastValidObservationAtMs.takeIf { it >= 0 },
+            state.movementReference?.capturedAtMs,
+            state.movementReference?.accuracyM,
+            events.lastOrNull { it.kind in setOf(DiagnosticKind.GPS_MOVING,
+                DiagnosticKind.GPS_STATIONARY, DiagnosticKind.GPS_MOVEMENT_UNKNOWN) &&
+                System.currentTimeMillis() - it.atMs in 0..180_000L }
+                ?.kind?.name?.removePrefix("GPS_"),
+            state.pending.filter { !it.quarantined }.minOfOrNull { it.createdAtMs },
+            events.count { it.kind == DiagnosticKind.CAPTURE_ACCEPTED &&
+                System.currentTimeMillis() - it.atMs in 0..600_000L }
         )
         }.getOrNull()
     }

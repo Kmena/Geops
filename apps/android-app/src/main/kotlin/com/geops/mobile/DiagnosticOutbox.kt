@@ -20,7 +20,7 @@ import org.json.JSONObject
 internal object DiagnosticOutbox {
     private const val MAX_PENDING = 16
     private const val MIN_CHANGE_MS = 60_000L
-    private const val REFRESH_MS = 15 * 60_000L
+    private const val REFRESH_MS = 10 * 60_000L
     private const val PATH = "/v1/device/diagnostics/snapshots"
 
     private fun file(context: Context, installationId: String): AtomicFile {
@@ -94,6 +94,7 @@ internal object DiagnosticOutbox {
                 val sequence = sync.getLong("sequence", 0L) + 1
                 check(sync.edit().putLong("sequence", sequence).commit())
                 val payload = JSONObject(report.telemetry.toString())
+                    .put("signal_kind", "ALIVE")
                     .put("installation_id", installationId)
                     .put("boot_id", AgentRuntime.currentBootId(context))
                     .put("sequence", sequence)

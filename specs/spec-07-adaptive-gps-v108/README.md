@@ -1,5 +1,7 @@
 # SPEC-07 — Captura GPS adaptativa y sincronización resiliente
 
+**W3-R1 + W4 autorizados en laboratorio (7 diciembre 2026):** radio comercial mínimo 60 m, evidencia compacta/filtro, transmisión nominal 600 s, Alive, recuperación y jitter. El estado verificable consta en [w3-r1-final-report.md](w3-r1-final-report.md) y [w4-final-report.md](w4-final-report.md). W2 sigue `PARTIAL_LAB`; W5, release, dispositivos operativos y despliegues no están autorizados. Los párrafos históricos siguientes describen el cierre de cada wave anterior.
+
 **W3 autorizado en laboratorio (7 diciembre 2026):** el propietario autorizó explícitamente captura adaptativa y filtro >50 m pese a W2 `PARTIAL_LAB`. La implementación actual clasifica movimiento y persiste la referencia en el diario cifrado; conserva cada `LOCATION` original mientras se define y valida un contrato compacto de evidencia comercial. No se ha activado la reducción de trayectoria. Véase [w3-final-report.md](w3-final-report.md). La transmisión sigue en 300 s, Alive Signal nuevo no se implementó y W4 no está autorizado. Las frases históricas de W0–W2 que dicen “W3 no autorizado” describen su estado al cierre de aquellas waves.
 
 **W2-R2 en laboratorio:** pausa de captura por almacenamiento agotado, incidente local cifrado, contrato de diagnóstico aditivo, marca de política Corporate y optimización de verificación de checkpoint. El estado sigue parcial hasta cerrar antirollback transaccional, ACK de revocación aplicada, evidencia ambigua restringida, alerta crítica remota y márgenes de memoria. Véanse [w2-r2-release-gates.md](w2-r2-release-gates.md) y [w2-r2-final-report.md](w2-r2-final-report.md). No hay autorización para W3, instalación ni despliegue.
@@ -7,6 +9,12 @@
 **Estado:** W1 `SPEC07_W1_PASS_LAB`; W2 de persistencia/capacidad/migración autorizado y en validación de laboratorio. Base SPEC-06 `18ebe13bda2c0af489cf0f76e0ea0a6cc16c60d2`, GPS v16 `9fbc315a27ce6fa3dedba1768d81885c37342581`. Objetivo futuro: GEOPS Corporate 1.0.8. W3, APK candidata, instalación y despliegue no autorizados.
 
 ## Índice
+
+- [w3-r1-final-report.md](w3-r1-final-report.md): radio mínimo 60 m y gates de evidencia compacta/filtro.
+- [w3-r1-geofence-minimum-radius.md](w3-r1-geofence-minimum-radius.md), [w3-r1-legacy-geofence-audit.md](w3-r1-legacy-geofence-audit.md), [w3-r1-compact-commercial-evidence.md](w3-r1-compact-commercial-evidence.md), [w3-r1-commercial-equivalence-report.md](w3-r1-commercial-equivalence-report.md), [w3-r1-filter-activation-report.md](w3-r1-filter-activation-report.md): decisiones y pruebas W3-R1.
+- [w4-final-report.md](w4-final-report.md): estados finales W4; [w4-regression-report.md](w4-regression-report.md): pruebas; [w4-jitter-benchmark.md](w4-jitter-benchmark.md): distribución medida.
+- [w4-transmission-design.md](w4-transmission-design.md), [w4-alive-signal-contract.md](w4-alive-signal-contract.md), [w4-connectivity-recovery.md](w4-connectivity-recovery.md), [w4-backend-ingestion-contract.md](w4-backend-ingestion-contract.md): contratos W4.
+- [w4-storage-reduction-report.md](w4-storage-reduction-report.md), [w4-network-reduction-report.md](w4-network-reduction-report.md), [w4-capacity-preliminary-report.md](w4-capacity-preliminary-report.md), [w4-data-integrity-report.md](w4-data-integrity-report.md): mediciones y límites.
 
 - [w3-final-report.md](w3-final-report.md): estado parcial y gates W3.
 - [w3-capture-audit.md](w3-capture-audit.md), [w3-adaptive-capture-design.md](w3-adaptive-capture-design.md), [w3-movement-filter-contract.md](w3-movement-filter-contract.md), [w3-reference-persistence-design.md](w3-reference-persistence-design.md): flujo, distancia y referencia.
