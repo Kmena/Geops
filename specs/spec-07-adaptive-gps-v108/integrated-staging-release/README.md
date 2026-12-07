@@ -1,6 +1,6 @@
 # Release integrado SPEC-06 + SPEC-07: preparación para staging
 
-Estado: **PREPARADO EN LABORATORIO; NO DESPLEGADO**. Rama aislada `codex/spec06-spec07-staging-release`. Código funcional fijado en `37d54b384c2d2aeb23c17a5dac34538092e958ae`, integración SPEC-06 `c21a38b152c888dae1ebbeb94be399d4934a05f5` y SPEC-07 W7-B. Las únicas modificaciones de esta rama son arneses, manifiesto y documentación de preparación. No cambian los binarios de API/Web respecto de 37d54b3.
+Estado inicial de preparación: **PREPARADO EN LABORATORIO; NO DESPLEGADO**. La ejecución autorizada y sus digests definitivos se registran en [execution-report.md](execution-report.md). El propietario autorizó versionCode 17 para la fase posterior de APK. Rama aislada `codex/spec06-spec07-staging-release`. Código funcional fijado en `37d54b384c2d2aeb23c17a5dac34538092e958ae`, integración SPEC-06 `c21a38b152c888dae1ebbeb94be399d4934a05f5` y SPEC-07 W7-B. Las únicas modificaciones de esta rama son arneses, manifiesto y documentación de preparación. No cambian los binarios de API/Web respecto de 37d54b3.
 
 ## Evidencia y artefactos
 
