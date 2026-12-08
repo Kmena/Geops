@@ -28,6 +28,8 @@ import {
   finding,
   firstFinding,
   groupCandidates,
+  mapPointKind,
+  mapPointState,
   signalName,
   suggestedDistinctCodes,
 } from './review-guidance.js';
@@ -120,6 +122,7 @@ export function KmzWorkspace() {
   const [checked, setChecked] = useState<string[]>([]);
   const [reviewSelectionOpen, setReviewSelectionOpen] = useState(false);
   const selectionEpoch = useRef(0);
+  const bulkHeadingRef = useRef<HTMLHeadingElement>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -288,12 +291,28 @@ export function KmzWorkspace() {
   const wholePageSelected =
     pageEligible.length > 0 && pageEligible.every((id) => checked.includes(id));
   const hiddenSelected = checked.filter((recordId) => !rowById.has(recordId)).length;
-  const ineligibleSelected = checked.filter((recordId) => {
+  const readyToCreate = checked.filter((recordId) => {
+    const point = pointById.get(recordId);
+    if (point) return canBulkSelectMapPoint(point, 'CREATE');
+    const row = rowById.get(recordId);
+    return Boolean(row && canBulkSelect(row, 'CREATE'));
+  }).length;
+  const weeklyStopsSelected = checked.filter(
+    (recordId) =>
+      pointById.get(recordId)?.source_kind === 'WEEKLY_STOP' ||
+      rowById.get(recordId)?.source_kind === 'WEEKLY_STOP',
+  ).length;
+  const otherSelected = checked.length - readyToCreate - weeklyStopsSelected;
+  const ineligibleSelectedIds = checked.filter((recordId) => {
     const point = pointById.get(recordId);
     if (point) return !canBulkSelectMapPoint(point, bulkAction);
     const row = rowById.get(recordId);
     return !row || !canBulkSelect(row, bulkAction);
-  }).length;
+  });
+  const ineligibleSelected = ineligibleSelectedIds.length;
+  const eligibleSelectedIds = checked.filter(
+    (recordId) => !ineligibleSelectedIds.includes(recordId),
+  );
   function showFilters(next: Filters) {
     selectionEpoch.current++;
     setFilters(next);
@@ -331,6 +350,12 @@ export function KmzWorkspace() {
     );
     setBulkPreview(null);
     setNotice('');
+  }
+  function startSelectedCreation() {
+    setBulkAction('CREATE');
+    setBulkPreview(null);
+    setBulkSavedCount(null);
+    requestAnimationFrame(() => bulkHeadingRef.current?.focus());
   }
   function togglePageSelection() {
     const next = wholePageSelected
@@ -412,7 +437,7 @@ export function KmzWorkspace() {
     }
   }
   const bulkInput = {
-    record_ids: checked,
+    record_ids: bulkAction === 'CREATE' ? eligibleSelectedIds : checked,
     action: bulkAction,
     ...(bulkAction === 'EXCLUDE' ? { reason: bulkReason } : {}),
     ...(bulkAction === 'ASSIGN_GROUP' ? { group_id: bulkGroup } : {}),
@@ -445,7 +470,9 @@ export function KmzWorkspace() {
       setBulkSavedCount(bulkAction === 'CREATE' ? result.count : null);
       setPlan(null);
       setConfirmationChecked(false);
-      setChecked([]);
+      setChecked((current) =>
+        current.filter((recordId) => !bulkInput.record_ids.includes(recordId)),
+      );
       setBulkPreview(null);
       await refresh();
     } catch (failure) {
@@ -1011,6 +1038,19 @@ export function KmzWorkspace() {
                     {hiddenSelected > 0 ? ` · ${number(hiddenSelected)} fuera de esta página` : ''}
                     {' · máximo 100 por lote'}
                   </span>
+                  <span className="kmz-selection-breakdown">
+                    {number(readyToCreate)} listos para crear · {number(weeklyStopsSelected)}{' '}
+                    paradas semanales · {number(otherSelected)} por revisar
+                  </span>
+                  {canWrite && (
+                    <button
+                      type="button"
+                      disabled={busy || loading}
+                      onClick={startSelectedCreation}
+                    >
+                      Crear clientes seleccionados
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="secondary"
@@ -1032,26 +1072,39 @@ export function KmzWorkspace() {
                   </button>
                   {reviewSelectionOpen && (
                     <ul className="kmz-selection-list">
-                      {checked.map((recordId) => (
-                        <li key={recordId}>
-                          <button type="button" onClick={() => focusRecord(recordId)}>
-                            {pointById.get(recordId)?.name ??
-                              rowById.get(recordId)?.normalized.name ??
-                              'Registro'} · {recordId.slice(0, 8)}
-                          </button>
-                          <button
-                            type="button"
-                            className="kmz-selection-remove"
-                            aria-label={`Quitar de la selección ${pointById.get(recordId)?.name ?? 'registro'} ${recordId.slice(0, 8)}`}
-                            onClick={() => {
-                              setChecked((current) => current.filter((item) => item !== recordId));
-                              setBulkPreview(null);
-                            }}
-                          >
-                            Quitar
-                          </button>
-                        </li>
-                      ))}
+                      {checked.map((recordId) => {
+                        const point = pointById.get(recordId);
+                        const row = rowById.get(recordId);
+                        const name = point?.name ?? row?.normalized.name ?? 'Registro';
+                        return (
+                          <li key={recordId}>
+                            <button type="button" onClick={() => focusRecord(recordId)}>
+                              <strong>{name}</strong>
+                              <small>
+                                {point
+                                  ? `${mapPointKind(point)} · ${mapPointState(point)}`
+                                  : row
+                                    ? `${recordTypeName(row)} · ${stateName[row.review_state] ?? row.review_state}`
+                                    : 'Tipo desconocido'}{' '}
+                                · {recordId.slice(0, 8)}
+                              </small>
+                            </button>
+                            <button
+                              type="button"
+                              className="kmz-selection-remove"
+                              aria-label={`Quitar de la selección ${name} ${recordId.slice(0, 8)}`}
+                              onClick={() => {
+                                setChecked((current) =>
+                                  current.filter((item) => item !== recordId),
+                                );
+                                setBulkPreview(null);
+                              }}
+                            >
+                              Quitar
+                            </button>
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
                 </div>
@@ -1117,7 +1170,9 @@ export function KmzWorkspace() {
                                 checked={checked.includes(row.record_id)}
                                 onChange={(event) => {
                                   if (event.target.checked && checked.length >= 100) {
-                                    setError('El máximo es 100 registros por lote. Limpia la selección o procesa este lote.');
+                                    setError(
+                                      'El máximo es 100 registros por lote. Procesa este lote antes de seleccionar más.',
+                                    );
                                     return;
                                   }
                                   setChecked((current) =>
@@ -1183,7 +1238,9 @@ export function KmzWorkspace() {
               )}
               {canWrite && (
                 <div className="kmz-bulk">
-                  <h3>Acción masiva segura</h3>
+                  <h3 ref={bulkHeadingRef} tabIndex={-1}>
+                    Acción masiva segura
+                  </h3>
                   <p>
                     {checked.length} registros seleccionados. Los conflictos e inválidos requieren
                     revisión individual y no se pueden procesar en conjunto.
@@ -1210,17 +1267,50 @@ export function KmzWorkspace() {
                       <option value="ASSIGN_GROUP">Asignar agrupación</option>
                     </select>
                   </label>
-                  {checked.length > 0 && bulkAction === 'CREATE' && ineligibleSelected === 0 && (
+                  {eligibleSelectedIds.length > 0 && bulkAction === 'CREATE' && (
                     <p className="kmz-source-note">
-                      {number(checked.length)} puntos listos para proponer como clientes. Pulsa
-                      «Vista previa» para revisar el lote.
+                      {number(eligibleSelectedIds.length)} de {number(checked.length)} puntos
+                      seleccionados se pueden proponer como clientes. Pulsa «Vista previa» para
+                      revisar el lote. Los demás seguirán seleccionados.
                     </p>
                   )}
                   {ineligibleSelected > 0 && (
-                    <p className="kmz-source-note" role="status">
-                      {number(ineligibleSelected)} seleccionados no admiten esta acción. Revísalos
-                      individualmente o quítalos de la selección para continuar.
-                    </p>
+                    <div className="kmz-bulk-blocked">
+                      <p role="status">
+                        {number(ineligibleSelected)} seleccionados no admiten esta acción en lote.
+                        La selección se conserva; revisa cada caso a continuación.
+                      </p>
+                      <ul>
+                        {ineligibleSelectedIds.map((recordId) => {
+                          const point = pointById.get(recordId);
+                          const row = rowById.get(recordId);
+                          return (
+                            <li key={recordId}>
+                              <span>
+                                {point?.name ?? row?.normalized.name ?? 'Registro'} ·{' '}
+                                {recordId.slice(0, 8)} ·{' '}
+                                {point?.source_kind === 'WEEKLY_STOP'
+                                  ? 'parada semanal: solo se puede vincular a un cliente existente'
+                                  : point?.review_state === 'POSSIBLE_DUPLICATE'
+                                    ? 'posible duplicado'
+                                    : point?.review_state === 'CONFLICT'
+                                      ? 'conflicto'
+                                      : point?.review_state === 'INVALID'
+                                        ? 'inválido'
+                                        : 'no apto para creación masiva'}
+                              </span>
+                              <button
+                                type="button"
+                                className="secondary"
+                                onClick={() => focusRecord(recordId)}
+                              >
+                                Revisar
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
                   )}
                   {bulkAction === 'EXCLUDE' && (
                     <label>
@@ -1256,7 +1346,11 @@ export function KmzWorkspace() {
                   )}
                   <button
                     type="button"
-                    disabled={busy || checked.length === 0 || ineligibleSelected > 0}
+                    disabled={
+                      busy ||
+                      eligibleSelectedIds.length === 0 ||
+                      (bulkAction !== 'CREATE' && ineligibleSelected > 0)
+                    }
                     onClick={() => void prepareBulk()}
                   >
                     Vista previa

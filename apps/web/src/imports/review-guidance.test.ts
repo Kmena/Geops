@@ -10,6 +10,8 @@ import {
   finding,
   firstFinding,
   groupCandidates,
+  mapPointKind,
+  mapPointState,
   signalName,
   suggestedDistinctCodes,
 } from './review-guidance.js';
@@ -76,6 +78,21 @@ test('weekly stop can link or reject, while an invalid point cannot be accepted'
   );
 });
 
+test('map labels distinguish a weekly stop from a client candidate and show duplicate state', () => {
+  const candidate = {
+    source_kind: 'CLIENT_POINT',
+    record_type: 'CLIENT_CANDIDATE',
+    review_state: 'NEW',
+  };
+  assert.equal(mapPointKind(candidate), 'Cliente candidato');
+  assert.equal(mapPointState(candidate), 'Nuevo');
+  assert.equal(mapPointKind({ ...candidate, source_kind: 'WEEKLY_STOP' }), 'Parada semanal');
+  assert.equal(
+    mapPointState({ ...candidate, review_state: 'POSSIBLE_DUPLICATE' }),
+    'Posible duplicado',
+  );
+});
+
 test('bulk selection offers creation only for undecided new customer points', () => {
   const point = {
     record_type: 'CLIENT_CANDIDATE',
@@ -100,7 +117,10 @@ test('bulk selection offers creation only for undecided new customer points', ()
   } as MapPoint;
   assert.equal(canBulkSelectMapPoint(mapPoint, 'CREATE'), true);
   assert.equal(canBulkSelectMapPoint({ ...mapPoint, action: 'CREATE' }, 'CREATE'), false);
-  assert.equal(canBulkSelectMapPoint({ ...mapPoint, review_state: 'POSSIBLE_DUPLICATE' }, 'CREATE'), false);
+  assert.equal(
+    canBulkSelectMapPoint({ ...mapPoint, review_state: 'POSSIBLE_DUPLICATE' }, 'CREATE'),
+    false,
+  );
   assert.equal(canBulkSelectMapPoint({ ...mapPoint, latitude: Number.NaN }, 'CREATE'), false);
   assert.equal(canBulkSelectMapPoint({ ...mapPoint, review_state: 'CONFLICT' }, 'EXCLUDE'), false);
 });

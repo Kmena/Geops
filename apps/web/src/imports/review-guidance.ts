@@ -2,6 +2,30 @@ import type { Action, Candidate, MapPoint, ReviewRow } from './api.js';
 
 export type BulkAction = 'CREATE' | 'EXCLUDE' | 'ASSIGN_GROUP';
 
+export function mapPointKind(point: Pick<MapPoint, 'source_kind' | 'record_type'>): string {
+  if (point.source_kind === 'WEEKLY_STOP') return 'Parada semanal';
+  if (point.record_type === 'CLIENT_CANDIDATE') return 'Cliente candidato';
+  if (point.record_type === 'REFERENCE_POINT') return 'Punto de referencia';
+  return 'Punto KMZ';
+}
+
+export function mapPointState(point: Pick<MapPoint, 'review_state'>): string {
+  switch (point.review_state) {
+    case 'NEW':
+      return 'Nuevo';
+    case 'EXISTING_MATCH':
+      return 'Coincidencia candidata';
+    case 'POSSIBLE_DUPLICATE':
+      return 'Posible duplicado';
+    case 'CONFLICT':
+      return 'Conflicto';
+    case 'INVALID':
+      return 'Inválido';
+    default:
+      return point.review_state;
+  }
+}
+
 export function canBulkSelect(row: ReviewRow, action: BulkAction): boolean {
   if (row.review_state === 'CONFLICT' || row.review_state === 'INVALID') return false;
   if (row.action && row.action !== 'PENDING') return false;

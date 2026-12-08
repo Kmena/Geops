@@ -3,6 +3,7 @@ import type * as Leaflet from 'leaflet';
 import { tileAttribution, tileTemplate } from '../gps/map-model.js';
 import type { Candidate, MapPoint } from './api.js';
 import { closestMapHit } from './map-hit.js';
+import { mapPointKind, mapPointState } from './review-guidance.js';
 import 'leaflet/dist/leaflet.css';
 
 const tiles = tileTemplate(import.meta.env.VITE_GPS_TILE_URL as string | undefined);
@@ -14,6 +15,14 @@ const color = (state: string, kind: string) =>
       : kind === 'TERRITORY_GROUP'
         ? '#5149a2'
         : '#136f73';
+const bucketColor = (bucket: MapPoint[]) => {
+  const first = bucket[0];
+  if (!first) return '#136f73';
+  if (bucket.some((item) => item.review_state === 'CONFLICT' || item.review_state === 'INVALID'))
+    return '#b84839';
+  if (bucket.some((item) => item.source_kind !== first.source_kind)) return '#5149a2';
+  return color(first.review_state, first.source_kind);
+};
 
 export function KmzMap({
   points,
@@ -57,10 +66,7 @@ export function KmzMap({
           zoomControl: true,
           doubleClickZoom: false,
           preferCanvas: true,
-        }).setView(
-          [9.93, -84.08],
-          8,
-        );
+        }).setView([9.93, -84.08], 8);
         map.current = instance;
         layer.current = L.layerGroup().addTo(instance);
         detailLayer.current = L.layerGroup().addTo(instance);
@@ -120,7 +126,7 @@ export function KmzMap({
       const longitude = bucket.reduce((n, p) => n + p.longitude, 0) / bucket.length;
       const marker = L.circleMarker([latitude, longitude], {
         radius: bucket.length === 1 ? 6 : Math.min(19, 8 + Math.log2(bucket.length) * 2),
-        color: color(first.review_state, first.source_kind),
+        color: bucketColor(bucket),
         weight: 2,
         fillOpacity: 0.78,
         interactive: false,
@@ -136,8 +142,8 @@ export function KmzMap({
       }).addTo(group);
       hit.bindTooltip(
         bucket.length === 1
-          ? (first.name ?? 'Punto KMZ')
-          : `${bucket.length} puntos KMZ · pulsa para elegir`,
+          ? `${first.name ?? 'Punto KMZ'} · ${mapPointKind(first)} · ${mapPointState(first)}`
+          : `${bucket.length} puntos KMZ · pulsa para ver tipos y elegir`,
       );
       targets.push({
         latitude,
@@ -172,7 +178,7 @@ export function KmzMap({
               button.type = 'button';
               button.dataset.recordId = item.record_id;
               const isSelected = selected.current.has(item.record_id);
-              button.textContent = `${item.name ?? 'Punto KMZ sin nombre'} · ${item.record_id.slice(0, 8)} · ${isSelected ? 'Quitar selección' : 'Seleccionar'}`;
+              button.textContent = `${item.name ?? 'Punto KMZ sin nombre'} · ${mapPointKind(item)} · ${mapPointState(item)} · ${item.record_id.slice(0, 8)} · ${isSelected ? 'Quitar selección' : 'Seleccionar'}`;
               button.setAttribute('aria-pressed', String(isSelected));
               button.addEventListener('click', (event) => {
                 event.stopPropagation();
@@ -253,7 +259,7 @@ export function KmzMap({
     const selected = new Set(selectedIds);
     for (const { marker, bucket } of markers.current) {
       const count = bucket.filter((item) => selected.has(item.record_id)).length;
-      const base = color(bucket[0]?.review_state ?? '', bucket[0]?.source_kind ?? '');
+      const base = bucketColor(bucket);
       marker.setStyle({
         color: count ? '#102f4b' : base,
         fillColor: count ? '#fff' : base,
@@ -279,8 +285,10 @@ export function KmzMap({
         <p role="alert">No se pudo abrir el mapa. La tabla continúa disponible.</p>
       )}
       <div className="kmz-map-key">
-        <span>● Punto KMZ</span>
+        <span>● Cliente candidato</span>
+        <span>● Parada semanal</span>
         <span>● Conflicto o inválido</span>
+        <span>● Tipos mezclados</span>
         <span>○ Catálogo</span>
       </div>
     </div>
