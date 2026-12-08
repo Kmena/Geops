@@ -221,6 +221,7 @@ jobs:
         with:
           path: promotion
           persist-credentials: false
+          fetch-depth: 0
       - name: Verify reviewed KMZ source
         working-directory: promotion
         env:
