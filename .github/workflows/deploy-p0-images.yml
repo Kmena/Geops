@@ -207,3 +207,85 @@ jobs:
           name: geops-release-${{ github.sha }}
           path: release-manifest.json
           retention-days: 90
+
+  kmz_type_filter_staging:
+    if: inputs.publish && inputs.migration_class == 'none' && github.ref == 'refs/heads/codex/spec06-spec07-staging-release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: promotion
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify reviewed KMZ source
+        working-directory: promotion
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: |
+          test "$APPROVED_SHA" = f058717720f6deb9e57d5582d8a0614daf545333
+          git merge-base --is-ancestor "$APPROVED_SHA" HEAD
+          git diff --quiet "$APPROVED_SHA" HEAD -- apps/api apps/web infrastructure/docker package.json package-lock.json
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.approved_sha }}
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: target/package-lock.json
+      - name: Verify Web source
+        working-directory: target
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run test --workspace @geops/web
+          npm run build --workspace @geops/web
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Relabel unchanged API for this Web release
+        env:
+          SOURCE_SHA: ${{ inputs.approved_sha }}
+        run: |
+          printf 'FROM ghcr.io/kmena/geops-api@sha256:e59ed34cd3eeec82b3f7b82d9ce7e0440dc4b23ef5c728580a7f3669ad6a39bc\nLABEL org.opencontainers.image.revision=%s\n' "$SOURCE_SHA" > api-overlay.Dockerfile
+          docker buildx build --platform linux/amd64 --push \
+            --file api-overlay.Dockerfile \
+            --tag "ghcr.io/kmena/geops-api:${SOURCE_SHA}-kmz-type-filter" \
+            --metadata-file api-metadata.json .
+      - name: Publish reviewed Web
+        env:
+          SOURCE_SHA: ${{ inputs.approved_sha }}
+        run: |
+          docker buildx build --platform linux/amd64 --push \
+            --file target/infrastructure/docker/web.Dockerfile \
+            --build-arg GEOPS_WEB_BASE=/ \
+            --build-arg MDM_ENABLED=true \
+            --build-arg VITE_GPS_TIME_ZONE=America/Costa_Rica \
+            --label "org.opencontainers.image.revision=${SOURCE_SHA}" \
+            --tag "ghcr.io/kmena/geops-web:${SOURCE_SHA}-kmz-type-filter" \
+            --metadata-file web-metadata.json target
+      - name: Record immutable image digests
+        env:
+          SOURCE_SHA: ${{ inputs.approved_sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          api=json.load(open('api-metadata.json'))['containerimage.digest']
+          web=json.load(open('web-metadata.json'))['containerimage.digest']
+          result={'commit':os.environ['SOURCE_SHA'],'promotionCommit':os.environ['GITHUB_SHA'],'api':'ghcr.io/kmena/geops-api@'+api,'web':'ghcr.io/kmena/geops-web@'+web}
+          open('kmz-type-filter-images.json','w').write(json.dumps(result,sort_keys=True)+'\n')
+          print(json.dumps(result,sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kmz-type-filter-staging-images
+          path: kmz-type-filter-images.json
+          retention-days: 30
