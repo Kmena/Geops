@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-12-08 21:43 UTC  
 **Entorno:** `https://geops-staging.duckdns.org/imports`  
-**Estado:** desplegado; pendiente de comprobación interactiva final
+**Estado:** `STAGING_DEPLOY_PASS`
 
 ## Hallazgo y cambio
 
@@ -18,5 +18,6 @@ El commit de aplicación `988d659bde788ea56720e8b04fa580f12903e98c` calcula qué
 - Web inmutable: `ghcr.io/kmena/geops-web@sha256:1d77a5747440f9e15491dadfdc7a26044c5a6ce369ab40bdebc4c71d038b52f4`.
 - Manifiesto candidato SHA-256: `d0299caacfa3c70b014d566045c8790e88440957d16a770dfb67d7c83d07bb80`. Las 47 migraciones y el hash del ledger `567a45e7526d9671b2d7c23502ca699951142f6e51b8d1f07e6accf742fe443c` permanecieron iguales.
 - `geops-staging-simple deploy` emitió `deployment.success`; estado posterior: gate abierto y API/Web/DB saludables. El nuevo bundle se sirve en `/assets/index-BbxOXtLl.js`.
+- La persona usuaria recargó la pantalla y confirmó que puede seleccionar varios puntos después de cerrar el popup (18 seleccionados en la sesión de prueba).
 
 No se modificó producción ni se ejecutó ninguna migración nueva.
