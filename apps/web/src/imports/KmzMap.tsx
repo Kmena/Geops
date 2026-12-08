@@ -53,7 +53,11 @@ export function KmzMap({
       .then((L) => {
         if (disposed || !host.current) return;
         engine.current = L;
-        instance = L.map(host.current, { zoomControl: true, preferCanvas: true }).setView(
+        instance = L.map(host.current, {
+          zoomControl: true,
+          doubleClickZoom: false,
+          preferCanvas: true,
+        }).setView(
           [9.93, -84.08],
           8,
         );
@@ -170,9 +174,10 @@ export function KmzMap({
               const isSelected = selected.current.has(item.record_id);
               button.textContent = `${item.name ?? 'Punto KMZ sin nombre'} · ${item.record_id.slice(0, 8)} · ${isSelected ? 'Quitar selección' : 'Seleccionar'}`;
               button.setAttribute('aria-pressed', String(isSelected));
-              button.addEventListener('click', () => {
-                selection.current(item.record_id);
+              button.addEventListener('click', (event) => {
+                event.stopPropagation();
                 instance.closePopup();
+                selection.current(item.record_id);
               });
               list.append(button);
             }
@@ -182,7 +187,8 @@ export function KmzMap({
               closer.type = 'button';
               closer.className = 'kmz-point-zoom';
               closer.textContent = 'Acercar mapa';
-              closer.addEventListener('click', () => {
+              closer.addEventListener('click', (event) => {
+                event.stopPropagation();
                 instance.closePopup();
                 instance.setView([latitude, longitude], Math.min(18, zoom + 2));
               });
