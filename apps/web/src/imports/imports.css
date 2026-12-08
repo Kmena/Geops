@@ -315,7 +315,7 @@
   outline: 3px solid #2176d2;
   outline-offset: 2px;
 }
-.kmz-point-choices button[aria-pressed='true'] {
+.kmz-point-choices button[aria-pressed="true"] {
   font-weight: 700;
 }
 .kmz-point-choices .kmz-point-zoom {
