@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type * as Leaflet from 'leaflet';
 import { tileAttribution, tileTemplate } from '../gps/map-model.js';
 import type { Candidate, MapPoint } from './api.js';
+import { closestMapHit } from './map-hit.js';
 import 'leaflet/dist/leaflet.css';
 
 const tiles = tileTemplate(import.meta.env.VITE_GPS_TILE_URL as string | undefined);
@@ -93,6 +94,12 @@ export function KmzMap({
     if (!L || !instance || !group) return;
     group.clearLayers();
     markers.current = [];
+    const targets: Array<{
+      latitude: number;
+      longitude: number;
+      radius: number;
+      select: () => void;
+    }> = [];
     const buckets = new Map<string, MapPoint[]>();
     for (const item of points) {
       if (!Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) continue;
@@ -108,10 +115,7 @@ export function KmzMap({
       const latitude = bucket.reduce((n, p) => n + p.latitude, 0) / bucket.length;
       const longitude = bucket.reduce((n, p) => n + p.longitude, 0) / bucket.length;
       const marker = L.circleMarker([latitude, longitude], {
-        radius:
-          bucket.length === 1
-            ? 6
-            : Math.min(19, 8 + Math.log2(bucket.length) * 2),
+        radius: bucket.length === 1 ? 6 : Math.min(19, 8 + Math.log2(bucket.length) * 2),
         color: color(first.review_state, first.source_kind),
         weight: 2,
         fillOpacity: 0.78,
@@ -123,6 +127,7 @@ export function KmzMap({
         radius: Math.max(22, marker.getRadius()),
         stroke: false,
         fillOpacity: 0.001,
+        bubblingMouseEvents: true,
         renderer: renderer.current ?? undefined,
       }).addTo(group);
       hit.bindTooltip(
@@ -130,59 +135,76 @@ export function KmzMap({
           ? (first.name ?? 'Punto KMZ')
           : `${bucket.length} puntos KMZ · pulsa para elegir`,
       );
-      hit.on('click', () => {
-        if (bucket.length === 1) {
-          selection.current(first.record_id);
-        } else {
-          const choices = document.createElement('div');
-          choices.className = 'kmz-point-choices';
-          const title = document.createElement('strong');
-          title.textContent = `${bucket.length} puntos en esta zona`;
-          choices.append(title);
-          const list = document.createElement('div');
-          list.className = 'kmz-point-choice-list';
-          if (bucket.length > 8) {
-            const search = document.createElement('input');
-            search.type = 'search';
-            search.placeholder = 'Buscar por nombre o ID';
-            search.setAttribute('aria-label', 'Buscar punto KMZ por nombre o ID');
-            choices.append(search);
-            search.addEventListener('input', () => {
-              const query = search.value.trim().toLocaleLowerCase();
-              for (const button of list.querySelectorAll<HTMLButtonElement>('button')) {
-                button.hidden = !button.textContent?.toLocaleLowerCase().includes(query);
-              }
-            });
+      targets.push({
+        latitude,
+        longitude,
+        radius: Math.max(22, marker.getRadius()),
+        select: () => {
+          if (bucket.length === 1) {
+            selection.current(first.record_id);
+          } else {
+            const choices = document.createElement('div');
+            choices.className = 'kmz-point-choices';
+            const title = document.createElement('strong');
+            title.textContent = `${bucket.length} puntos en esta zona`;
+            choices.append(title);
+            const list = document.createElement('div');
+            list.className = 'kmz-point-choice-list';
+            if (bucket.length > 8) {
+              const search = document.createElement('input');
+              search.type = 'search';
+              search.placeholder = 'Buscar por nombre o ID';
+              search.setAttribute('aria-label', 'Buscar punto KMZ por nombre o ID');
+              choices.append(search);
+              search.addEventListener('input', () => {
+                const query = search.value.trim().toLocaleLowerCase();
+                for (const button of list.querySelectorAll<HTMLButtonElement>('button')) {
+                  button.hidden = !button.textContent?.toLocaleLowerCase().includes(query);
+                }
+              });
+            }
+            for (const item of bucket) {
+              const button = document.createElement('button');
+              button.type = 'button';
+              button.dataset.recordId = item.record_id;
+              const isSelected = selected.current.has(item.record_id);
+              button.textContent = `${item.name ?? 'Punto KMZ sin nombre'} · ${item.record_id.slice(0, 8)} · ${isSelected ? 'Quitar selección' : 'Seleccionar'}`;
+              button.setAttribute('aria-pressed', String(isSelected));
+              button.addEventListener('click', () => {
+                selection.current(item.record_id);
+                instance.closePopup();
+              });
+              list.append(button);
+            }
+            choices.append(list);
+            if (zoom < 18) {
+              const closer = document.createElement('button');
+              closer.type = 'button';
+              closer.className = 'kmz-point-zoom';
+              closer.textContent = 'Acercar mapa';
+              closer.addEventListener('click', () => {
+                instance.closePopup();
+                instance.setView([latitude, longitude], Math.min(18, zoom + 2));
+              });
+              choices.append(closer);
+            }
+            L.popup().setLatLng([latitude, longitude]).setContent(choices).openOn(instance);
           }
-          for (const item of bucket) {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.dataset.recordId = item.record_id;
-            const isSelected = selected.current.has(item.record_id);
-            button.textContent = `${item.name ?? 'Punto KMZ sin nombre'} · ${item.record_id.slice(0, 8)} · ${isSelected ? 'Quitar selección' : 'Seleccionar'}`;
-            button.setAttribute('aria-pressed', String(isSelected));
-            button.addEventListener('click', () => {
-              selection.current(item.record_id);
-              instance.closePopup();
-            });
-            list.append(button);
-          }
-          choices.append(list);
-          if (zoom < 18) {
-            const closer = document.createElement('button');
-            closer.type = 'button';
-            closer.className = 'kmz-point-zoom';
-            closer.textContent = 'Acercar mapa';
-            closer.addEventListener('click', () => {
-              instance.closePopup();
-              instance.setView([latitude, longitude], Math.min(18, zoom + 2));
-            });
-            choices.append(closer);
-          }
-          L.popup().setLatLng([latitude, longitude]).setContent(choices).openOn(instance);
-        }
+        },
       });
     }
+    const onMapClick = (event: Leaflet.LeafletMouseEvent) => {
+      const hits = targets.map(({ latitude, longitude, radius }) => {
+        const pixel = instance.latLngToContainerPoint([latitude, longitude]);
+        return { x: pixel.x, y: pixel.y, radius };
+      });
+      const index = closestMapHit(event.containerPoint, hits);
+      if (index !== null) targets[index]?.select();
+    };
+    instance.on('click', onMapClick);
+    return () => {
+      instance.off('click', onMapClick);
+    };
   }, [points, zoom, generation]);
   useEffect(() => {
     if (generation === 0) return;
