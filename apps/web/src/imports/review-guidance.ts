@@ -26,6 +26,17 @@ export function mapPointState(point: Pick<MapPoint, 'review_state'>): string {
   }
 }
 
+export function mapPointVisibleForType(
+  point: MapPoint,
+  type: string,
+  readyPageIds?: ReadonlySet<string>,
+): boolean {
+  if (!type) return true;
+  if (type === 'READY_POINT') return readyPageIds?.has(point.record_id) ?? false;
+  if (type === 'WEEKLY_STOP') return point.source_kind === 'WEEKLY_STOP';
+  return point.record_type === type;
+}
+
 export function canBulkSelect(row: ReviewRow, action: BulkAction): boolean {
   if (row.review_state === 'CONFLICT' || row.review_state === 'INVALID') return false;
   if (row.action && row.action !== 'PENDING') return false;

@@ -228,6 +228,26 @@
 .kmz-map-shell {
   position: relative;
 }
+.kmz-map-type-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.kmz-map-type-filter button {
+  min-height: 44px;
+  border: 1px solid #aec2cb;
+  border-radius: 8px;
+  background: #fff;
+  color: #315263;
+  cursor: pointer;
+}
+.kmz-map-type-filter button[aria-pressed="true"] {
+  border-color: #136f73;
+  background: #e6f1f1;
+  color: #14575c;
+  font-weight: 700;
+}
 .kmz-map-key {
   display: flex;
   flex-wrap: wrap;

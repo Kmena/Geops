@@ -12,6 +12,7 @@ import {
   groupCandidates,
   mapPointKind,
   mapPointState,
+  mapPointVisibleForType,
   signalName,
   suggestedDistinctCodes,
 } from './review-guidance.js';
@@ -80,6 +81,7 @@ test('weekly stop can link or reject, while an invalid point cannot be accepted'
 
 test('map labels distinguish a weekly stop from a client candidate and show duplicate state', () => {
   const candidate = {
+    record_id: 'candidate',
     source_kind: 'CLIENT_POINT',
     record_type: 'CLIENT_CANDIDATE',
     review_state: 'NEW',
@@ -91,6 +93,27 @@ test('map labels distinguish a weekly stop from a client candidate and show dupl
     mapPointState({ ...candidate, review_state: 'POSSIBLE_DUPLICATE' }),
     'Posible duplicado',
   );
+});
+
+test('type filter shows matching map points without changing selection eligibility', () => {
+  const candidate = {
+    record_id: 'candidate',
+    source_kind: 'CLIENT_POINT',
+    record_type: 'CLIENT_CANDIDATE',
+    review_state: 'NEW',
+    action: null,
+    name: 'Cliente nuevo',
+    latitude: 9.9,
+    longitude: -84.1,
+  } as MapPoint;
+  const stop = { ...candidate, source_kind: 'WEEKLY_STOP', record_type: 'WEEKLY_STOP' };
+  assert.equal(mapPointVisibleForType(candidate, ''), true);
+  assert.equal(mapPointVisibleForType(candidate, 'CLIENT_CANDIDATE'), true);
+  assert.equal(mapPointVisibleForType(stop, 'WEEKLY_STOP'), true);
+  assert.equal(mapPointVisibleForType(stop, 'CLIENT_CANDIDATE'), false);
+  assert.equal(mapPointVisibleForType(candidate, 'READY_POINT', new Set(['candidate'])), true);
+  assert.equal(mapPointVisibleForType(candidate, 'READY_POINT', new Set()), false);
+  assert.equal(mapPointVisibleForType(candidate, 'ROUTE_CANDIDATE'), false);
 });
 
 test('bulk selection offers creation only for undecided new customer points', () => {

@@ -30,6 +30,7 @@ import {
   groupCandidates,
   mapPointKind,
   mapPointState,
+  mapPointVisibleForType,
   signalName,
   suggestedDistinctCodes,
 } from './review-guidance.js';
@@ -91,6 +92,14 @@ const typeName: Record<string, string> = {
   LINE: 'Línea',
   INVALID_OR_OTHER: 'Inválido u otro',
 };
+const mapTypeOptions = [
+  ['', 'Todos'],
+  ['READY_POINT', 'Listos para crear'],
+  ['CLIENT_CANDIDATE', 'Clientes candidatos'],
+  ['WEEKLY_STOP', 'Paradas semanales'],
+  ['ROUTE_CANDIDATE', 'Rutas'],
+  ['REFERENCE_POINT', 'Otros puntos'],
+] as const;
 const recordTypeName = (row: ReviewRow) => {
   if (row.route_candidate) return typeName.ROUTE_CANDIDATE;
   if (row.source_kind === 'GEO_FEATURE') return 'Polígono de referencia';
@@ -282,6 +291,14 @@ export function KmzWorkspace() {
     };
   }, [id]);
   const pointById = useMemo(() => new Map(points.map((item) => [item.record_id, item])), [points]);
+  const visiblePoints = useMemo(() => {
+    const readyPageIds = new Set(rows.map((row) => row.record_id));
+    return points.filter((point) => mapPointVisibleForType(point, filters.type, readyPageIds));
+  }, [points, rows, filters.type]);
+  const visiblePointIds = useMemo(
+    () => new Set(visiblePoints.map((point) => point.record_id)),
+    [visiblePoints],
+  );
   const rowById = useMemo(() => new Map(rows.map((item) => [item.record_id, item])), [rows]);
   const selectedPoint = selected ? pointById.get(selected) : undefined;
   const pageEligible = useMemo(
@@ -291,6 +308,7 @@ export function KmzWorkspace() {
   const wholePageSelected =
     pageEligible.length > 0 && pageEligible.every((id) => checked.includes(id));
   const hiddenSelected = checked.filter((recordId) => !rowById.has(recordId)).length;
+  const selectedOutsideMap = checked.filter((recordId) => !visiblePointIds.has(recordId)).length;
   const readyToCreate = checked.filter((recordId) => {
     const point = pointById.get(recordId);
     if (point) return canBulkSelectMapPoint(point, 'CREATE');
@@ -973,7 +991,7 @@ export function KmzWorkspace() {
                 </select>
               </label>
               <label>
-                Tipo
+                Tipo (tabla y mapa)
                 <select
                   value={filters.type}
                   onChange={(event) => updateFilter('type', event.target.value)}
@@ -1401,10 +1419,41 @@ export function KmzWorkspace() {
               <section className="panel kmz-map-panel">
                 <div className="panel-head">
                   <h2>Mapa de precarga</h2>
-                  <small>{number(points.length)} puntos localizables</small>
+                  <small>
+                    {number(visiblePoints.length)} de {number(points.length)} puntos visibles
+                  </small>
                 </div>
+                <nav className="kmz-map-type-filter" aria-label="Filtrar tipo en tabla y mapa">
+                  {mapTypeOptions.map(([type, label]) => (
+                    <button
+                      key={type}
+                      type="button"
+                      aria-pressed={filters.type === type}
+                      onClick={() => updateFilter('type', type)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </nav>
+                {selectedOutsideMap > 0 && (
+                  <p className="kmz-source-note" role="status">
+                    {number(selectedOutsideMap)} seleccionados no se ven con este filtro; siguen
+                    seleccionados.
+                  </p>
+                )}
+                {filters.type === 'ROUTE_CANDIDATE' && (
+                  <p className="kmz-source-note">
+                    Las rutas se revisan en la tabla. Abre una ruta para ver su geometría cuando
+                    exista.
+                  </p>
+                )}
+                {filters.type === 'READY_POINT' && (
+                  <p className="kmz-source-note">
+                    El mapa muestra los puntos listos de esta página. Usa «Siguiente» para ver más.
+                  </p>
+                )}
                 <KmzMap
-                  points={points}
+                  points={visiblePoints}
                   selectedId={selected}
                   selectedIds={checked}
                   candidates={detail?.candidates ?? []}
