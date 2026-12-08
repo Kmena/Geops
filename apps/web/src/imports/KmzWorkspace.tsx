@@ -1318,8 +1318,9 @@ export function KmzWorkspace() {
                   onSelect={selectMapRecord}
                 />
                 <p className="kmz-source-note">
-                  Pulsa un punto para seleccionarlo o quitarlo. En puntos superpuestos, acerca el
-                  mapa y elige el registro. La tabla ofrece la misma selección con teclado.
+                  Pulsa un punto para seleccionarlo o quitarlo. Si hay varios en la misma zona,
+                  elige el registro en la lista o acerca el mapa. La tabla ofrece la misma selección
+                  con teclado.
                 </p>
                 {selectedPoint && (
                   <p className="kmz-map-selected">

@@ -38,6 +38,8 @@ export function KmzMap({
   const engine = useRef<typeof Leaflet | null>(null);
   const selection = useRef(onSelect);
   selection.current = onSelect;
+  const selected = useRef(new Set(selectedIds));
+  selected.current = new Set(selectedIds);
   const focused = useRef(selectedId);
   focused.current = selectedId;
   const [generation, setGeneration] = useState(0);
@@ -124,26 +126,58 @@ export function KmzMap({
         renderer: renderer.current ?? undefined,
       }).addTo(group);
       hit.bindTooltip(
-        bucket.length === 1 ? (first.name ?? 'Punto KMZ') : `${bucket.length} puntos KMZ`,
+        bucket.length === 1
+          ? (first.name ?? 'Punto KMZ')
+          : `${bucket.length} puntos KMZ · pulsa para elegir`,
       );
       hit.on('click', () => {
-        if (bucket.length === 1) selection.current(first.record_id);
-        else if (zoom < 18) instance.setView([latitude, longitude], Math.min(18, zoom + 2));
-        else {
+        if (bucket.length === 1) {
+          selection.current(first.record_id);
+        } else {
           const choices = document.createElement('div');
           choices.className = 'kmz-point-choices';
           const title = document.createElement('strong');
-          title.textContent = `${bucket.length} puntos cercanos`;
+          title.textContent = `${bucket.length} puntos en esta zona`;
           choices.append(title);
+          const list = document.createElement('div');
+          list.className = 'kmz-point-choice-list';
+          if (bucket.length > 8) {
+            const search = document.createElement('input');
+            search.type = 'search';
+            search.placeholder = 'Buscar por nombre o ID';
+            search.setAttribute('aria-label', 'Buscar punto KMZ por nombre o ID');
+            choices.append(search);
+            search.addEventListener('input', () => {
+              const query = search.value.trim().toLocaleLowerCase();
+              for (const button of list.querySelectorAll<HTMLButtonElement>('button')) {
+                button.hidden = !button.textContent?.toLocaleLowerCase().includes(query);
+              }
+            });
+          }
           for (const item of bucket) {
             const button = document.createElement('button');
             button.type = 'button';
-            button.textContent = `${item.name ?? 'Punto KMZ sin nombre'} · ${item.record_id.slice(0, 8)}`;
+            button.dataset.recordId = item.record_id;
+            const isSelected = selected.current.has(item.record_id);
+            button.textContent = `${item.name ?? 'Punto KMZ sin nombre'} · ${item.record_id.slice(0, 8)} · ${isSelected ? 'Quitar selección' : 'Seleccionar'}`;
+            button.setAttribute('aria-pressed', String(isSelected));
             button.addEventListener('click', () => {
               selection.current(item.record_id);
               instance.closePopup();
             });
-            choices.append(button);
+            list.append(button);
+          }
+          choices.append(list);
+          if (zoom < 18) {
+            const closer = document.createElement('button');
+            closer.type = 'button';
+            closer.className = 'kmz-point-zoom';
+            closer.textContent = 'Acercar mapa';
+            closer.addEventListener('click', () => {
+              instance.closePopup();
+              instance.setView([latitude, longitude], Math.min(18, zoom + 2));
+            });
+            choices.append(closer);
           }
           L.popup().setLatLng([latitude, longitude]).setContent(choices).openOn(instance);
         }

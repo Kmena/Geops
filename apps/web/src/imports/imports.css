@@ -298,8 +298,28 @@
 .kmz-point-choices {
   display: grid;
   gap: 4px;
+}
+.kmz-point-choice-list {
+  display: grid;
   max-height: 240px;
   overflow: auto;
+}
+.kmz-point-choices input {
+  min-height: 44px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #8295a6;
+  border-radius: 6px;
+}
+.kmz-point-choices input:focus-visible {
+  outline: 3px solid #2176d2;
+  outline-offset: 2px;
+}
+.kmz-point-choices button[aria-pressed='true'] {
+  font-weight: 700;
+}
+.kmz-point-choices .kmz-point-zoom {
+  border-top: 1px solid #d8e0e7;
 }
 .kmz-detail .panel-head {
   align-items: start;
