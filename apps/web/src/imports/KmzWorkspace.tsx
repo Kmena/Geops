@@ -153,8 +153,14 @@ export function KmzWorkspace() {
   const [bulkPreview, setBulkPreview] = useState<Awaited<
     ReturnType<typeof importsApi.bulkPreview>
   > | null>(null);
-  const canWrite = (capabilities?.includes('catalog.import.write') ?? false) && !applied;
+  const hasWriteCapability = capabilities?.includes('catalog.import.write') ?? false;
+  const canWrite = hasWriteCapability && !applied;
   const canConfirm = capabilities?.includes('catalog.import.confirm') ?? false;
+  const creationUnavailableReason = applied
+    ? 'Esta revisión ya fue aplicada. Para crear otros clientes, carga el KMZ de nuevo y marca «Crear una nueva revisión si este archivo ya se cargó».'
+    : !hasWriteCapability
+      ? 'Tu cuenta puede revisar el KMZ, pero no tiene permiso para preparar clientes nuevos. Se requiere «catalog.import.write».'
+      : null;
   useEffect(() => {
     selectionEpoch.current++;
     setChecked([]);
@@ -355,6 +361,7 @@ export function KmzWorkspace() {
   }
   function selectMapRecord(recordId: string) {
     setSelected(recordId);
+    if (!canWrite) return;
     const point = pointById.get(recordId);
     if (!point) return;
     if (!checked.includes(recordId) && checked.length >= 100) {
@@ -675,6 +682,11 @@ export function KmzWorkspace() {
       {notice && (
         <p role="status" className="notice">
           {notice}
+        </p>
+      )}
+      {creationUnavailableReason && checked.length === 0 && (
+        <p role="status" className="notice">
+          {creationUnavailableReason}
         </p>
       )}
       {loading && <p role="status">Cargando revisión…</p>}
@@ -1060,15 +1072,18 @@ export function KmzWorkspace() {
                     {number(readyToCreate)} listos para crear · {number(weeklyStopsSelected)}{' '}
                     paradas semanales · {number(otherSelected)} por revisar
                   </span>
-                  {canWrite && (
-                    <button
-                      type="button"
-                      disabled={busy || loading}
-                      onClick={startSelectedCreation}
-                    >
-                      Crear clientes seleccionados
-                    </button>
+                  {creationUnavailableReason && (
+                    <p className="kmz-selection-unavailable" role="status">
+                      {creationUnavailableReason}
+                    </p>
                   )}
+                  <button
+                    type="button"
+                    disabled={!canWrite || busy || loading}
+                    onClick={startSelectedCreation}
+                  >
+                    Crear clientes seleccionados
+                  </button>
                   <button
                     type="button"
                     className="secondary"
@@ -1186,6 +1201,7 @@ export function KmzWorkspace() {
                                 type="checkbox"
                                 aria-label={`Seleccionar ${recordLabel(row)}`}
                                 checked={checked.includes(row.record_id)}
+                                disabled={!canWrite}
                                 onChange={(event) => {
                                   if (event.target.checked && checked.length >= 100) {
                                     setError(
@@ -1461,9 +1477,9 @@ export function KmzWorkspace() {
                   onSelect={selectMapRecord}
                 />
                 <p className="kmz-source-note">
-                  Pulsa un punto para seleccionarlo o quitarlo. Si hay varios en la misma zona,
-                  elige el registro en la lista o acerca el mapa. La tabla ofrece la misma selección
-                  con teclado.
+                  {canWrite
+                    ? 'Pulsa un punto para seleccionarlo o quitarlo. Si hay varios en la misma zona, elige el registro en la lista o acerca el mapa. La tabla ofrece la misma selección con teclado.'
+                    : 'Pulsa un punto para revisar sus datos. La selección para crear clientes no está disponible en esta revisión.'}
                 </p>
                 {selectedPoint && (
                   <p className="kmz-map-selected">
