@@ -48,7 +48,7 @@ function zip(kml) {
 }
 const check = (response, status) => assert.equal(response.statusCode, status, response.body);
 try {
-  assert.equal((await applyMigrations(pool)).at(-1), '0040_kmz_retention.sql');
+  assert.equal((await applyMigrations(pool)).at(-1), '0047_default_client_geofence.sql');
   const auth = new AdminAuthService(pool, {
     sessionKey: Buffer.alloc(32, 81),
     csrfKey: Buffer.alloc(32, 82),
@@ -385,6 +385,16 @@ try {
   assert.equal(created.rowCount, 1);
   assert.match(created.rows[0].code, /^KMZ_[A-F0-9]{12}$/);
   assert.equal(created.rows[0].address, 'Dirección revisada');
+  const defaultZone = (await pool.query(
+    `SELECT g.revision,g.radius_m,g.min_dwell_s,g.state
+     FROM client_geofence_revision g JOIN client_site s ON s.id=g.site_id
+     WHERE s.client_id=$1`,
+    [created.rows[0].id],
+  )).rows[0];
+  assert.equal(defaultZone.revision, 1);
+  assert.equal(Number(defaultZone.radius_m), 60);
+  assert.equal(defaultZone.min_dwell_s, 600);
+  assert.equal(defaultZone.state, 'ACTIVE');
   const distinctCodeClient = await pool.query(
     "SELECT code FROM client WHERE name='Negocio distinto cercano'",
   );

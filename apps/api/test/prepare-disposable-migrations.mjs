@@ -11,9 +11,9 @@ if (
 const pool = new pg.Pool({ connectionString: url, max: 1 });
 try {
   const applied = await applyMigrations(pool);
-  if (applied.length !== 46 || applied.at(-1) !== '0046_gps_compact_commercial_evidence.sql')
-    throw new Error('Expected fresh 0046 schema');
-  console.log('Disposable GPS regression schema 0046 ready');
+  if (applied.length !== 47 || applied.at(-1) !== '0047_default_client_geofence.sql')
+    throw new Error('Expected fresh 0047 schema');
+  console.log('Disposable GPS regression schema 0047 ready');
 } finally {
   await pool.end();
 }

@@ -126,6 +126,7 @@ export type MapPoint = {
   record_type: string;
   source_kind: string;
   name: string | null;
+  action: Action | null;
   latitude: number;
   longitude: number;
 };

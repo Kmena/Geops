@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   canBulkSelect,
+  canBulkSelectMapPoint,
   candidateDistance,
   candidateKind,
   confidenceName,
@@ -12,7 +13,7 @@ import {
   signalName,
   suggestedDistinctCodes,
 } from './review-guidance.js';
-import type { Candidate, ReviewRow } from './api.js';
+import type { Candidate, MapPoint, ReviewRow } from './api.js';
 
 test('invalid weekly stop explains the parser finding before matcher warnings', () => {
   const row = {
@@ -87,4 +88,19 @@ test('bulk selection offers creation only for undecided new customer points', ()
   assert.equal(canBulkSelect({ ...point, record_type: 'GEOGRAPHIC_GROUP' }, 'CREATE'), false);
   assert.equal(canBulkSelect({ ...point, action: 'CREATE' }, 'CREATE'), false);
   assert.equal(canBulkSelect({ ...point, review_state: 'CONFLICT' }, 'EXCLUDE'), false);
+  const mapPoint = {
+    record_id: 'one',
+    record_type: 'CLIENT_CANDIDATE',
+    source_kind: 'CLIENT_POINT',
+    review_state: 'NEW',
+    action: null,
+    name: 'Cliente nuevo',
+    latitude: 9.9,
+    longitude: -84.1,
+  } as MapPoint;
+  assert.equal(canBulkSelectMapPoint(mapPoint, 'CREATE'), true);
+  assert.equal(canBulkSelectMapPoint({ ...mapPoint, action: 'CREATE' }, 'CREATE'), false);
+  assert.equal(canBulkSelectMapPoint({ ...mapPoint, review_state: 'POSSIBLE_DUPLICATE' }, 'CREATE'), false);
+  assert.equal(canBulkSelectMapPoint({ ...mapPoint, latitude: Number.NaN }, 'CREATE'), false);
+  assert.equal(canBulkSelectMapPoint({ ...mapPoint, review_state: 'CONFLICT' }, 'EXCLUDE'), false);
 });

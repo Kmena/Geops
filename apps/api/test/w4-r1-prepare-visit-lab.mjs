@@ -11,7 +11,7 @@ if (!url || !/^geops_verify_[0-9]+$/.test(new URL(url).pathname.slice(1)) ||
   throw new Error('Disposable synthetic DB required');
 const pool = new pg.Pool({ connectionString: url });
 try {
-  assert.equal((await applyMigrations(pool)).length, 46);
+  assert.equal((await applyMigrations(pool)).length, 47);
   const auth = new AdminAuthService(pool, {
     sessionKey: Buffer.alloc(32, 11), csrfKey: Buffer.alloc(32, 12),
     allowedOrigins: ['https://geops.example.invalid'],

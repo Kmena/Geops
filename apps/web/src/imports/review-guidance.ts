@@ -1,4 +1,4 @@
-import type { Action, Candidate, ReviewRow } from './api.js';
+import type { Action, Candidate, MapPoint, ReviewRow } from './api.js';
 
 export type BulkAction = 'CREATE' | 'EXCLUDE' | 'ASSIGN_GROUP';
 
@@ -19,6 +19,25 @@ export function canBulkSelect(row: ReviewRow, action: BulkAction): boolean {
     point.latitude <= 90 &&
     typeof point.longitude === 'number' &&
     Number.isFinite(point.longitude) &&
+    point.longitude >= -180 &&
+    point.longitude <= 180
+  );
+}
+
+export function canBulkSelectMapPoint(point: MapPoint, action: BulkAction): boolean {
+  if (point.review_state === 'CONFLICT' || point.review_state === 'INVALID') return false;
+  if (point.action && point.action !== 'PENDING') return false;
+  if (action !== 'CREATE') return true;
+  return (
+    point.review_state === 'NEW' &&
+    ['CLIENT_CANDIDATE', 'REFERENCE_POINT'].includes(point.record_type) &&
+    typeof point.name === 'string' &&
+    point.name.trim().length > 0 &&
+    point.name.trim().length <= 200 &&
+    Number.isFinite(point.latitude) &&
+    Number.isFinite(point.longitude) &&
+    point.latitude >= -90 &&
+    point.latitude <= 90 &&
     point.longitude >= -180 &&
     point.longitude <= 180
   );

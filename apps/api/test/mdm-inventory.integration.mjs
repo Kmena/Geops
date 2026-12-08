@@ -22,7 +22,7 @@ try {
     /^geops_verify_[0-9]+$/,
   );
   const applied = await applyMigrations(pool);
-  assert.equal(applied.length, 46);
+  assert.equal(applied.length, 47);
   assert.deepEqual(applied.slice(17), [
     '0018_mdm_inventory.sql',
     '0019_mdm_security.sql',
@@ -53,6 +53,7 @@ try {
     '0044_spec06_commercial_queue.sql',
     '0045_corporate_policy_continuity.sql',
     '0046_gps_compact_commercial_evidence.sql',
+    '0047_default_client_geofence.sql',
   ]);
   assert.equal(await checkReadiness(pool), true);
   const auth = new AdminAuthService(pool, {

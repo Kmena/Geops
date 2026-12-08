@@ -180,6 +180,8 @@ try {
   status(created, 201, 'create client and site');
   const clientId = created.json().id,
     siteId = created.json().site_id;
+  const automatic = (await call(ownerSession, 'GET', `/v1/admin/clients/${clientId}/sites/${siteId}/geofences`)).json().items[0];
+  check(automatic.revision === 1 && automatic.radius_m === 60 && automatic.min_dwell_s === 600 && automatic.state === 'ACTIVE', 'new client has active 60 m / 10 min geofence');
   check(
     created.json().latitude === 14.63 && created.json().longitude === -90.51,
     'site coordinates returned',
@@ -236,6 +238,7 @@ try {
     longitude: -90.52,
   });
   status(second, 201, 'second site');
+  check((await call(ownerSession, 'GET', `/v1/admin/clients/${clientId}/sites/${second.json().id}/geofences`)).json().items[0].radius_m === 60, 'new site has default geofence');
   status(
     await mutate(ownerSession, 'POST', `/v1/admin/clients/${clientId}/sites`, {
       code: 'BRANCH',
@@ -390,23 +393,23 @@ try {
   const key = randomUUID();
   const first = await call(ownerSession, 'POST', zonePath, zone, {
     'idempotency-key': key,
-    'if-match': '"0"',
+    'if-match': '"1"',
   });
   status(first, 201, 'publish geofence');
-  check(first.json().revision === 1 && first.json().radius_m === 125, 'zone persisted');
+  check(first.json().revision === 2 && first.json().radius_m === 125, 'zone persisted');
   const replay = await call(ownerSession, 'POST', zonePath, zone, {
     'idempotency-key': key,
-    'if-match': '"0"',
+    'if-match': '"1"',
   });
   status(replay, 201, 'idempotent replay');
-  check(replay.headers.etag === '"1"', 'replay preserves ETag');
+  check(replay.headers.etag === '"2"', 'replay preserves ETag');
   status(
     await call(
       ownerSession,
       'POST',
       zonePath,
       { ...zone, radius_m: 130 },
-      { 'idempotency-key': key, 'if-match': '"0"' },
+      { 'idempotency-key': key, 'if-match': '"1"' },
     ),
     409,
     'idempotency conflict',
@@ -416,19 +419,19 @@ try {
     'POST',
     zonePath,
     { ...zone, radius_m: 200, min_dwell_s: 900, reason: 'Synthetic radius adjustment' },
-    { 'if-match': '"1"' },
+    { 'if-match': '"2"' },
   );
   status(revision, 201, 'new revision');
-  check(revision.json().revision === 2, 'revision increment');
+  check(revision.json().revision === 3, 'revision increment');
   const mappedWithZone = await call(ownerSession, 'GET', mapPath);
   check(
     mappedWithZone.json().items.find((item) => item.site_id === siteId).zone.radius_m === 200 &&
-      mappedWithZone.json().items.find((item) => item.site_id === second.json().id).zone === null,
+      mappedWithZone.json().items.find((item) => item.site_id === second.json().id).zone.radius_m === 60,
     'geofence belongs only to its establishment',
   );
   const history = await call(ownerSession, 'GET', zonePath);
   check(
-    history.json().items.length === 2 &&
+    history.json().items.length === 3 &&
       history.json().items[0].radius_m === 200 &&
       history.json().items[1].radius_m === 125,
     'immutable history',
@@ -436,7 +439,7 @@ try {
   const firstZonePage = await call(ownerSession, 'GET', `${zonePath}?limit=1`);
   status(firstZonePage, 200, 'geofence page');
   check(
-    firstZonePage.json().items[0].revision === 2 && Boolean(firstZonePage.json().next_cursor),
+    firstZonePage.json().items[0].revision === 3 && Boolean(firstZonePage.json().next_cursor),
     'geofence cursor',
   );
   const nextZonePage = await call(
@@ -444,7 +447,7 @@ try {
     'GET',
     `${zonePath}?limit=1&cursor=${encodeURIComponent(firstZonePage.json().next_cursor)}`,
   );
-  check(nextZonePage.json().items[0].revision === 1, 'older geofence page');
+  check(nextZonePage.json().items[0].revision === 2, 'older geofence page');
   status(await call(ownerSession, 'GET', `${zonePath}?limit=101`), 422, 'nested list bound');
   status(
     await mutate(
@@ -452,7 +455,7 @@ try {
       'POST',
       zonePath,
       { ...zone, state: 'INACTIVE', reason: 'Synthetic deactivation' },
-      { 'if-match': '"2"' },
+      { 'if-match': '"3"' },
     ),
     201,
     'deactivate geofence',
@@ -471,13 +474,12 @@ try {
     [-90.51, 14.63, siteId],
   );
   check(Number(meters.rows[0].meters) < 1, 'PostGIS center uses meters');
-  // Rehearse a pre-W3 commercial zone in a disposable database. The old
-  // revision remains immutable; publishing 60 m creates revision 2.
+  // Rehearse a legacy 50 m revision after the automatic first revision.
   const legacySiteId = second.json().id;
   await pool.query(
     `INSERT INTO client_geofence_revision
       (tenant_id,client_id,site_id,revision,center,radius_m,min_dwell_s,state,created_by,reason)
-     VALUES($1,$2,$3,1,ST_SetSRID(ST_MakePoint($4,$5),4326)::geography,50,600,'ACTIVE',$6,$7)`,
+     VALUES($1,$2,$3,2,ST_SetSRID(ST_MakePoint($4,$5),4326)::geography,50,600,'ACTIVE',$6,$7)`,
     ['synthetic', clientId, legacySiteId, -90.52, 14.64, owner, 'Synthetic legacy radius audit'],
   );
   const legacyPath = `/v1/admin/clients/${clientId}/sites/${legacySiteId}/geofences`;
@@ -496,14 +498,14 @@ try {
       radius_m: 60,
       reason: 'Synthetic reviewed radius migration',
     },
-    { 'if-match': '"1"' },
+    { 'if-match': '"2"' },
   );
   status(migrated, 201, 'minimum 60 m accepted');
   const migratedHistory = (await call(ownerSession, 'GET', legacyPath)).json().items;
   check(
-    migratedHistory[0].revision === 2 &&
+    migratedHistory[0].revision === 3 &&
       migratedHistory[0].radius_m === 60 &&
-      migratedHistory[1].revision === 1 &&
+      migratedHistory[1].revision === 2 &&
       migratedHistory[1].radius_m === 50,
     'migration preserves the immutable legacy revision',
   );

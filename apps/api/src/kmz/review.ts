@@ -398,9 +398,11 @@ export class KmzReviewService {
     const run = await this.context(this.pool, actorId, importId);
     const found = await this.pool.query(
       `SELECT a.record_id,a.review_state,a.record_type,r.source_kind,r.normalized->>'name' AS name,
+        v.action,
         (r.normalized #>> '{point,latitude}')::double precision AS latitude,
         (r.normalized #>> '{point,longitude}')::double precision AS longitude
        FROM kmz_analysis_result a JOIN kmz_import_record r ON r.id=a.record_id
+       LEFT JOIN kmz_review_record v ON v.record_id=a.record_id AND v.analysis_id=a.run_id
        WHERE a.run_id=$1 AND r.normalized->'point' IS NOT NULL AND r.normalized->'point' <> 'null'::jsonb
          AND (NOT $2::boolean OR (
            a.record_type='CLIENT_CANDIDATE' AND a.review_state NOT IN ('INVALID','EXISTING_MATCH')

@@ -79,7 +79,7 @@ export function ClientCatalog() {
   const [zoneForm, setZoneForm] = useState({
     latitude: '',
     longitude: '',
-    radius_m: '100',
+    radius_m: '60',
     min_dwell_minutes: '10',
     reason: '',
     state: 'ACTIVE' as 'ACTIVE' | 'INACTIVE',
@@ -209,7 +209,7 @@ export function ClientCatalog() {
     setZoneForm({
       latitude: String(latest?.latitude ?? site.latitude),
       longitude: String(latest?.longitude ?? site.longitude),
-      radius_m: String(latest?.radius_m ?? 100),
+      radius_m: String(latest?.radius_m ?? limits.min_radius_m),
       min_dwell_minutes: String((latest?.min_dwell_s ?? 600) / 60),
       reason: '',
       state: latest?.state ?? 'ACTIVE',

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { appendAudit } from './audit/index.js';
+import { createDefaultGeofence } from './client-geofence-default.js';
 import { ApiError } from './errors.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -429,6 +430,7 @@ export class ClientCatalogService {
           ctx.actorId,
         ],
       );
+      await createDefaultGeofence(db, tenant, clientId, siteId, ctx.actorId);
       await appendAudit(db, {
         actorType: 'ADMIN',
         actorId: ctx.actorId,
@@ -575,6 +577,7 @@ export class ClientCatalogService {
           ctx.actorId,
         ],
       );
+      await createDefaultGeofence(db, tenant, clientId, siteId, ctx.actorId);
       await appendAudit(db, {
         actorType: 'ADMIN',
         actorId: ctx.actorId,

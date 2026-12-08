@@ -20,6 +20,7 @@ import {
 import { KmzMap } from './KmzMap.js';
 import {
   canBulkSelect,
+  canBulkSelectMapPoint,
   candidateDistance,
   candidateKind,
   confidenceName,
@@ -117,6 +118,7 @@ export function KmzWorkspace() {
   const [selected, setSelected] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [checked, setChecked] = useState<string[]>([]);
+  const [reviewSelectionOpen, setReviewSelectionOpen] = useState(false);
   const selectionEpoch = useRef(0);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -141,6 +143,13 @@ export function KmzWorkspace() {
   > | null>(null);
   const canWrite = (capabilities?.includes('catalog.import.write') ?? false) && !applied;
   const canConfirm = capabilities?.includes('catalog.import.confirm') ?? false;
+  useEffect(() => {
+    selectionEpoch.current++;
+    setChecked([]);
+    setSelected(null);
+    setReviewSelectionOpen(false);
+    setBulkPreview(null);
+  }, [id]);
   const refresh = useCallback(async () => {
     if (!id) return;
     const [nextSummary, nextRows, nextFacets, nextPoints] = await Promise.all([
@@ -269,21 +278,26 @@ export function KmzWorkspace() {
       live = false;
     };
   }, [id]);
-  const selectedPoint = useMemo(
-    () => points.find((item) => item.record_id === selected),
-    [points, selected],
-  );
+  const pointById = useMemo(() => new Map(points.map((item) => [item.record_id, item])), [points]);
+  const rowById = useMemo(() => new Map(rows.map((item) => [item.record_id, item])), [rows]);
+  const selectedPoint = selected ? pointById.get(selected) : undefined;
   const pageEligible = useMemo(
     () => rows.filter((row) => canBulkSelect(row, bulkAction)).map((row) => row.record_id),
     [rows, bulkAction],
   );
   const wholePageSelected =
     pageEligible.length > 0 && pageEligible.every((id) => checked.includes(id));
+  const hiddenSelected = checked.filter((recordId) => !rowById.has(recordId)).length;
+  const ineligibleSelected = checked.filter((recordId) => {
+    const point = pointById.get(recordId);
+    if (point) return !canBulkSelectMapPoint(point, bulkAction);
+    const row = rowById.get(recordId);
+    return !row || !canBulkSelect(row, bulkAction);
+  }).length;
   function showFilters(next: Filters) {
     selectionEpoch.current++;
     setFilters(next);
     setSelected(null);
-    setChecked([]);
     setBulkPreview(null);
     setTab('review');
   }
@@ -292,7 +306,6 @@ export function KmzWorkspace() {
     setFilters((previous) => ({ ...previous, [key]: value, record_id: '', page: 1 }));
     if (key === 'type' && value === 'READY_POINT') setBulkAction('CREATE');
     setSelected(null);
-    setChecked([]);
     setBulkPreview(null);
   }
   function focusRecord(recordId: string) {
@@ -300,9 +313,24 @@ export function KmzWorkspace() {
     setSelected(recordId);
     setSearchInput('');
     setFilters({ ...initial, record_id: recordId });
-    setChecked([]);
     setBulkPreview(null);
     setTab('review');
+  }
+  function selectMapRecord(recordId: string) {
+    setSelected(recordId);
+    const point = pointById.get(recordId);
+    if (!point) return;
+    if (!checked.includes(recordId) && checked.length >= 100) {
+      setError('El máximo es 100 registros por lote. Limpia la selección o procesa este lote.');
+      return;
+    }
+    setChecked((current) =>
+      current.includes(recordId)
+        ? current.filter((item) => item !== recordId)
+        : [...current, recordId],
+    );
+    setBulkPreview(null);
+    setNotice('');
   }
   function togglePageSelection() {
     const next = wholePageSelected
@@ -976,6 +1004,58 @@ export function KmzWorkspace() {
                   semanales. Guardar una propuesta no crea clientes hasta la confirmación final.
                 </p>
               )}
+              {checked.length > 0 && (
+                <div className="kmz-selection-summary">
+                  <span role="status">
+                    {number(checked.length)} seleccionados
+                    {hiddenSelected > 0 ? ` · ${number(hiddenSelected)} fuera de esta página` : ''}
+                    {' · máximo 100 por lote'}
+                  </span>
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-expanded={reviewSelectionOpen}
+                    onClick={() => setReviewSelectionOpen((open) => !open)}
+                  >
+                    Revisar seleccionados
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      setChecked([]);
+                      setBulkPreview(null);
+                      setReviewSelectionOpen(false);
+                    }}
+                  >
+                    Limpiar selección
+                  </button>
+                  {reviewSelectionOpen && (
+                    <ul className="kmz-selection-list">
+                      {checked.map((recordId) => (
+                        <li key={recordId}>
+                          <button type="button" onClick={() => focusRecord(recordId)}>
+                            {pointById.get(recordId)?.name ??
+                              rowById.get(recordId)?.normalized.name ??
+                              'Registro'} · {recordId.slice(0, 8)}
+                          </button>
+                          <button
+                            type="button"
+                            className="kmz-selection-remove"
+                            aria-label={`Quitar de la selección ${pointById.get(recordId)?.name ?? 'registro'} ${recordId.slice(0, 8)}`}
+                            onClick={() => {
+                              setChecked((current) => current.filter((item) => item !== recordId));
+                              setBulkPreview(null);
+                            }}
+                          >
+                            Quitar
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
               {rows.length === 0 ? (
                 <p className="empty">No hay registros con estos filtros. Ajusta la búsqueda.</p>
               ) : (
@@ -1004,19 +1084,6 @@ export function KmzWorkspace() {
                           Seleccionar todos los resultados ({number(total)})
                         </button>
                       )}
-                      {checked.length > 0 && (
-                        <button
-                          type="button"
-                          className="secondary"
-                          onClick={() => {
-                            setChecked([]);
-                            setBulkPreview(null);
-                          }}
-                        >
-                          Limpiar selección
-                        </button>
-                      )}
-                      <span>{number(checked.length)} seleccionados · máximo 100 por lote</span>
                     </div>
                   )}
                   {filters.type === 'READY_POINT' && total > 100 && (
@@ -1048,8 +1115,11 @@ export function KmzWorkspace() {
                                 type="checkbox"
                                 aria-label={`Seleccionar ${recordLabel(row)}`}
                                 checked={checked.includes(row.record_id)}
-                                disabled={!canWrite || !canBulkSelect(row, bulkAction)}
                                 onChange={(event) => {
+                                  if (event.target.checked && checked.length >= 100) {
+                                    setError('El máximo es 100 registros por lote. Limpia la selección o procesa este lote.');
+                                    return;
+                                  }
                                   setChecked((current) =>
                                     event.target.checked
                                       ? [...current, row.record_id]
@@ -1115,8 +1185,8 @@ export function KmzWorkspace() {
                 <div className="kmz-bulk">
                   <h3>Acción masiva segura</h3>
                   <p>
-                    {checked.length} registros seleccionados. Los conflictos e inválidos no se
-                    pueden procesar en conjunto.
+                    {checked.length} registros seleccionados. Los conflictos e inválidos requieren
+                    revisión individual y no se pueden procesar en conjunto.
                   </p>
                   <p className="kmz-source-note">
                     Para crear clientes: selecciona los puntos, prepara la propuesta, guarda las
@@ -1130,19 +1200,7 @@ export function KmzWorkspace() {
                       onChange={(event) => {
                         selectionEpoch.current++;
                         const nextAction = event.target.value as typeof bulkAction;
-                        const retained =
-                          filters.type === 'READY_POINT'
-                            ? checked
-                            : checked.filter((recordId) => {
-                                const row = rows.find((item) => item.record_id === recordId);
-                                return row && canBulkSelect(row, nextAction);
-                              });
                         setBulkAction(nextAction);
-                        setChecked(retained);
-                        if (retained.length < checked.length)
-                          setNotice(
-                            `${checked.length - retained.length} registros dejaron de estar seleccionados porque no admiten esta acción.`,
-                          );
                         setBulkPreview(null);
                         setBulkSavedCount(null);
                       }}
@@ -1152,10 +1210,16 @@ export function KmzWorkspace() {
                       <option value="ASSIGN_GROUP">Asignar agrupación</option>
                     </select>
                   </label>
-                  {checked.length > 0 && bulkAction === 'CREATE' && (
+                  {checked.length > 0 && bulkAction === 'CREATE' && ineligibleSelected === 0 && (
                     <p className="kmz-source-note">
                       {number(checked.length)} puntos listos para proponer como clientes. Pulsa
                       «Vista previa» para revisar el lote.
+                    </p>
+                  )}
+                  {ineligibleSelected > 0 && (
+                    <p className="kmz-source-note" role="status">
+                      {number(ineligibleSelected)} seleccionados no admiten esta acción. Revísalos
+                      individualmente o quítalos de la selección para continuar.
                     </p>
                   )}
                   {bulkAction === 'EXCLUDE' && (
@@ -1192,7 +1256,7 @@ export function KmzWorkspace() {
                   )}
                   <button
                     type="button"
-                    disabled={busy || checked.length === 0}
+                    disabled={busy || checked.length === 0 || ineligibleSelected > 0}
                     onClick={() => void prepareBulk()}
                   >
                     Vista previa
@@ -1248,13 +1312,19 @@ export function KmzWorkspace() {
                 <KmzMap
                   points={points}
                   selectedId={selected}
+                  selectedIds={checked}
                   candidates={detail?.candidates ?? []}
                   geometry={detail?.geometry ?? null}
-                  onSelect={focusRecord}
+                  onSelect={selectMapRecord}
                 />
+                <p className="kmz-source-note">
+                  Pulsa un punto para seleccionarlo o quitarlo. En puntos superpuestos, acerca el
+                  mapa y elige el registro. La tabla ofrece la misma selección con teclado.
+                </p>
                 {selectedPoint && (
                   <p className="kmz-map-selected">
-                    Seleccionado: {field(selectedPoint.name)}.{' '}
+                    {checked.includes(selectedPoint.record_id) ? 'Seleccionado' : 'En revisión'}:{' '}
+                    {field(selectedPoint.name)}.{' '}
                     <button type="button" onClick={() => focusRecord(selectedPoint.record_id)}>
                       Localizar en tabla
                     </button>

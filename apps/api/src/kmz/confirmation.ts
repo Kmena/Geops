@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { appendAudit } from '../audit/index.js';
+import { createDefaultGeofence } from '../client-geofence-default.js';
 import { ApiError } from '../errors.js';
 import { comparisonName, isRouteCandidate, normalizedCode } from './matcher.js';
 import type { KmzService } from './service.js';
@@ -705,6 +706,7 @@ export class KmzConfirmationService {
         actorId,
       ],
     );
+    await createDefaultGeofence(db, tenantId, customerId, id, actorId);
     return id;
   }
 

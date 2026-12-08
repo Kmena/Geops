@@ -17,12 +17,14 @@ const color = (state: string, kind: string) =>
 export function KmzMap({
   points,
   selectedId,
+  selectedIds,
   candidates,
   geometry,
   onSelect,
 }: {
   points: MapPoint[];
   selectedId: string | null;
+  selectedIds: string[];
   candidates: Candidate[];
   geometry: Record<string, unknown> | null;
   onSelect: (id: string) => void;
@@ -30,10 +32,14 @@ export function KmzMap({
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
   const layer = useRef<Leaflet.LayerGroup | null>(null);
+  const detailLayer = useRef<Leaflet.LayerGroup | null>(null);
   const renderer = useRef<Leaflet.Renderer | null>(null);
+  const markers = useRef<Array<{ marker: Leaflet.CircleMarker; bucket: MapPoint[] }>>([]);
   const engine = useRef<typeof Leaflet | null>(null);
   const selection = useRef(onSelect);
   selection.current = onSelect;
+  const focused = useRef(selectedId);
+  focused.current = selectedId;
   const [generation, setGeneration] = useState(0);
   const [zoom, setZoom] = useState(8);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -50,6 +56,7 @@ export function KmzMap({
         );
         map.current = instance;
         layer.current = L.layerGroup().addTo(instance);
+        detailLayer.current = L.layerGroup().addTo(instance);
         renderer.current = L.canvas();
         if (tiles)
           L.tileLayer(tiles, {
@@ -71,6 +78,7 @@ export function KmzMap({
       instance?.remove();
       map.current = null;
       layer.current = null;
+      detailLayer.current = null;
       renderer.current = null;
       engine.current = null;
     };
@@ -82,6 +90,7 @@ export function KmzMap({
     const group = layer.current;
     if (!L || !instance || !group) return;
     group.clearLayers();
+    markers.current = [];
     const buckets = new Map<string, MapPoint[]>();
     for (const item of points) {
       if (!Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) continue;
@@ -96,27 +105,58 @@ export function KmzMap({
       if (!first) continue;
       const latitude = bucket.reduce((n, p) => n + p.latitude, 0) / bucket.length;
       const longitude = bucket.reduce((n, p) => n + p.longitude, 0) / bucket.length;
-      const selected = bucket.find((item) => item.record_id === selectedId);
       const marker = L.circleMarker([latitude, longitude], {
         radius:
           bucket.length === 1
-            ? selected
-              ? 10
-              : 6
+            ? 6
             : Math.min(19, 8 + Math.log2(bucket.length) * 2),
-        color: selected ? '#102f4b' : color(first.review_state, first.source_kind),
-        weight: selected ? 3 : 2,
+        color: color(first.review_state, first.source_kind),
+        weight: 2,
         fillOpacity: 0.78,
+        interactive: false,
         renderer: renderer.current ?? undefined,
       }).addTo(group);
-      marker.bindTooltip(
+      markers.current.push({ marker, bucket });
+      const hit = L.circleMarker([latitude, longitude], {
+        radius: Math.max(22, marker.getRadius()),
+        stroke: false,
+        fillOpacity: 0.001,
+        renderer: renderer.current ?? undefined,
+      }).addTo(group);
+      hit.bindTooltip(
         bucket.length === 1 ? (first.name ?? 'Punto KMZ') : `${bucket.length} puntos KMZ`,
       );
-      marker.on('click', () => {
+      hit.on('click', () => {
         if (bucket.length === 1) selection.current(first.record_id);
-        else instance.setView([latitude, longitude], Math.min(18, zoom + 2));
+        else if (zoom < 18) instance.setView([latitude, longitude], Math.min(18, zoom + 2));
+        else {
+          const choices = document.createElement('div');
+          choices.className = 'kmz-point-choices';
+          const title = document.createElement('strong');
+          title.textContent = `${bucket.length} puntos cercanos`;
+          choices.append(title);
+          for (const item of bucket) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = `${item.name ?? 'Punto KMZ sin nombre'} · ${item.record_id.slice(0, 8)}`;
+            button.addEventListener('click', () => {
+              selection.current(item.record_id);
+              instance.closePopup();
+            });
+            choices.append(button);
+          }
+          L.popup().setLatLng([latitude, longitude]).setContent(choices).openOn(instance);
+        }
       });
     }
+  }, [points, zoom, generation]);
+  useEffect(() => {
+    if (generation === 0) return;
+    const L = engine.current;
+    const instance = map.current;
+    const group = detailLayer.current;
+    if (!L || !instance || !group) return;
+    group.clearLayers();
     for (const item of candidates)
       if (
         (item.target_type === 'ESTABLISHMENT' || item.target_type === 'PIN') &&
@@ -129,9 +169,8 @@ export function KmzMap({
           weight: 2,
           fillColor: '#fff',
           fillOpacity: 0.7,
-        })
-          .bindTooltip(`Catálogo: ${item.target_name ?? 'sin nombre'}`)
-          .addTo(group);
+          interactive: false,
+        }).addTo(group);
       }
     if (
       geometry &&
@@ -139,17 +178,32 @@ export function KmzMap({
     ) {
       try {
         const shape = L.geoJSON(geometry as unknown as GeoJSON.GeoJsonObject, {
-          style: { color: '#7753a1', weight: 3, fillOpacity: 0.1 },
+          style: { color: '#7753a1', weight: 3, fillOpacity: 0.1, interactive: false },
         }).addTo(group);
-        if (!selectedId || !points.some((item) => item.record_id === selectedId))
+        if (!focused.current || !points.some((item) => item.record_id === focused.current))
           instance.fitBounds(shape.getBounds(), { padding: [35, 35], maxZoom: 14, animate: false });
       } catch {
         /* Invalid staging geometry stays visible in the detail diagnostics. */
       }
     }
+  }, [candidates, geometry, points, generation]);
+  useEffect(() => {
+    const selected = new Set(selectedIds);
+    for (const { marker, bucket } of markers.current) {
+      const count = bucket.filter((item) => selected.has(item.record_id)).length;
+      const base = color(bucket[0]?.review_state ?? '', bucket[0]?.source_kind ?? '');
+      marker.setStyle({
+        color: count ? '#102f4b' : base,
+        fillColor: count ? '#fff' : base,
+        weight: count ? 4 : 2,
+      });
+      if (bucket.length === 1) marker.setRadius(count ? 10 : 6);
+    }
+  }, [selectedIds, points, zoom, generation]);
+  useEffect(() => {
     const selected = points.find((item) => item.record_id === selectedId);
-    if (selected) instance.panTo([selected.latitude, selected.longitude], { animate: false });
-  }, [points, selectedId, candidates, geometry, zoom, generation]);
+    if (selected) map.current?.panTo([selected.latitude, selected.longitude], { animate: false });
+  }, [points, selectedId, generation]);
   return (
     <div className="kmz-map-shell">
       <div

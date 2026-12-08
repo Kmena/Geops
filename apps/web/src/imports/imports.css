@@ -248,6 +248,59 @@
 .kmz-map-selected {
   font-size: 0.8rem;
 }
+.kmz-selection-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.kmz-selection-list {
+  flex-basis: 100%;
+  max-height: 220px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  border: 1px solid #d7e3e7;
+  border-radius: 8px;
+}
+.kmz-selection-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kmz-selection-list button,
+.kmz-point-choices button {
+  min-height: 44px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: #173047;
+  cursor: pointer;
+}
+.kmz-selection-list li > button:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kmz-selection-list .kmz-selection-remove {
+  width: auto;
+  flex: none;
+  color: #a23f34;
+}
+.kmz-selection-list button:focus-visible,
+.kmz-point-choices button:focus-visible {
+  outline: 3px solid #2176d2;
+  outline-offset: 2px;
+}
+.kmz-point-choices {
+  display: grid;
+  gap: 4px;
+  max-height: 240px;
+  overflow: auto;
+}
 .kmz-detail .panel-head {
   align-items: start;
 }
