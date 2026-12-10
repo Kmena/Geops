@@ -437,22 +437,38 @@ export class KmzService {
   }
 
   async list(actorId: string, query: Record<string, unknown>): Promise<Record<string, unknown>> {
-    if (Object.keys(query).some((key) => !['cursor', 'limit'].includes(key)))
+    if (Object.keys(query).some((key) => !['cursor', 'limit', 'view'].includes(key)))
       throw new ApiError(422, 'invalid_request', 'Invalid request');
     const limit = query.limit === undefined ? 25 : Number(query.limit);
     const cursor = query.cursor === undefined ? null : String(query.cursor);
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor && !UUID.test(cursor)))
+    const view = query.view === undefined ? 'all' : query.view;
+    if (
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 100 ||
+      (cursor && !UUID.test(cursor)) ||
+      typeof view !== 'string' ||
+      !['all', 'active', 'history'].includes(view)
+    )
       throw new ApiError(422, 'invalid_request', 'Invalid request');
-    const result = await this.pool.query<SessionRow>(
-      'SELECT * FROM kmz_import_session WHERE created_by=$1 ' +
-        'AND ($2::uuid IS NULL OR (created_at,id) < ' +
+    const active =
+      "s.purged_at IS NULL AND s.expires_at>now() AND (s.state='READY' OR " +
+      "(s.state='PROCESSING' AND s.processing_started_at>now()-interval '5 minutes')) " +
+      'AND applied.applied_at IS NULL';
+    const result = await this.pool.query<SessionRow & { applied_at: Date | null }>(
+      'SELECT s.*,applied.applied_at FROM kmz_import_session s ' +
+        'LEFT JOIN LATERAL (SELECT c.applied_at FROM kmz_import_commit c ' +
+        "WHERE c.import_id=s.id AND c.state='APPLIED' ORDER BY c.applied_at DESC LIMIT 1) applied ON true " +
+        'WHERE s.created_by=$1 ' +
+        'AND ($2::uuid IS NULL OR (s.created_at,s.id) < ' +
         '(SELECT created_at,id FROM kmz_import_session WHERE id=$2 AND created_by=$1)) ' +
-        'ORDER BY created_at DESC,id DESC LIMIT $3',
-      [actorId, cursor, limit + 1],
+        `AND ($4::text='all' OR ($4='active' AND (${active})) OR ($4='history' AND applied.applied_at IS NOT NULL)) ` +
+        'ORDER BY s.created_at DESC,s.id DESC LIMIT $3',
+      [actorId, cursor, limit + 1, view],
     );
     const rows = result.rows.slice(0, limit);
     return {
-      items: rows.map(sessionBody),
+      items: rows.map((row) => ({ ...sessionBody(row), applied_at: row.applied_at })),
       next_cursor: result.rows.length > limit ? rows.at(-1)?.id : null,
     };
   }

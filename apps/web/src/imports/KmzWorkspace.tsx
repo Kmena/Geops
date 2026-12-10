@@ -117,6 +117,9 @@ export function KmzWorkspace() {
   const [capabilityError, setCapabilityError] = useState(false);
   const [newReview, setNewReview] = useState(false);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [historySessions, setHistorySessions] = useState<Session[]>([]);
+  const [activeCursor, setActiveCursor] = useState<string | null>(null);
+  const [historyCursor, setHistoryCursor] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [rows, setRows] = useState<ReviewRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -163,6 +166,7 @@ export function KmzWorkspace() {
     : !hasWriteCapability
       ? 'Tu cuenta puede revisar el KMZ, pero no tiene permiso para preparar clientes nuevos. Se requiere «catalog.import.write».'
       : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Changing the import id must clear the previous selection.
   useEffect(() => {
     selectionEpoch.current++;
     setChecked([]);
@@ -202,11 +206,16 @@ export function KmzWorkspace() {
     let live = true;
     if (id) return;
     setLoading(true);
-    void importsApi
-      .sessions()
-      .then((value) => {
+    void Promise.all([
+      importsApi.sessions(undefined, undefined, 'active'),
+      importsApi.sessions(undefined, undefined, 'history'),
+    ])
+      .then(([active, history]) => {
         if (live) {
-          setSessions(value.items);
+          setSessions(active.items);
+          setHistorySessions(history.items);
+          setActiveCursor(active.next_cursor);
+          setHistoryCursor(history.next_cursor);
           setLoading(false);
         }
       })
@@ -441,15 +450,34 @@ export function KmzWorkspace() {
       setBusy(false);
     }
   }
-  async function createStoredReview() {
-    if (!id || !profile || !hasWriteCapability || busy) return;
+  async function createStoredReview(sourceId: string) {
+    if (!profile || !hasWriteCapability || busy) return;
     setBusy(true);
     setError('');
     try {
-      const session = await importsApi.newReviewFromStored(id, profile.csrf_token);
+      const session = await importsApi.newReviewFromStored(sourceId, profile.csrf_token);
       if (session.state === 'READY')
         await importsApi.analyze(session.import_id, profile.csrf_token);
       navigate(`/imports/${session.import_id}`);
+    } catch (failure) {
+      setError(friendly(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function loadMoreSessions(view: 'active' | 'history', cursor: string) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const page = await importsApi.sessions(undefined, cursor, view);
+      if (view === 'active') {
+        setSessions((current) => [...current, ...page.items]);
+        setActiveCursor(page.next_cursor);
+      } else {
+        setHistorySessions((current) => [...current, ...page.items]);
+        setHistoryCursor(page.next_cursor);
+      }
     } catch (failure) {
       setError(friendly(failure));
     } finally {
@@ -633,11 +661,11 @@ export function KmzWorkspace() {
           </section>
         )}
         <section className="panel">
-          <h2>Revisiones recientes</h2>
+          <h2>Revisiones en curso</h2>
           {loading ? (
             <p role="status">Cargando importaciones…</p>
           ) : sessions.length === 0 ? (
-            <p className="empty">Todavía no hay archivos KMZ en revisión.</p>
+            <p className="empty">No hay revisiones en curso.</p>
           ) : (
             <ul className="kmz-session-list">
               {sessions.map((session) => (
@@ -646,15 +674,71 @@ export function KmzWorkspace() {
                     <strong>{session.file_name ?? 'Importación KMZ'}</strong>
                     <small>
                       {new Date(session.created_at).toLocaleString('es-GT')} ·{' '}
-                      {number(session.record_count)} registros · {session.state}
+                      {number(session.record_count)} registros ·{' '}
+                      {session.state === 'PROCESSING' ? 'En análisis' : 'Lista para revisar'}
                     </small>
                   </div>
-                  <Link to={`/imports/${session.import_id}`}>Abrir revisión</Link>
+                  <Link to={`/imports/${session.import_id}`}>Continuar revisión</Link>
                 </li>
               ))}
             </ul>
           )}
+          {activeCursor && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void loadMoreSessions('active', activeCursor)}
+            >
+              Mostrar más revisiones
+            </button>
+          )}
         </section>
+        {historySessions.length > 0 && (
+          <details className="panel kmz-history">
+            <summary>Historial de revisiones aplicadas</summary>
+            <p>
+              Estas decisiones ya se confirmaron. Puedes consultar el resultado o iniciar otra
+              revisión si el archivo sigue disponible.
+            </p>
+            <ul className="kmz-session-list">
+              {historySessions.map((session) => (
+                <li key={session.import_id}>
+                  <div>
+                    <strong>{session.file_name ?? 'Importación KMZ'}</strong>
+                    <small>
+                      Aplicada el{' '}
+                      {new Date(session.applied_at ?? session.created_at).toLocaleString('es-GT')} ·{' '}
+                      {number(session.record_count)} registros
+                    </small>
+                  </div>
+                  <div className="kmz-session-actions">
+                    <Link to={`/imports/${session.import_id}`}>Ver resultado</Link>
+                    {hasWriteCapability &&
+                      session.state === 'READY' &&
+                      new Date(session.expires_at).getTime() > Date.now() && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void createStoredReview(session.import_id)}
+                        >
+                          Crear otra revisión
+                        </button>
+                      )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {historyCursor && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void loadMoreSessions('history', historyCursor)}
+              >
+                Mostrar más historial
+              </button>
+            )}
+          </details>
+        )}
       </div>
     );
   return (
@@ -708,7 +792,7 @@ export function KmzWorkspace() {
       )}
       {applied && hasWriteCapability && (
         <div className="notice">
-          <button type="button" disabled={busy} onClick={() => void createStoredReview()}>
+          <button type="button" disabled={busy} onClick={() => void createStoredReview(id)}>
             {busy ? 'Preparando revisión…' : 'Crear nueva revisión de este KMZ'}
           </button>
           <p>

@@ -86,6 +86,8 @@ export type Session = {
   file_name?: string;
   record_count: number;
   created_at: string;
+  expires_at: string;
+  applied_at?: string | null;
 };
 export type ConfirmationPlan = {
   commit_id: string;
@@ -205,11 +207,9 @@ export const importsApi = {
       '/v1/admin/kmz-imports/capabilities',
       signal ? { signal } : undefined,
     ),
-  sessions: (signal?: AbortSignal, cursor?: string) =>
+  sessions: (signal?: AbortSignal, cursor?: string, view: 'all' | 'active' | 'history' = 'all') =>
     request<{ items: Session[]; next_cursor: string | null }>(
-      cursor
-        ? `/v1/admin/kmz-imports?cursor=${encodeURIComponent(cursor)}`
-        : '/v1/admin/kmz-imports',
+      `/v1/admin/kmz-imports?${new URLSearchParams({ view, ...(cursor ? { cursor } : {}) })}`,
       signal ? { signal } : undefined,
     ),
   candidateMap: (id: string, signal: AbortSignal) =>

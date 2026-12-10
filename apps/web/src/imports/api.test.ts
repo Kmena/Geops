@@ -53,6 +53,27 @@ test('stored KMZ starts another review without uploading a file', async () => {
   }
 });
 
+test('KMZ list requests active reviews and applied history separately', async () => {
+  const prior = globalThis.fetch;
+  const urls: string[] = [];
+  globalThis.fetch = async (url) => {
+    urls.push(String(url));
+    return new Response(JSON.stringify({ items: [], next_cursor: null }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  try {
+    await importsApi.sessions(undefined, undefined, 'active');
+    await importsApi.sessions(undefined, '00000000-0000-4000-8000-000000000001', 'history');
+    assert.match(urls[0] ?? '', /view=active/);
+    assert.match(urls[1] ?? '', /view=history/);
+    assert.match(urls[1] ?? '', /cursor=00000000-0000-4000-8000-000000000001/);
+  } finally {
+    globalThis.fetch = prior;
+  }
+});
+
 test('W4 review transport includes CSRF, versions and preview digest', async () => {
   const prior = globalThis.fetch;
   const calls: Array<{ url: string; init: RequestInit }> = [];
