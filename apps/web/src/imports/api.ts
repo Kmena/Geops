@@ -226,6 +226,12 @@ export const importsApi = {
       },
       body: file,
     }),
+  newReviewFromStored: (id: string, csrf: string) =>
+    request<Session>(path(id, '/reviews'), {
+      method: 'POST',
+      headers: json(csrf, { 'idempotency-key': crypto.randomUUID() }),
+      body: '{}',
+    }),
   analyze: (id: string, csrf: string) =>
     request<Record<string, unknown>>(path(id, '/rematch'), {
       method: 'POST',

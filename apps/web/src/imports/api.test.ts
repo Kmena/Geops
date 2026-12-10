@@ -26,6 +26,33 @@ test('reupload can explicitly create a new review of the same KMZ', async () => 
   }
 });
 
+test('stored KMZ starts another review without uploading a file', async () => {
+  const prior = globalThis.fetch;
+  const calls: Array<{ url: string; init: RequestInit }> = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init: init ?? {} });
+    return new Response(JSON.stringify({ import_id: 'new-review', state: 'READY' }), {
+      status: 202,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  try {
+    const id = '00000000-0000-4000-8000-000000000001';
+    await importsApi.newReviewFromStored(id, 'csrf-fixture');
+    assert.match(
+      calls[0]?.url ?? '',
+      /\/kmz-imports\/00000000-0000-4000-8000-000000000001\/reviews$/,
+    );
+    assert.equal(calls[0]?.init.method, 'POST');
+    const headers = calls[0]?.init.headers as Record<string, string>;
+    assert.equal(headers['x-csrf-token'], 'csrf-fixture');
+    assert.ok(headers['idempotency-key']);
+    assert.equal(headers['x-file-name'], undefined);
+  } finally {
+    globalThis.fetch = prior;
+  }
+});
+
 test('W4 review transport includes CSRF, versions and preview digest', async () => {
   const prior = globalThis.fetch;
   const calls: Array<{ url: string; init: RequestInit }> = [];

@@ -63,6 +63,19 @@ export function registerKmzRoutes(
       return response.body;
     },
   });
+  app.post<{ Params: Params }>(`${base}/:id/reviews`, async (request, reply) => {
+    const actor = await requireAdmin(request, auth, true);
+    await service.authorize(actor.id, 'catalog.import.write', request.id);
+    const response = await service.newReviewFromStored(
+      actor.id,
+      request.params.id,
+      header(request.headers['idempotency-key']),
+      request.id,
+    );
+    reply.header('cache-control', 'no-store');
+    reply.code(response.status);
+    return response.body;
+  });
   app.get<{ Querystring: Query }>(base, (request, reply) =>
     retryMapRead(reply, async () => {
       const actorId = await read(request);

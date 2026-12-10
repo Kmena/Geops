@@ -64,9 +64,11 @@ const actionName: Record<Action, string> = {
 const friendly = (error: unknown) =>
   error instanceof ApiClientError && error.status === 409
     ? 'Los datos cambiaron. Actualiza la revisión antes de guardar.'
-    : error instanceof ApiClientError && error.status === 403
-      ? 'No tienes permiso para realizar esta acción.'
-      : 'No se pudo completar la operación. Inténtalo de nuevo.';
+    : error instanceof ApiClientError && error.status === 410
+      ? 'El KMZ guardado ya venció. Carga el archivo original para crear otra revisión.'
+      : error instanceof ApiClientError && error.status === 403
+        ? 'No tienes permiso para realizar esta acción.'
+        : 'No se pudo completar la operación. Inténtalo de nuevo.';
 const number = (value: number | undefined) => new Intl.NumberFormat('es-GT').format(value ?? 0);
 const field = (value: unknown) =>
   value === null || value === undefined || value === '' ? 'Sin dato' : String(value);
@@ -157,7 +159,7 @@ export function KmzWorkspace() {
   const canWrite = hasWriteCapability && !applied;
   const canConfirm = capabilities?.includes('catalog.import.confirm') ?? false;
   const creationUnavailableReason = applied
-    ? 'Esta revisión ya fue aplicada. Para crear otros clientes, carga el KMZ de nuevo y marca «Crear una nueva revisión si este archivo ya se cargó».'
+    ? 'Esta revisión ya fue aplicada. Para procesar otros puntos, crea una revisión nueva del KMZ guardado.'
     : !hasWriteCapability
       ? 'Tu cuenta puede revisar el KMZ, pero no tiene permiso para preparar clientes nuevos. Se requiere «catalog.import.write».'
       : null;
@@ -439,6 +441,21 @@ export function KmzWorkspace() {
       setBusy(false);
     }
   }
+  async function createStoredReview() {
+    if (!id || !profile || !hasWriteCapability || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const session = await importsApi.newReviewFromStored(id, profile.csrf_token);
+      if (session.state === 'READY')
+        await importsApi.analyze(session.import_id, profile.csrf_token);
+      navigate(`/imports/${session.import_id}`);
+    } catch (failure) {
+      setError(friendly(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
   async function save(change: Change) {
     if (!id || !detail || !profile || !canWrite) return;
     setBusy(true);
@@ -689,6 +706,17 @@ export function KmzWorkspace() {
           {creationUnavailableReason}
         </p>
       )}
+      {applied && hasWriteCapability && (
+        <div className="notice">
+          <button type="button" disabled={busy} onClick={() => void createStoredReview()}>
+            {busy ? 'Preparando revisión…' : 'Crear nueva revisión de este KMZ'}
+          </button>
+          <p>
+            El archivo guardado se vuelve a analizar con el catálogo actual. Podrás elegir los
+            puntos pendientes en la nueva revisión. El archivo se conserva 30 días.
+          </p>
+        </div>
+      )}
       {loading && <p role="status">Cargando revisión…</p>}
       {summary && (
         <>
@@ -780,7 +808,7 @@ export function KmzWorkspace() {
           <p className="kmz-source-note">
             Los registros pendientes, incluso los que tienen conflictos o son inválidos, quedan
             fuera de esta confirmación. Tras aplicarla, esta revisión se cierra; para procesarlos
-            después habrá que cargar una nueva revisión del KMZ.
+            después, crea una nueva revisión desde el KMZ guardado.
           </p>
           {summary && (
             <div className="kmz-preview-totals">

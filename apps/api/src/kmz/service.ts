@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, open, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 import type { Pool, PoolClient } from 'pg';
 import { appendAudit } from '../audit/index.js';
 import { guardClient } from '../db/client-guard.js';
@@ -163,6 +163,7 @@ export class KmzService {
     bytes: number,
     newReview: boolean,
     content: Buffer,
+    reviewOfId?: string,
   ): Promise<{ row: SessionRow; reused: boolean }> {
     const db = await this.pool.connect();
     const release = guardClient(db);
@@ -219,7 +220,7 @@ export class KmzService {
       const id = randomUUID();
       const inserted = await db.query<SessionRow>(
         "INSERT INTO kmz_import_session(id,created_by,idempotency_key,sha256,file_name,compressed_bytes,state,expires_at,review_of,processing_token,processing_started_at) VALUES($1,$2,$3,$4,$5,$6,'PROCESSING',now()+interval '30 days',$7,$8,now()) RETURNING *",
-        [id, actorId, key, hash, name, bytes, prior?.id ?? null, randomUUID()],
+        [id, actorId, key, hash, name, bytes, reviewOfId ?? prior?.id ?? null, randomUUID()],
       );
       await db.query('INSERT INTO kmz_import_file(import_id,content) VALUES($1,$2)', [id, content]);
       await db.query('COMMIT');
@@ -351,6 +352,7 @@ export class KmzService {
     fileName: string | undefined,
     newReview: boolean,
     requestId: string,
+    reviewOfId?: string,
   ): Promise<{ status: number; body: Record<string, unknown> }> {
     if (!key || !KEY.test(key))
       throw new ApiError(422, 'invalid_idempotency_key', 'Invalid request');
@@ -376,6 +378,7 @@ export class KmzService {
         file.bytes,
         newReview,
         await readFile(path),
+        reviewOfId,
       );
       if (pending.reused) return { status: 200, body: sessionBody(pending.row) };
       let parsed: ParseResult | null = null;
@@ -405,6 +408,32 @@ export class KmzService {
         await rm(dir, { recursive: true, force: true });
       else process.stderr.write('GEOPS KMZ temporary path check failed\n');
     }
+  }
+
+  async newReviewFromStored(
+    actorId: string,
+    sourceId: string,
+    key: string | undefined,
+    requestId: string,
+  ): Promise<{ status: number; body: Record<string, unknown> }> {
+    const source = await this.get(actorId, sourceId);
+    this.assertStagingAvailable(source);
+    if (source.state !== 'READY') throw new ApiError(409, 'import_not_ready', 'Conflict');
+    const saved = await this.pool.query<{ content: Buffer }>(
+      'SELECT content FROM kmz_import_file WHERE import_id=$1',
+      [sourceId],
+    );
+    const content = saved.rows[0]?.content;
+    if (!content) throw new ApiError(410, 'import_expired', 'Import expired');
+    return this.upload(
+      Readable.from([content]),
+      actorId,
+      key,
+      source.file_name,
+      true,
+      requestId,
+      sourceId,
+    );
   }
 
   async list(actorId: string, query: Record<string, unknown>): Promise<Record<string, unknown>> {
